@@ -15,6 +15,7 @@ public class ReservationMapper {
 
     public ReservationResponse toResponse(Reservation reservation, boolean includeOtp) {
         Store store = reservation.getStore();
+        boolean reportsComplete = reservation.getCustomerReport() != null && reservation.getMerchantReport() != null;
         return new ReservationResponse(
                 reservation.getId(),
                 reservation.getBasket().getId(),
@@ -33,7 +34,9 @@ public class ReservationMapper {
                 reservation.getMerchantViewedAt(),
                 includeOtp ? reservation.getOtp() : null,
                 reservation.cancellableUntil(),
-                reservation.expiresAt()
+                reservation.expiresAt(), reservation.getEstimatedReadyAt(), reservation.getReadyAt(),
+                includeOtp || reportsComplete ? reservation.getCustomerReport() : null,
+                !includeOtp || reportsComplete ? reservation.getMerchantReport() : null
         );
     }
 

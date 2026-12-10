@@ -1,118 +1,77 @@
-import React from "react";
-import { StyleSheet, View } from "react-native";
-import { MapProps, MapPlaceholder, mapStyles, pinTone } from "./NearbyMap.shared";
-import { Pulse } from "./Motion";
-import { color } from "../theme/tokens";
-import { Text } from "./Text";
+import React, { useEffect, useRef } from "react";
+import { View } from "react-native";
+import * as L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { MapProps, MapPlaceholder, mapStyles, hasShopCoordinates, areaTint, deviceTint, rangeCircle, sameSpot } from "./NearbyMap.shared";
 
-/**
- * Default (web) map: a schematic stand-in.
- *
- * react-native-maps has no web implementation, and Metro pulls it into the
- * graph even from inside a `Platform.OS` check — so the split has to happen at
- * the file level. `NearbyMap.native.tsx` holds the real map and wins on device;
- * this version keeps the browser preview useful for layout work.
- *
- * Same information, no cartography.
- */
-export function NearbyMap({ coords, stores, height = 190 }: MapProps) {
-  if (!coords) return <MapPlaceholder height={height} />;
-
-  const visible = stores.slice(0, 6);
-  const spread = Math.max(...stores.map((s) => s.distanceKm), 1);
-
-  return (
-    <View style={[mapStyles.wrap, mapStyles.schematic, { height }]}>
-      <View style={styles.grid} pointerEvents="none">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <View key={`h${i}`} style={[styles.gridLine, { top: `${(i + 1) * 16}%` }]} />
-        ))}
-        {Array.from({ length: 5 }).map((_, i) => (
-          <View key={`v${i}`} style={[styles.gridLineV, { left: `${(i + 1) * 16}%` }]} />
-        ))}
-      </View>
-
-      <Pulse style={styles.meWrap}>
-        <View style={styles.meHalo} />
-        <View style={styles.me} />
-      </Pulse>
-
-      {visible.map((s, i) => {
-        const angle = (i / Math.max(1, visible.length)) * 2 * Math.PI;
-        const r = 12 + (s.distanceKm / spread) * 28;
-        return (
-          <View
-            key={s.storeId}
-            style={[
-              styles.schematicPin,
-              pinTone(s.band),
-              { left: `${50 + r * Math.cos(angle)}%`, top: `${50 + r * Math.sin(angle)}%` },
-            ]}
-          >
-            <Text style={mapStyles.pinText}>{s.bharosa}</Text>
-          </View>
-        );
-      })}
-    </View>
-  );
+export function NearbyMap(props: MapProps) {
+  if (!props.coords) return <MapPlaceholder />;
+  return <WebMap {...props} />;
 }
 
-const styles = StyleSheet.create({
-  grid: { ...StyleSheet.absoluteFill },
-  gridLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 1,
-    backgroundColor: color.neutral.border,
-    opacity: 0.5,
-  },
-  gridLineV: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 1,
-    backgroundColor: color.neutral.border,
-    opacity: 0.5,
-  },
-  meWrap: {
-    position: "absolute",
-    left: "50%",
-    top: "50%",
-    marginLeft: -18,
-    marginTop: -18,
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  meHalo: {
-    position: "absolute",
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: color.brand[500],
-    opacity: 0.18,
-  },
-  me: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: color.brand[500],
-    borderWidth: 2.5,
-    borderColor: "#fff",
-  },
-  schematicPin: {
-    position: "absolute",
-    minWidth: 30,
-    paddingHorizontal: 6,
-    height: 24,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "#fff",
-    marginLeft: -15,
-    marginTop: -12,
-  },
-});
+function WebMap({ coords, deviceCoords, center, stores, rangeKm, onShopPress }: MapProps) {
+  const node = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const markers = useRef<L.LayerGroup | null>(null);
+  const latitude = (center ?? coords)?.latitude;
+  const longitude = (center ?? coords)?.longitude;
+
+  useEffect(() => {
+    if (!node.current) return;
+    const instance = L.map(node.current, { scrollWheelZoom: false });
+    map.current = instance;
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+    }).addTo(instance);
+    markers.current = L.layerGroup().addTo(instance);
+    const observer = new ResizeObserver(() => instance.invalidateSize());
+    observer.observe(node.current);
+    return () => {
+      observer.disconnect();
+      instance.remove();
+      map.current = null;
+      markers.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (latitude == null || longitude == null) return;
+    const bounds = L.latLng(latitude, longitude).toBounds(rangeKm * 2100);
+    map.current?.fitBounds(bounds, { padding: [8, 8], animate: false });
+  }, [latitude, longitude, rangeKm]);
+
+  useEffect(() => {
+    const group = markers.current;
+    if (!group || !coords) return;
+    group.clearLayers();
+    L.circle([coords.latitude, coords.longitude], {
+      radius: rangeKm * 1000,
+      color: rangeCircle.stroke,
+      weight: rangeCircle.strokeWidth,
+      fillOpacity: rangeCircle.fillOpacity,
+      interactive: false,
+    }).addTo(group);
+    const dot = { color: "#fff", weight: 2, fillOpacity: 1, radius: 8 };
+    if (!sameSpot(coords, deviceCoords)) {
+      L.circleMarker([coords.latitude, coords.longitude], { ...dot, fillColor: areaTint }).bindTooltip("Shopping area").addTo(group);
+    }
+    stores.filter(hasShopCoordinates).forEach(store => {
+      const label = document.createElement("span");
+      label.textContent = store.name;
+      const storefront = L.divIcon({
+        className: "",
+        html: '<span style="display:grid;place-items:center;width:27px;height:27px;border:2px solid white;border-radius:10px;background:#08665e;color:white"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9l2-4h12l2 4v3H4zm2 3v7h12v-7m-8 7v-4h4v4"/></svg></span>',
+        iconSize: [27, 27], iconAnchor: [13, 13],
+      });
+      L.marker([store.latitude, store.longitude], { icon: storefront, title: store.name })
+        .bindTooltip(label).on("click", () => onShopPress(store)).addTo(group);
+    });
+    if (deviceCoords) {
+      L.circleMarker([deviceCoords.latitude, deviceCoords.longitude], { ...dot, fillColor: deviceTint })
+        .bindTooltip("Your current location").addTo(group);
+    }
+  }, [coords, stores, deviceCoords, rangeKm, onShopPress]);
+
+  return <View style={mapStyles.wrap}><div ref={node} aria-label="Map of nearby shops" style={{ height: "100%", width: "100%" }} /></View>;
+}

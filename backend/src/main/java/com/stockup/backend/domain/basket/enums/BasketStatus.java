@@ -5,5 +5,6 @@ public enum BasketStatus {
     EXPIRED,
     RESERVED,
     PENDING_BROADCAST,
+    NO_MATCHING_STORES,
     CANCELLED
 }

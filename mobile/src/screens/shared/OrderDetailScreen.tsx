@@ -4,6 +4,7 @@ import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/nativ
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
+import { MissedPickupCard } from "../../components/MissedPickupCard";
 import { Button } from "../../components/Button";
 import { StatusPill } from "../../components/StatusPill";
 import { OrderApi } from "../../api/endpoints";
@@ -95,6 +96,8 @@ export function OrderDetailScreen() {
                 </Text>
               ) : null}
             </Card>
+
+            {order.status === "EXPIRED" && <MissedPickupCard id={reservationId}/>}
 
             {/* The two numbers that feed Bharosa, shown plainly. */}
             {(order.responseSeconds != null || order.fulfilmentSeconds != null) && (

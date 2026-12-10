@@ -47,6 +47,8 @@ export const MerchantApi = {
 };
 
 export const StoreApi = {
+  availability: (mode: "OPEN" | "PAUSE_30_MINUTES" | "PAUSE_UNTIL_REOPENED") =>
+    api.patch<void>(`/api/v1/stores/me/availability?mode=${mode}`),
   create: (payload: {
     name: string;
     businessType: string;
@@ -111,6 +113,7 @@ export const BroadcastApi = {
 // ---- Merchant offers ----
 export const MerchantOfferApi = {
   submit: (payload: {
+    quotedTotal?: number;
     broadcastRecipientId: string;
     responses: {
       basketItemId: string;
@@ -124,6 +127,8 @@ export const MerchantOfferApi = {
 
 // ---- Reservations ----
 export const ReservationApi = {
+  preparation: (id: string, minutes: number) => api.post<void>(`/api/v1/reservations/${id}/preparation?minutes=${minutes}`),
+  report: (id: string, outcome: import("./types").PickupReport) => api.post<void>(`/api/v1/reservations/${id}/missed-pickup?outcome=${outcome}`),
   reserve: (merchantOfferId: string) =>
     api.post<Reservation>(`/api/v1/reservations?merchantOfferId=${merchantOfferId}`),
   /** Omit `status` for every reservation regardless of state — the All filter. */

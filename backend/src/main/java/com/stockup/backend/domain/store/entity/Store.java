@@ -41,6 +41,23 @@ public class Store extends AuditableEntity {
 
     private Double longitude;
 
+    private boolean requestsPaused;
+    private java.time.Instant pausedUntil;
+
+    public void setAvailability(Availability availability) {
+        requestsPaused = availability != Availability.OPEN;
+        pausedUntil = availability == Availability.PAUSE_30_MINUTES
+                ? java.time.Instant.now().plusSeconds(1800) : null;
+    }
+
+    public enum Availability { OPEN, PAUSE_30_MINUTES, PAUSE_UNTIL_REOPENED }
+
+    public boolean isAcceptingRequests() {
+        return !requestsPaused || (pausedUntil != null && !java.time.Instant.now().isBefore(pausedUntil));
+    }
+
+    public java.time.Instant getPausedUntil() { return pausedUntil; }
+
     protected Store() {
     }
 

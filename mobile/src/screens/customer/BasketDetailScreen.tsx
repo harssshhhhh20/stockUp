@@ -12,7 +12,6 @@ import { useToast } from "../../components/Toast";
 import { BasketApi, BharosaApi, MerchantOfferApi, ReservationApi } from "../../api/endpoints";
 import { BasketDetails, BharosaResponse, MerchantOfferSummary } from "../../api/types";
 import { BharosaBadge } from "../../components/BharosaBadge";
-import { ReputationBanner } from "../../components/ReputationBanner";
 import { BharosaSheet } from "../../components/BharosaSheet";
 import { basketStatus, offerItemStatus } from "../../theme/statusMap";
 import { color, radius, spacing } from "../../theme/tokens";
@@ -34,13 +33,22 @@ export function BasketDetailScreen() {
   const [bharosa, setBharosa] = useState<Record<string, BharosaResponse>>({});
   const [openSheet, setOpenSheet] = useState<BharosaResponse | null>(null);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const requestId = React.useRef(0);
+
   const load = useCallback(async () => {
+    const id = ++requestId.current;
     const [b, o] = await Promise.allSettled([
       BasketApi.detail(basketId),
       MerchantOfferApi.forBasket(basketId),
     ]);
+    if (id !== requestId.current) return;
+    setLoadError(b.status === "rejected" ? "Couldn’t refresh this list."
+      : o.status === "rejected" ? "Couldn’t refresh shop replies." : null);
     if (b.status === "fulfilled") setBasket(b.value);
-    const list = o.status === "fulfilled" ? o.value : [];
+    if (o.status === "rejected") return;
+    const list = o.value;
     setOffers(list);
 
     // Reputation is fetched per replying shop. Failures are silent: a missing
@@ -52,13 +60,31 @@ export function BasketDetailScreen() {
     results.forEach((r) => {
       if (r.status === "fulfilled" && r.value?.storeId) next[r.value.storeId] = r.value;
     });
-    setBharosa(next);
+    if (id === requestId.current) setBharosa(next);
   }, [basketId]);
 
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load])
+  );
+
+  const receivingReplies = basket?.status === "PENDING_BROADCAST" || basket?.status === "ACTIVE";
+  useFocusEffect(
+    useCallback(() => {
+      if (!receivingReplies) return;
+      let focused = true;
+      let timer: ReturnType<typeof setTimeout>;
+      const refreshStatus = async () => {
+        await load();
+        if (focused) timer = setTimeout(refreshStatus, 5000);
+      };
+      timer = setTimeout(refreshStatus, 5000);
+      return () => {
+        focused = false;
+        clearTimeout(timer);
+      };
+    }, [receivingReplies, load])
   );
 
   async function reserve(offerId: string) {
@@ -98,7 +124,8 @@ export function BasketDetailScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {!basket ? (
+        {loadError && <Card><Text>{loadError}</Text><Button label="Retry" onPress={load} /></Card>}
+        {!basket ? (loadError ? null :
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : (
           <>
@@ -121,11 +148,14 @@ export function BasketDetailScreen() {
               </View>
             </Card>
 
+            <Button label="Use this list again" variant="secondary" onPress={()=>nav.navigate("CreateBasket",{category:basket.category,repeatItems:basket.items})}/>
             <Text variant="h2" style={styles.sectionTitle}>
               {basket.category === "FOOD" ? "Replies from restaurants" : "Replies from shops"}
             </Text>
 
-            {offers === null ? (
+            {basket.status === "NO_MATCHING_STORES" ? (
+              <EmptyState emoji="📍" title="No matching shops" body="Try a wider search area for this list." />
+            ) : offers === null ? (loadError ? null :
               <ActivityIndicator color={color.brand[500]} />
             ) : offers.length === 0 ? (
               <EmptyState
@@ -149,19 +179,21 @@ export function BasketDetailScreen() {
               />
             ) : (
               offers.map((offer) => {
+                const full = offer.items.filter(i=>i.status === "AVAILABLE").length;
+                const partial = offer.items.filter(i=>i.status === "PARTIAL");
+                const missing = offer.items.filter(i=>i.status === "NOT_AVAILABLE");
+                const showItems = expanded === offer.merchantOfferId;
                 const canReserve =
                   offer.status === "SUBMITTED" &&
+                  offer.items.some((item) => item.status !== "NOT_AVAILABLE") &&
                   basket.status === "ACTIVE" &&
                   !reservedOffer &&
                   reservingId === null;
                 return (
                   <Card key={offer.merchantOfferId} elevated>
-                    {bharosa[offer.storeId]?.tags?.length ? (
-                      <ReputationBanner tags={bharosa[offer.storeId].tags} />
-                    ) : null}
-
                     <View style={styles.rowBetween}>
-                      <Text variant="h3">{offer.storeName}</Text>
+                      <Text variant="h3" style={{flex:1,minWidth:0}}>{offer.storeName}</Text>
+                      {Number.isFinite(offer.distanceKm) && <Text variant="bodySm">{offer.distanceKm} km</Text>}
                       {offer.status === "RESERVED" ? (
                         <StatusPill status="positive" label="Reserved" />
                       ) : null}
@@ -175,7 +207,12 @@ export function BasketDetailScreen() {
                       />
                     ) : null}
 
-                    <View style={styles.offerItems}>
+                    <Text weight="bold">{full} of {offer.items.length} fully available</Text>
+                    {!!partial.length && <Text variant="bodySm">Partial · {partial.map(i=>i.productName).join(", ")}</Text>}
+                    {!!missing.length && <Text variant="bodySm">Missing · {missing.map(i=>i.productName).join(", ")}</Text>}
+                    <Text variant="h3">{offer.quotedTotal == null ? "Price confirmed at pickup" : `₹${offer.quotedTotal.toLocaleString("en-IN")} for offered quantities`}</Text>
+                    <Button label={showItems ? "Hide items" : "View item breakdown"} variant="ghost" onPress={()=>setExpanded(showItems ? null : offer.merchantOfferId)}/>
+                    {showItems && <View style={styles.offerItems}>
                       {offer.items.map((item) => {
                         const st = offerItemStatus(item.status);
                         const requested = basket.items.find(
@@ -198,7 +235,7 @@ export function BasketDetailScreen() {
                           </View>
                         );
                       })}
-                    </View>
+                    </View>}
 
                     {canReserve ? (
                       <Button

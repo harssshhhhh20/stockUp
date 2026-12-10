@@ -3,6 +3,13 @@ import * as Location from "expo-location";
 
 export type Coords = { latitude: number; longitude: number };
 
+export async function devicePositionIfAllowed(): Promise<Coords | null> {
+  const permission = await Location.getForegroundPermissionsAsync();
+  if (!permission.granted) return null;
+  const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  return { latitude: position.coords.latitude, longitude: position.coords.longitude };
+}
+
 /**
  * "Nearby" only means anything if we know where the user actually is, so the
  * app asks for location rather than assuming a city. Permission can be denied

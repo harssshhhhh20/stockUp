@@ -35,6 +35,7 @@ type AuthContextValue = {
   chooseRole: (role: Mode) => Promise<void>;
 
   refresh: () => Promise<void>;
+  updateProfile: (details: Parameters<typeof AuthApi.updateProfile>[0]) => Promise<void>;
   signIn: (email: string, otp: string) => Promise<boolean>;
   signOut: () => Promise<void>;
 
@@ -148,6 +149,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [profile]
   );
 
+  const refresh = useCallback(async () => { await load(); }, [load]);
+
+  const updateProfile = useCallback(async (details: Parameters<typeof AuthApi.updateProfile>[0]) => {
+    const saved = await AuthApi.updateProfile(details);
+    setProfile(current => current?.id === saved.id ? {
+      ...current, firstName: saved.firstName, lastName: saved.lastName, phone: saved.phone,
+    } : current);
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       booting,
@@ -158,20 +168,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mode,
       onboardingStep,
       chooseRole,
-      refresh: async () => {
-        await load();
-      },
+      refresh,
+      updateProfile,
       signIn,
       signOut,
       merchantProfile:
         profile?.merchantId != null
           ? { merchantId: profile.merchantId, bharosaScore: profile.bharosaScore ?? 0 }
           : null,
-      refreshMerchantState: async () => {
-        await load();
-      },
+      refreshMerchantState: refresh,
     }),
-    [booting, profile, store, mode, onboardingStep, chooseRole, load, signIn, signOut]
+    [booting, profile, store, mode, onboardingStep, chooseRole, refresh, updateProfile, signIn, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -15,6 +15,6 @@ public record StoreResponse(
         String postalCode,
         String country,
         Double latitude,
-        Double longitude
+        Double longitude, boolean acceptingRequests, java.time.Instant pausedUntil
 ) {
 }

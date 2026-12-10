@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
+import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
 import { StatusPill } from "../../components/StatusPill";
@@ -36,31 +37,41 @@ export function ReservationsScreen() {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
+  const generation = React.useRef(0);
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async (status: Filter) => {
+    const id = ++generation.current;
+    setLoadError(false);
+    setHasMore(false);
+    setLoadingMore(false);
     try {
       const result = await ReservationApi.list(status, 0, PAGE_SIZE);
+      if (generation.current !== id) return;
       setRows(result.content);
       setPage(0);
       setHasMore(result.totalPages > 1);
     } catch {
-      setRows([]);
+      if (generation.current !== id) return;
+      setLoadError(true);
       setHasMore(false);
     }
   }, []);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return;
+    const id = generation.current;
     setLoadingMore(true);
     try {
       const next = page + 1;
       const result = await ReservationApi.list(filter, next, PAGE_SIZE);
+      if (id !== generation.current) return;
       setRows((prev) => [...(prev ?? []), ...result.content]);
       setPage(next);
       setHasMore(next + 1 < result.totalPages);
     } catch {
-      setHasMore(false);
+      if (generation.current === id) setLoadError(true);
     } finally {
-      setLoadingMore(false);
+      if (generation.current === id) setLoadingMore(false);
     }
   }, [loadingMore, hasMore, page, filter]);
 
@@ -81,8 +92,10 @@ export function ReservationsScreen() {
 
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.filters, contentWidth.column]}
+        showsHorizontalScrollIndicator={true}
+        alwaysBounceHorizontal={false}
+        directionalLockEnabled
+        contentContainerStyle={styles.filters}
         style={styles.filterBar}
       >
         {FILTERS.map((f) => {
@@ -90,7 +103,12 @@ export function ReservationsScreen() {
           return (
             <Pressable
               key={f.key ?? "all"}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
               onPress={() => {
+                if (active) return;
+                generation.current++;
+                setHasMore(false);
                 setFilter(f.key);
                 setRows(null);
               }}
@@ -129,7 +147,8 @@ export function ReservationsScreen() {
         }}
         scrollEventThrottle={200}
       >
-        {rows === null ? (
+        {loadError && <Card><Text>Couldn’t load orders.</Text><Button label="Retry" onPress={() => load(filter)} /></Card>}
+        {rows === null ? (loadError ? null :
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : rows.length === 0 ? (
           <EmptyState
@@ -203,6 +222,7 @@ export function ReservationsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.neutral.background },
   filterBar: {
+    ...contentWidth.column,
     flexGrow: 0,
     maxHeight: 58,
   },
@@ -212,8 +232,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   chip: {
+    flexShrink: 0,
     paddingHorizontal: spacing.md,
-    height: 40,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: color.neutral.border,

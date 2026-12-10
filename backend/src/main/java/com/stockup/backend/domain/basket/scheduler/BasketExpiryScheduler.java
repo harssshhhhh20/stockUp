@@ -52,6 +52,12 @@ public class BasketExpiryScheduler {
 
                 for (BroadcastRecipient recipient : recipients) {
 
+                    if (!recipient.getStore().isAcceptingRequests()
+                            && (recipient.getStatus() == BroadcastRecipientStatus.PENDING
+                            || recipient.getStatus() == BroadcastRecipientStatus.VIEWED)) {
+                        recipient.expire();
+                        continue;
+                    }
                     if (recipient.getStatus() == BroadcastRecipientStatus.PENDING) {
 
                         eventRecorder.recordBroadcastStage(

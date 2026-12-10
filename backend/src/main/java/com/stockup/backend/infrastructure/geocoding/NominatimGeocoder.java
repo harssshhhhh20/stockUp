@@ -38,7 +38,30 @@ public class NominatimGeocoder implements AddressGeocoder {
     private record Place(String lat, String lon) {
     }
 
+    public record SearchResult(@com.fasterxml.jackson.annotation.JsonProperty("display_name") String address,
+                               double lat, double lon) {}
     private final RestClient restClient;
+    private final java.util.Map<String, List<SearchResult>> recent = new java.util.LinkedHashMap<>();
+    private long nextSearch;
+
+    public synchronized List<SearchResult> findPlaces(String query) {
+        if (query.length() < 3 || query.length() > 200) {
+            throw new com.stockup.backend.common.exceptions.model.BadRequestException("Enter 3 to 200 characters.");
+        }
+        String key = query.toLowerCase(java.util.Locale.ROOT);
+        if (recent.containsKey(key)) return recent.get(key);
+        if (System.nanoTime() < nextSearch) {
+            throw new com.stockup.backend.common.exceptions.model.BadRequestException("Please wait a moment and search again.");
+        }
+        nextSearch = System.nanoTime() + Duration.ofSeconds(1).toNanos();
+        var results = restClient.get().uri(uri -> uri.path("/search")
+                .queryParam("format", "jsonv2").queryParam("limit", 5).queryParam("q", "{query}").build(query))
+                .retrieve().body(new ParameterizedTypeReference<List<SearchResult>>() {});
+        if (results == null) return List.of();
+        if (recent.size() >= 128) recent.remove(recent.keySet().iterator().next());
+        recent.put(key, results);
+        return results;
+    }
 
     public NominatimGeocoder(
             RestClient.Builder builder,

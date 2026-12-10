@@ -42,7 +42,7 @@ export function BasketsScreen() {
    *
    * A reservation that falls through reopens the list, and it reappears here.
    */
-  const open = (baskets ?? []).filter((b) => b.status !== "RESERVED");
+  const open = baskets ?? [];
   const reservedCount = (baskets ?? []).length - open.length;
 
   const onRefresh = async () => {

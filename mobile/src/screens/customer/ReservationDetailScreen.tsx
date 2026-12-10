@@ -4,6 +4,7 @@ import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/nativ
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
+import { MissedPickupCard } from "../../components/MissedPickupCard";
 import { Button } from "../../components/Button";
 import { StatusPill } from "../../components/StatusPill";
 import { TextField } from "../../components/TextField";
@@ -51,6 +52,12 @@ export function ReservationDetailScreen() {
     }, [load])
   );
 
+  const active = reservation?.status === "ACTIVE";
+  useFocusEffect(useCallback(()=>{
+    if (!active) return;
+    const timer=setInterval(load,10000);
+    return ()=>clearInterval(timer);
+  },[active,load]));
   async function cancel() {
     setCancelling(true);
     try {
@@ -116,20 +123,24 @@ export function ReservationDetailScreen() {
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : (
           <>
-            <Card elevated>
+            {reservation.status==="ACTIVE" && <Card elevated style={styles.otpCard}>
+              <Text variant="caption">Pickup code</Text>
+              <Text selectable adjustsFontSizeToFit numberOfLines={1} style={styles.otpValue}>{reservation.otp ?? "—"}</Text>
+              <Text variant="h3">{reservation.readyAt ? "Ready for pickup" : reservation.estimatedReadyAt ? "Preparing your order" : "Pickup confirmed"}</Text>
+              {!reservation.readyAt && reservation.estimatedReadyAt && <Text>Expected at {new Date(reservation.estimatedReadyAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</Text>}
+            </Card>}
+            {reservation.status !== "ACTIVE" && <Card elevated>
               {s ? <StatusPill status={s.status} label={s.label} /> : null}
               <Text variant="body" color={color.neutral.inkMuted} style={styles.explain}>
                 {reservation.status === "PENDING_NOTIFICATION"
                   ? "The shop hasn't been told yet — you can still change your mind."
-                  : reservation.status === "ACTIVE"
-                  ? "Your order is being held. Show the code below at the shop."
                   : reservation.status === "COMPLETED"
                   ? "Picked up. Thanks for shopping local!"
                   : reservation.status === "EXPIRED"
                   ? "This reservation ran out of time and the shop released it."
                   : "This reservation was cancelled."}
               </Text>
-            </Card>
+            </Card>}
 
             {/* Where to go. Placed above the pickup code because you need the
                 shop before you need the code, and a held order the shopper
@@ -145,8 +156,9 @@ export function ReservationDetailScreen() {
                     {reservation.storeAddress}
                   </Text>
                 ) : null}
+                {reservation.expiresAt && <Text weight="bold">Collect by {new Date(reservation.expiresAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</Text>}
                 <Button
-                  label="Take me to the shop"
+                  label="Directions"
                   variant="secondary"
                   onPress={async () => {
                     const opened = await openDirections({
@@ -164,24 +176,7 @@ export function ReservationDetailScreen() {
               </Card>
             ) : null}
 
-            {reservation.status === "ACTIVE" && reservation.otp ? (
-              <Card elevated style={styles.otpCard}>
-                <Text variant="caption" color={color.brand[600]}>
-                  Show this at the shop
-                </Text>
-                <Text style={styles.otpValue}>{reservation.otp}</Text>
-                {reservation.expiresAt ? (
-                  <LiveTimer expiresAt={reservation.expiresAt} label="held" />
-                ) : null}
-                <Text
-                  variant="bodySm"
-                  color={color.neutral.inkMuted}
-                  style={styles.otpHint}
-                >
-                  The shopkeeper enters this code to complete your pickup.
-                </Text>
-              </Card>
-            ) : null}
+            {reservation.status === "EXPIRED" && <MissedPickupCard id={reservationId} />}
 
             {canCancel && !showCancel ? (
               <Card elevated>

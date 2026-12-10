@@ -7,6 +7,8 @@ import java.util.Optional;
 
 public interface StoreService {
 
+    void setAvailability(com.stockup.backend.domain.store.entity.Store.Availability availability);
+
     void createStore(CreateStoreRequest request);
 
     Optional<StoreResponse> getMyStore();

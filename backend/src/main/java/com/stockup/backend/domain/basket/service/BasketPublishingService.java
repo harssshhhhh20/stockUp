@@ -1,9 +1,9 @@
 package com.stockup.backend.domain.basket.service;
 
-import com.stockup.backend.domain.basket.entity.Basket;
+import java.util.UUID;
 
 public interface BasketPublishingService {
 
-    void publish(Basket basket);
+    void publish(UUID basketId);
 
 }

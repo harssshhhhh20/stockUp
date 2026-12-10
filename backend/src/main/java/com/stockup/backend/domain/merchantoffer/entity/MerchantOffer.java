@@ -132,6 +132,16 @@ public class MerchantOffer extends AuditableEntity {
             );
         }
     }
+    public void withdraw() {
+        validateStatus(MerchantOfferStatus.SUBMITTED);
+        this.status = MerchantOfferStatus.WITHDRAWN;
+    }
+
+    public void reopen() {
+        validateStatus(MerchantOfferStatus.NOT_SELECTED);
+        this.status = MerchantOfferStatus.SUBMITTED;
+    }
+
     public void unreserve() {
         if (status != MerchantOfferStatus.RESERVED) {
             throw new IllegalStateException(

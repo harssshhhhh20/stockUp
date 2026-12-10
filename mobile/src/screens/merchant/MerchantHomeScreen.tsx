@@ -3,6 +3,8 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "../../components/Text";
+import { Button } from "../../components/Button";
+import { useToast } from "../../components/Toast";
 import { Card } from "../../components/Card";
 import { StatusPill } from "../../components/StatusPill";
 import { LiveTimer } from "../../components/LiveTimer";
@@ -10,7 +12,7 @@ import { BharosaRing } from "../../components/BharosaRing";
 import { EmptyState } from "../../components/EmptyState";
 import { MenuCardManager } from "../../components/MenuCardManager";
 import { FadeIn, PressableScale, Pulse, useCountUp } from "../../components/Motion";
-import { BroadcastApi, OrderApi, ReservationApi } from "../../api/endpoints";
+import { StoreApi, BroadcastApi, OrderApi, ReservationApi } from "../../api/endpoints";
 import { BroadcastRecipientSummary, MerchantStats, Reservation } from "../../api/types";
 import { useAuth } from "../../state/AuthContext";
 import { color, font, radius, spacing } from "../../theme/tokens";
@@ -27,7 +29,17 @@ import { unitLabel } from "../../lib/units";
 export function MerchantHomeScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const { store, profile } = useAuth();
+  const { store, profile, refresh } = useAuth();
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
+  const accepting = store?.acceptingRequests !== false || (!!store.pausedUntil && Date.parse(store.pausedUntil)<=Date.now());
+  async function availability(mode: Parameters<typeof StoreApi.availability>[0]) {
+    setSaving(true);
+    try { await StoreApi.availability(mode); await refresh(); setAvailabilityOpen(false); }
+    catch { toast("Couldn’t update shop availability.", "urgent"); }
+    finally { setSaving(false); }
+  }
 
   const [requests, setRequests] = useState<BroadcastRecipientSummary[] | null>(null);
   const [pickups, setPickups] = useState<Reservation[] | null>(null);
@@ -91,6 +103,15 @@ export function MerchantHomeScreen() {
             </PressableScale>
           </View>
         </FadeIn>
+        <Card>
+          <Text variant="h3">{accepting ? "Accepting requests" : "Requests paused"}</Text>
+          {!accepting && store?.pausedUntil && <Text>Reopens at {new Date(store.pausedUntil).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</Text>}
+          {accepting ? <>
+            <Button variant="secondary" label={availabilityOpen ? "Keep accepting requests" : "Pause requests"} onPress={()=>setAvailabilityOpen(!availabilityOpen)}/>
+            {availabilityOpen && <><Button label="Pause for 30 minutes" disabled={saving} onPress={()=>availability("PAUSE_30_MINUTES")}/><Button label="Pause until I reopen" variant="secondary" disabled={saving} onPress={()=>availability("PAUSE_UNTIL_REOPENED")}/></>}
+          </> : <Button label="Reopen shop" loading={saving} onPress={()=>availability("OPEN")}/>}
+        </Card>
+
 
         {/* What expires if ignored comes first. */}
         <FadeIn index={1}>

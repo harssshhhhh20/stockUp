@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "../../components/Text";
 import { Card } from "../../components/Card";
 import { Button } from "../../components/Button";
@@ -11,11 +10,13 @@ import { BharosaBadge } from "../../components/BharosaBadge";
 import { ReputationBanner } from "../../components/ReputationBanner";
 import { BharosaSheet } from "../../components/BharosaSheet";
 import { FadeIn, PressableScale } from "../../components/Motion";
-import { BharosaApi, DiscoveryApi } from "../../api/endpoints";
+import { BasketApi, BharosaApi, DiscoveryApi, ReservationApi } from "../../api/endpoints";
 import { BharosaResponse, NearbyStore } from "../../api/types";
 import { useAuth } from "../../state/AuthContext";
-import { useLocation } from "../../state/useLocation";
-import { color, font, radius, spacing } from "../../theme/tokens";
+import { ShoppingAreaHeader } from "../../components/ShoppingAreaHeader";
+import { devicePositionIfAllowed, type Coords } from "../../state/useLocation";
+import { useShoppingArea } from "../../state/ShoppingArea";
+import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
 /**
@@ -26,29 +27,77 @@ import { contentWidth } from "../../theme/layoutStyles";
  */
 export function HomeScreen() {
   const nav = useNavigation<any>();
-  const insets = useSafeAreaInsets();
+  const [action, setAction] = useState<{screen:string; params:Record<string,string>; label:string} | null>(null);
   const { profile } = useAuth();
-  const { coords, status: locationStatus, request: requestLocation } = useLocation();
+  const { coords, deviceCoords, requestDevice, open } = useShoppingArea();
+  const [rangeKm, setRangeKm] = useState(3);
+  const [knownDevice, setKnownDevice] = useState<Coords | null>(null);
+  const [showDevice, setShowDevice] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState(false);
+  const currentDevice = deviceCoords ?? knownDevice;
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    devicePositionIfAllowed().then(position => { if (active) setKnownDevice(position); }).catch(() => {});
+    return () => { active = false; };
+  }, []));
+
+  async function locateOnMap() {
+    if (showDevice) {
+      setShowDevice(false);
+      return;
+    }
+    setLocating(true);
+    setLocationError(false);
+    const position = await requestDevice();
+    setShowDevice(!!position);
+    setLocationError(!position);
+    setLocating(false);
+  }
+  const latest = React.useRef(0);
 
   const [stores, setStores] = useState<NearbyStore[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [sheet, setSheet] = useState<BharosaResponse | null>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
+    const id = ++latest.current;
     if (!coords) return;
     try {
-      setStores(await DiscoveryApi.nearby(coords.latitude, coords.longitude, 5000));
+      const nearby = await DiscoveryApi.nearby(coords.latitude, coords.longitude, rangeKm * 1000);
+      if (id !== latest.current) return;
+      setStores(nearby);
+      setLoadFailed(false);
     } catch {
-      setStores([]);
+      if (id === latest.current) setLoadFailed(true);
     }
-  }, [coords]);
+  }, [coords, rangeKm]);
 
   useFocusEffect(
     useCallback(() => {
+      setStores(null);
+      setLoadFailed(false);
       load();
+      return () => { latest.current++; };
     }, [load])
   );
 
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    async function refreshAction() {
+      const [orders, lists] = await Promise.allSettled([ReservationApi.list("ACTIVE",0,1), BasketApi.history()]);
+      if (!active) return;
+      const pickup = orders.status === "fulfilled" && orders.value.content[0];
+      const basket = lists.status === "fulfilled" && lists.value.find(b => ["ACTIVE","PENDING_BROADCAST"].includes(b.status));
+      setAction(pickup ? { screen:"ReservationDetail", params:{reservationId:pickup.id}, label:"Show pickup code" }
+        : basket ? { screen:"BasketDetail", params:{basketId:basket.basketId}, label:"View replies" } : null);
+    }
+    refreshAction();
+    const timer = setInterval(refreshAction, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, []));
   async function openBharosa(storeId: string) {
     try {
       setSheet(await BharosaApi.forStore(storeId));
@@ -57,16 +106,27 @@ export function HomeScreen() {
     }
   }
 
+  const openShop = useCallback((shop: NearbyStore) => {
+    if (shop.acceptingRequests === false) {
+      openBharosa(shop.storeId);
+    } else if (shop.businessType === "RESTAURANT") {
+      nav.navigate("StoreMenu", { storeId: shop.storeId, storeName: shop.name, rangeKm });
+    } else {
+      nav.navigate("PickShops", { selected: [shop.storeId], category: "GROCERY", rangeKm });
+    }
+  }, [nav, rangeKm]);
+
   const firstName = profile?.firstName?.trim();
   const greeting = firstName ? `Hi ${firstName}` : "Hi there";
 
   return (
     <View style={styles.flex}>
+      <ShoppingAreaHeader />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           contentWidth.column,
-          { paddingTop: insets.top + spacing.md },
+          { paddingTop: spacing.md },
         ]}
         refreshControl={
           <RefreshControl
@@ -87,39 +147,47 @@ export function HomeScreen() {
           </Text>
         </FadeIn>
 
-        <FadeIn index={1}>
-          <NearbyMap coords={coords} stores={stores ?? []} />
-        </FadeIn>
-
         <FadeIn index={2}>
           <View style={styles.actions}>
             <Button
-              label="🛒  Ask nearby shops"
-              onPress={() => nav.navigate("CreateBasket", { category: "GROCERY" })}
+              label={action?.label ?? "Create a list"}
+              onPress={() => action ? nav.navigate(action.screen, action.params) : nav.navigate("CreateBasket", { rangeKm })}
             />
             {/* Only offered where there's a restaurant to answer it. */}
             {stores?.some((s) => s.businessType === "RESTAURANT") ? (
               <Button
                 label="🍽️  Order from restaurants"
                 variant="secondary"
-                onPress={() => nav.navigate("CreateBasket", { category: "FOOD" })}
+                onPress={() => nav.navigate("CreateBasket", { category: "FOOD", rangeKm })}
               />
             ) : null}
           </View>
         </FadeIn>
 
-        {/* Only nag when we genuinely have nowhere to search from. */}
-        {!coords && (locationStatus === "denied" || locationStatus === "error") ? (
-          <FadeIn index={3}>
-            <Card elevated style={styles.locationCard}>
-              <Text variant="h3">Turn on location</Text>
-              <Text variant="bodySm" color={color.neutral.inkMuted}>
-                Without it we can't tell which shops are actually near you.
+        <FadeIn index={1}>
+          <View style={styles.mapSection}>
+            <Text variant="h2">Search range</Text>
+            <View style={styles.ranges}>
+              {[1, 3, 5, 10].map(km => (
+                <Pressable key={km} accessibilityRole="button" accessibilityState={{ selected: rangeKm === km }}
+                  onPress={() => { setRangeKm(km); setShowDevice(false); }}
+                  style={[styles.range, rangeKm === km && styles.rangeActive]}>
+                  <Text weight="semibold" color={rangeKm === km ? color.brand[700] : color.neutral.inkMuted}>{km} km</Text>
+                </Pressable>
+              ))}
+            </View>
+            <NearbyMap coords={coords} deviceCoords={currentDevice} center={showDevice ? currentDevice : null}
+              stores={stores ?? []} rangeKm={rangeKm} onShopPress={openShop} />
+            {coords && <View style={styles.mapActions}>
+              <Text variant="bodySm" color={color.neutral.inkMuted} style={styles.name}>
+                {showDevice ? "Viewing your current location" : `Shops within ${rangeKm} km of your selected area`}
               </Text>
-              <Button label="Allow location" variant="secondary" onPress={requestLocation} />
-            </Card>
-          </FadeIn>
-        ) : null}
+              <Button fullWidth={false} variant="ghost" label={showDevice ? "Back to area" : "Locate me"}
+                loading={locating} onPress={locateOnMap} />
+            </View>}
+            {locationError && <Text variant="bodySm" color={color.status.urgent.strong}>Allow location access to show your position.</Text>}
+          </View>
+        </FadeIn>
 
         <FadeIn index={3}>
           <View style={styles.sectionHead}>
@@ -132,24 +200,21 @@ export function HomeScreen() {
           </View>
         </FadeIn>
 
-        {stores === null ? (
+        {!coords ? (<Button label="Choose pickup area" variant="secondary" onPress={open} />) : loadFailed ? (
+          <EmptyState emoji="📍" title="Couldn’t load nearby shops" action={<Button label="Retry" onPress={load} />} />
+        ) : stores === null ? (
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : stores.length === 0 ? (
           <EmptyState
             emoji="🏪"
             title="No shops nearby yet"
-            body="StockUp works once a few shops in your area have joined. You can still post a list — it'll reach them as they sign up."
+            body="Try a wider range or change your shopping area."
           />
         ) : (
           stores.map((s, i) => (
             <FadeIn key={s.storeId} index={4 + i}>
               <PressableScale
-                onPress={() =>
-                  // What you want from a restaurant is its menu, not a list to send.
-                  s.businessType === "RESTAURANT"
-                    ? nav.navigate("StoreMenu", { storeId: s.storeId, storeName: s.name })
-                    : nav.navigate("PickShops", { selected: [s.storeId], category: "GROCERY" })
-                }
+                onPress={() => openShop(s)}
                 accessibilityLabel={
                   s.businessType === "RESTAURANT"
                     ? `${s.name}, restaurant, Bharosa ${s.bharosa}. Opens the menu.`
@@ -164,7 +229,7 @@ export function HomeScreen() {
                       {s.name}
                     </Text>
                     <Text variant="bodySm" color={color.neutral.inkFaint}>
-                      {s.distanceKm} km
+                      {s.acceptingRequests === false ? "Paused · " : ""}{s.distanceKm} km
                     </Text>
                   </View>
 
@@ -237,4 +302,10 @@ const styles = StyleSheet.create({
   },
   loader: { marginTop: spacing.xl },
   actions: { gap: spacing.xs },
+  mapSection: { gap: 8 },
+  mapActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 },
+  ranges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  range: { paddingHorizontal: 12, minHeight: 44, flexGrow: 1, alignItems: "center", justifyContent: "center",
+    borderRadius: radius.pill, borderColor: color.neutral.border, borderWidth: 1, backgroundColor: color.neutral.surface },
+  rangeActive: { backgroundColor: color.brand[100], borderColor: color.brand[500] },
 });

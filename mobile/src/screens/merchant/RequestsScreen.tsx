@@ -21,16 +21,18 @@ export function RequestsScreen() {
   const [rows, setRows] = useState<BroadcastRecipientSummary[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
     try {
       const data = await BroadcastApi.mine();
       setRows(data);
+      setLoadFailed(false);
     } catch {
-      setRows([]);
+      setLoadFailed(true);
     }
     // The score changes as a side effect of replying/expiring, so re-read it
     // here rather than letting the header drift out of date.
-    refreshMerchantState();
+    await refreshMerchantState().catch(() => undefined);
   }, [refreshMerchantState]);
 
   useFocusEffect(
@@ -62,7 +64,8 @@ export function RequestsScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {rows === null ? (
+        {loadFailed && <Card><Text>Couldn’t refresh requests. Pull down to retry.</Text></Card>}
+        {rows === null ? (loadFailed ? null :
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : rows.length === 0 ? (
           <EmptyState

@@ -45,6 +45,13 @@ public class StoreController {
         );
     }
 
+    @PatchMapping("/me/availability")
+    public ResponseEntity<ApiResponse<Object>> availability(
+            @RequestParam com.stockup.backend.domain.store.entity.Store.Availability mode) {
+        storeService.setAvailability(mode);
+        return ApiResponseFactory.success(ResponseMessage.UPDATED, null);
+    }
+
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<StoreResponse>> getMyStore() {
 

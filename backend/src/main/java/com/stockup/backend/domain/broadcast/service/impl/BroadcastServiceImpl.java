@@ -14,7 +14,6 @@ import com.stockup.backend.domain.broadcast.entity.Broadcast;
 import com.stockup.backend.domain.broadcast.entity.BroadcastRecipient;
 import com.stockup.backend.domain.broadcast.entity.enums.BroadcastRecipientStatus;
 import com.stockup.backend.domain.broadcast.exception.BroadcastAlreadyExistsException;
-import com.stockup.backend.domain.broadcast.exception.NoTargetStoresFoundException;
 import com.stockup.backend.domain.broadcast.repository.BroadcastRecipientRepository;
 import com.stockup.backend.domain.broadcast.repository.BroadcastRepository;
 import com.stockup.backend.domain.broadcast.service.BroadcastService;
@@ -53,19 +52,17 @@ public class BroadcastServiceImpl implements BroadcastService {
     private final ReservationEventRecorder eventRecorder;
 
     @Override
-    public void broadcastBasket(Basket basket) {
+    public boolean broadcastBasket(Basket basket) {
 
         if (broadcastRepository.existsByBasket(basket)) {
             throw new BroadcastAlreadyExistsException(
                     "Broadcast already exists for this basket."
             );
         }
-        List<Store> stores = resolveTargetStores(basket);
+        List<Store> stores = resolveTargetStores(basket).stream().filter(Store::isAcceptingRequests).toList();
 
         if (stores.isEmpty()) {
-            throw new NoTargetStoresFoundException(
-                    "No target stores found for basket " + basket.getId()
-            );
+            return false;
         }
         Broadcast broadcast = Broadcast.create(basket);
 
@@ -75,7 +72,8 @@ public class BroadcastServiceImpl implements BroadcastService {
 
         broadcastRepository.save(broadcast);
 
-        for (Store store : stores) {
+        for (BroadcastRecipient recipient : broadcast.getRecipients()) {
+            Store store = recipient.getStore();
             eventRecorder.recordBroadcastStage(
                     basket.getId(), store.getId(), store.getMerchant().getId(),
                     ReservationEventType.REQUEST_BROADCAST, EventActor.SYSTEM);
@@ -85,9 +83,10 @@ public class BroadcastServiceImpl implements BroadcastService {
                     NotificationType.BASKET_BROADCASTED,
                     "New nearby basket",
                     "A customer nearby is looking for items your store may have.",
-                    basket.getId()
+                    recipient.getId()
             );
         }
+        return true;
     }
     private List<Store> resolveTargetStores(Basket basket){
         return switch (basket.getTargetMode()) {

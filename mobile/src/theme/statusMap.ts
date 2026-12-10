@@ -16,6 +16,8 @@ type Mapped = { status: StatusKey; label: string };
 
 export function basketStatus(s: BasketStatus): Mapped {
   switch (s) {
+    case "NO_MATCHING_STORES":
+      return { status: "info", label: "No matching shops" };
     case "PENDING_BROADCAST":
       return { status: "info", label: "Sending out" };
     case "ACTIVE":
@@ -34,7 +36,7 @@ export function reservationStatus(s: ReservationStatus): Mapped {
     case "PENDING_NOTIFICATION":
       return { status: "info", label: "Confirming" };
     case "ACTIVE":
-      return { status: "positive", label: "Ready to collect" };
+      return { status: "positive", label: "Confirmed" };
     case "COMPLETED":
       return { status: "positive", label: "Collected" };
     case "MERCHANT_CANCELLED":
@@ -65,6 +67,7 @@ export function notificationTone(t: NotificationType): StatusKey {
       return "special";
     case "RESERVATION_CREATED":
       return "info";
+    case "PICKUP_UPDATE":
     case "RESERVATION_ACTIVATED":
       return "positive";
     case "RESERVATION_COMPLETED":
@@ -84,6 +87,7 @@ export function notificationEmoji(t: NotificationType): string {
       return "🏪";
     case "RESERVATION_CREATED":
       return "📝";
+    case "PICKUP_UPDATE":
     case "RESERVATION_ACTIVATED":
       return "✅";
     case "RESERVATION_COMPLETED":

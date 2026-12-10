@@ -51,7 +51,9 @@ public record ReservationResponse(
         Instant cancellableUntil,
 
         /** When a held order is released back to the shop. Null unless active. */
-        Instant expiresAt
+        Instant expiresAt, Instant estimatedReadyAt, Instant readyAt,
+        com.stockup.backend.domain.reservation.entity.Reservation.MissedPickup customerReport,
+        com.stockup.backend.domain.reservation.entity.Reservation.MissedPickup merchantReport
 
 ) {
 }

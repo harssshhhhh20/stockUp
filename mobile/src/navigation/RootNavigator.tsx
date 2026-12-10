@@ -1,11 +1,12 @@
 import React from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
+import { NavigationContainer, DefaultTheme, useNavigationContainerRef, CommonActions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../state/AuthContext";
-import { usePushNotifications } from "../state/usePushNotifications";
+import { notificationTarget } from "./notificationTarget";
+import type { NotificationType } from "../api/types";
+import { useNotificationTaps, usePushNotifications } from "../state/usePushNotifications";
 import { SignInScreen } from "../screens/auth/SignInScreen";
 import { BasketsScreen } from "../screens/customer/BasketsScreen";
 import { CreateBasketScreen } from "../screens/customer/CreateBasketScreen";
@@ -26,8 +27,8 @@ import { ChooseRoleScreen } from "../screens/onboarding/ChooseRoleScreen";
 import { CompleteProfileScreen } from "../screens/onboarding/CompleteProfileScreen";
 import { HomeScreen } from "../screens/customer/HomeScreen";
 import { MerchantHomeScreen } from "../screens/merchant/MerchantHomeScreen";
-import { TabIcon } from "../components/TabIcon";
-import { color, font } from "../theme/tokens";
+import { StockUpTabBar } from "../components/StockUpTabBar";
+import { color } from "../theme/tokens";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -46,24 +47,12 @@ const navTheme = {
 
 function Tabs() {
   const { mode, merchantProfile, store } = useAuth();
-  const insets = useSafeAreaInsets();
   const isMerchant = mode === "merchant" && !!merchantProfile && !!store;
 
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: color.brand[600],
-        tabBarInactiveTintColor: color.neutral.inkFaint,
-        tabBarStyle: [
-          styles.tabBar,
-          { height: 70 + insets.bottom, paddingBottom: insets.bottom + 12 },
-        ],
-        tabBarLabelStyle: styles.tabLabel,
-        tabBarIcon: ({ focused, color: c }) => (
-          <TabIcon route={route.name} focused={focused} color={c} />
-        ),
-      })}
+      screenOptions={{ headerShown: false }}
+      tabBar={props => <StockUpTabBar {...props} />}
     >
       {isMerchant ? (
         <Tab.Screen name="Shop" component={MerchantHomeScreen} />
@@ -87,7 +76,16 @@ function Tabs() {
 }
 
 export function RootNavigator() {
-  const { booting, signedIn, onboardingStep } = useAuth();
+  const { booting, signedIn, onboardingStep, mode, profile } = useAuth();
+  const navigation = useNavigationContainerRef();
+  const [ready,setReady] = React.useState(false);
+  const tapped = React.useCallback((data: Record<string,unknown>)=>{
+    if (data.recipientId && data.recipientId !== profile?.id) return;
+    if (typeof data.referenceId !== "string" || typeof data.type !== "string") return;
+    const target = notificationTarget(data.type as NotificationType,data.referenceId,mode==="merchant");
+    if (target && navigation.isReady()) navigation.dispatch(CommonActions.navigate(target.name,target.params));
+  },[navigation,mode,profile?.id]);
+  useNotificationTaps(ready && signedIn && onboardingStep==="done",tapped);
   // Register for push once signed in; failures are silent by design.
   usePushNotifications(signedIn);
 
@@ -100,7 +98,7 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer ref={navigation} onReady={()=>setReady(true)} theme={navTheme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!signedIn ? (
           <Stack.Screen name="SignIn" component={SignInScreen} />
@@ -138,14 +136,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.neutral.background,
-  },
-  tabBar: {
-    backgroundColor: color.neutral.surface,
-    borderTopColor: color.neutral.border,
-    paddingTop: 8,
-  },
-  tabLabel: {
-    fontFamily: font.body.semibold,
-    fontSize: 11,
   },
 });

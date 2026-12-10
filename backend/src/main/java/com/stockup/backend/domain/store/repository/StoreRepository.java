@@ -21,13 +21,13 @@ public interface StoreRepository extends JpaRepository<Store, UUID> {
         SELECT *
         FROM stores
         WHERE (
-            6371000 * acos(
+            6371000 * acos(LEAST(1.0, GREATEST(-1.0,
                 cos(radians(:latitude))
                 * cos(radians(latitude))
                 * cos(radians(longitude) - radians(:longitude))
                 + sin(radians(:latitude))
                 * sin(radians(latitude))
-            )
+            )))
         ) <= :radiusInMeters
         """, nativeQuery = true)
     List<Store> findNearbyStores(

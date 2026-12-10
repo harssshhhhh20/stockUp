@@ -55,7 +55,7 @@ export type BasketItemUnit =
 /** Groceries go to kiranas and the like; food only to restaurants. */
 export type BasketCategory = "GROCERY" | "FOOD";
 
-export type BasketStatus = "ACTIVE" | "EXPIRED" | "RESERVED" | "PENDING_BROADCAST" | "CANCELLED";
+export type BasketStatus = "ACTIVE" | "EXPIRED" | "RESERVED" | "PENDING_BROADCAST" | "NO_MATCHING_STORES" | "CANCELLED";
 export type BasketTargetMode = "NEARBY" | "SELECTED_STORES";
 
 export type BasketItem = {
@@ -115,6 +115,8 @@ export type MerchantProfileResponse = {
 };
 
 export type StoreResponse = {
+  acceptingRequests: boolean;
+  pausedUntil: string | null;
   storeId: string;
   name: string;
   businessType: BusinessType;
@@ -129,9 +131,11 @@ export type StoreResponse = {
 };
 
 export type MerchantOfferItemStatus = "AVAILABLE" | "PARTIAL" | "NOT_AVAILABLE";
-export type MerchantOfferStatus = "SUBMITTED" | "RESERVED" | "NOT_SELECTED";
+export type MerchantOfferStatus = "SUBMITTED" | "RESERVED" | "NOT_SELECTED" | "WITHDRAWN";
 
 export type MerchantOfferSummary = {
+  distanceKm: number;
+  quotedTotal: number | null;
   merchantOfferId: string;
   broadcastRecipientId: string;
   storeId: string;
@@ -154,7 +158,12 @@ export type ReservationStatus =
   | "EXPIRED"
   | "COMPLETED";
 
+export type PickupReport = "CUSTOMER_ABSENT" | "SHOP_UNAVAILABLE" | "OTHER";
 export type Reservation = {
+  estimatedReadyAt: string | null;
+  readyAt: string | null;
+  customerReport: PickupReport | null;
+  merchantReport: PickupReport | null;
   id: string;
   basketId: string;
   merchantOfferId: string;
@@ -180,6 +189,7 @@ export type Reservation = {
 
 export type NotificationType =
   | "BASKET_BROADCASTED"
+  | "PICKUP_UPDATE"
   | "OFFER_SUBMITTED"
   | "RESERVATION_CREATED"
   | "RESERVATION_ACTIVATED"
@@ -285,6 +295,9 @@ export type MerchantStats = {
 };
 
 export type NearbyStore = {
+  latitude?: number | null;
+  longitude?: number | null;
+  acceptingRequests: boolean;
   knownFor: string;
   averageStars: number | null;
   reviewCount: number;

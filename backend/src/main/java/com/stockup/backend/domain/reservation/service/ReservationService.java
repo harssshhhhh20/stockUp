@@ -20,6 +20,10 @@ public interface ReservationService {
             CompleteReservationRequest request
     );
 
+    void updatePreparation(UUID reservationId, int minutes);
+
+    void reportMissedPickup(UUID reservationId, com.stockup.backend.domain.reservation.entity.Reservation.MissedPickup report);
+
     void activateReservation(UUID reservationId);
 
     void expireReservation(UUID reservationId);

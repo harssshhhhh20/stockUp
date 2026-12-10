@@ -89,7 +89,7 @@ public class BharosaEngine {
                     t.committedWeight += c.getHandoverCompleted() * decay;
                 }
                 case MERCHANT_CANCELLED -> t.committedWeight += c.getMerchantCancelled() * decay;
-                case RESERVATION_EXPIRED -> t.committedWeight += c.getReservationExpired() * decay;
+                case SHOP_FAILURE_CONFIRMED -> t.committedWeight += c.getReservationExpired() * decay;
 
                 // Customer-side withdrawal is never the shop's fault.
                 case CUSTOMER_CANCELLED -> { }
@@ -271,7 +271,7 @@ public class BharosaEngine {
         long cancelled = events.countByMerchantIdAndEventTypeAndOccurredAtAfter(
                 merchantId, ReservationEventType.MERCHANT_CANCELLED, from);
         long expired = events.countByMerchantIdAndEventTypeAndOccurredAtAfter(
-                merchantId, ReservationEventType.RESERVATION_EXPIRED, from);
+                merchantId, ReservationEventType.SHOP_FAILURE_CONFIRMED, from);
         long total = kept + cancelled + expired;
         return total == 0 ? Double.NaN : (double) kept / total;
     }

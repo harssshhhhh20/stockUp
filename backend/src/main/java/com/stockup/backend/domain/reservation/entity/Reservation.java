@@ -19,19 +19,7 @@ import java.time.Instant;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
-@Table(
-        name = "reservations",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_reservation_basket",
-                        columnNames = "basket_id"
-                ),
-                @UniqueConstraint(
-                        name = "uk_reservation_merchant_offer",
-                        columnNames = "merchant_offer_id"
-                )
-        }
-)
+@Table(name = "reservations")
 public class Reservation extends AuditableEntity {
 
     /**
@@ -109,6 +97,36 @@ public class Reservation extends AuditableEntity {
      */
     @Column(name = "otp", length = 6)
     private String otp;
+
+    private Instant estimatedReadyAt;
+    private Instant readyAt;
+
+    public enum MissedPickup { SHOP_UNAVAILABLE, CUSTOMER_ABSENT, OTHER }
+    @Enumerated(EnumType.STRING)
+    private MissedPickup customerReport;
+    @Enumerated(EnumType.STRING)
+    private MissedPickup merchantReport;
+
+    public void updatePreparation(int minutes) {
+        requireStatus(ReservationStatus.ACTIVE);
+        if (readyAt != null) throw new InvalidReservationStateException("Already ready for pickup.");
+        Instant estimate = Instant.now().plusSeconds(minutes * 60L);
+        if (minutes < 0 || !estimate.isBefore(expiresAt())) {
+            throw new InvalidReservationStateException("Choose a time before the pickup deadline.");
+        }
+        if (minutes == 0) readyAt = estimate;
+        estimatedReadyAt = estimate;
+    }
+
+    public boolean recordMissedPickup(boolean customer, MissedPickup report) {
+        requireStatus(ReservationStatus.EXPIRED);
+        MissedPickup previous = customer ? customerReport : merchantReport;
+        if (previous == report) return false;
+        if (previous != null) throw new InvalidReservationStateException("Your report has already been recorded.");
+        if (customer) customerReport = report;
+        else merchantReport = report;
+        return customerReport == MissedPickup.SHOP_UNAVAILABLE && merchantReport == customerReport;
+    }
 
     public static Reservation create(
             Basket basket,
@@ -195,6 +213,9 @@ public class Reservation extends AuditableEntity {
     public void complete(String otp) {
         requireStatus(ReservationStatus.ACTIVE);
 
+        if (!Instant.now().isBefore(expiresAt())) {
+            throw new InvalidReservationStateException("The pickup deadline has passed.");
+        }
         if (this.otp == null) {
             throw new OtpNotGeneratedException(
                     "OTP has not been assigned."

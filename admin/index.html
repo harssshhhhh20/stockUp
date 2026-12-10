@@ -231,6 +231,12 @@ document.querySelectorAll(".tab").forEach(t => {
 });
 $("apply").onclick = render;
 
+// Encode dynamic values for both text and quoted attributes in table templates.
+function escapeHtml(value) {
+  const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(value ?? "").replace(/[&<>"']/g, character => entities[character]);
+}
+
 function bandPill(score) {
   if (score >= 75) return `<span class="pill p-good">trusted</span>`;
   if (score >= 45) return `<span class="pill p-warn">mixed</span>`;
@@ -240,7 +246,7 @@ function bandPill(score) {
 function statusPill(s) {
   const good = ["COMPLETED"], bad = ["MERCHANT_CANCELLED", "EXPIRED"], warn = ["PENDING_NOTIFICATION"];
   const cls = good.includes(s) ? "p-good" : bad.includes(s) ? "p-bad" : warn.includes(s) ? "p-warn" : "p-info";
-  return `<span class="pill ${cls}">${s.replace(/_/g, " ").toLowerCase()}</span>`;
+  return `<span class="pill ${cls}">${escapeHtml(s.replace(/_/g, " ").toLowerCase())}</span>`;
 }
 
 async function render() {
@@ -256,11 +262,11 @@ async function render() {
       if (!rows.length) return $("empty").classList.remove("hidden");
       table.innerHTML = `<thead><tr><th>Merchant</th><th>Bharosa</th><th></th><th>Joined</th><th>Actions</th></tr></thead><tbody>` +
         rows.map(m => `<tr>
-          <td>${m.email}</td>
-          <td class="score">${m.bharosaScore}</td>
+          <td>${escapeHtml(m.email)}</td>
+          <td class="score">${escapeHtml(m.bharosaScore)}</td>
           <td>${bandPill(m.bharosaScore)}</td>
-          <td class="muted">${new Date(m.createdAt).toLocaleDateString()}</td>
-          <td><button class="ghost" data-adjust="${m.merchantId}">Adjust score</button></td>
+          <td class="muted">${escapeHtml(new Date(m.createdAt).toLocaleDateString())}</td>
+          <td><button class="ghost" data-adjust="${escapeHtml(m.merchantId)}">Adjust score</button></td>
         </tr>`).join("") + `</tbody>`;
 
       table.querySelectorAll("[data-adjust]").forEach(b => {
@@ -273,10 +279,10 @@ async function render() {
       if (!rows.length) return $("empty").classList.remove("hidden");
       table.innerHTML = `<thead><tr><th>Store</th><th>Type</th><th>City</th><th>Merchant</th></tr></thead><tbody>` +
         rows.map(s => `<tr>
-          <td><strong>${s.name}</strong></td>
-          <td class="muted">${(s.businessType || "").replace(/_/g, " ").toLowerCase()}</td>
-          <td class="muted">${s.city || "—"}</td>
-          <td class="muted">${s.merchantEmail}</td>
+          <td><strong>${escapeHtml(s.name)}</strong></td>
+          <td class="muted">${escapeHtml((s.businessType || "").replace(/_/g, " ").toLowerCase())}</td>
+          <td class="muted">${escapeHtml(s.city || "—")}</td>
+          <td class="muted">${escapeHtml(s.merchantEmail)}</td>
         </tr>`).join("") + `</tbody>`;
 
     } else {
@@ -286,10 +292,10 @@ async function render() {
       if (!rows.length) return $("empty").classList.remove("hidden");
       table.innerHTML = `<thead><tr><th>Reserved</th><th>Status</th><th>Store</th><th>Reservation</th></tr></thead><tbody>` +
         rows.map(r => `<tr>
-          <td class="muted">${new Date(r.reservedAt).toLocaleString()}</td>
+          <td class="muted">${escapeHtml(new Date(r.reservedAt).toLocaleString())}</td>
           <td>${statusPill(r.status)}</td>
-          <td class="mono muted">${(r.storeId || "").slice(0, 8)}…</td>
-          <td class="mono muted">${r.id.slice(0, 8)}…</td>
+          <td class="mono muted">${escapeHtml((r.storeId || "").slice(0, 8))}…</td>
+          <td class="mono muted">${escapeHtml(r.id.slice(0, 8))}…</td>
         </tr>`).join("") + `</tbody>`;
     }
   } catch (e) { showError(e.message); }

@@ -67,13 +67,15 @@ public class DiscoveryService {
                             store.getBusinessType(),
                             store.getCity(),
                             round1(ranked.distanceKm()),
+                            store.getLatitude(),
+                            store.getLongitude(),
                             ranked.bharosa(),
                             band(ranked.bharosa(), pillars),
                             explainer.bannerTags(pillars),
                             knownFor(pillars, store),
                             avg == null ? null : Math.round(avg * 10) / 10.0,
                             reviews,
-                            ranked.rankScore()
+                            ranked.rankScore(), store.isAcceptingRequests()
                     );
                 })
                 .toList();
@@ -120,7 +122,7 @@ public class DiscoveryService {
     }
 
     /** Great-circle distance; the store search itself already filters by radius. */
-    private double haversineKm(double lat1, double lon1, Double lat2, Double lon2) {
+    public static double haversineKm(double lat1, double lon1, Double lat2, Double lon2) {
         if (lat2 == null || lon2 == null) return Double.MAX_VALUE;
         double r = 6371.0;
         double dLat = Math.toRadians(lat2 - lat1);

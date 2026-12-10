@@ -58,13 +58,16 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    height: 50,
+    minHeight: 50,
+    paddingVertical: 10,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.lg,
   },
   label: {
+    textAlign: "center",
+    flexShrink: 1,
     fontFamily: font.body.bold,
     fontSize: 15,
   },

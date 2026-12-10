@@ -44,6 +44,7 @@ public enum ReservationEventType {
 
     /** Nobody completed it in time. */
     RESERVATION_EXPIRED,
+    SHOP_FAILURE_CONFIRMED,
 
     /** The customer rated the completed order. */
     FEEDBACK_SUBMITTED

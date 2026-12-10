@@ -11,7 +11,7 @@ type NotificationsModule = typeof import("expo-notifications");
 // expo-notifications throws (its token auto-registration runs at load), which
 // takes the whole app down before the first screen. So it is required only
 // outside Expo Go; Metro evaluates a module on first require, not at bundle.
-const Notifications: NotificationsModule | null = isRunningInExpoGo()
+const Notifications: NotificationsModule | null = Platform.OS === "web" || isRunningInExpoGo()
   ? null
   : require("expo-notifications");
 
@@ -104,4 +104,22 @@ export function usePushNotifications(signedIn: boolean) {
       }
     })();
   }, [signedIn]);
+}
+
+export function useNotificationTaps(enabled: boolean, onTap: (data: Record<string,unknown>) => void) {
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!Notifications || !enabled) return;
+    function handle(response: import("expo-notifications").NotificationResponse | null) {
+      if (!response) return;
+      const request = response.notification.request;
+      if (handled.current === request.identifier) return;
+      handled.current = request.identifier;
+      if (request.content.data) onTap(request.content.data);
+      Notifications?.clearLastNotificationResponse();
+    }
+    const listener = Notifications.addNotificationResponseReceivedListener(handle);
+    handle(Notifications.getLastNotificationResponse());
+    return () => listener.remove();
+  }, [enabled,onTap]);
 }

@@ -68,6 +68,7 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
         List<ReservationEvent> basketEvents =
                 eventRepository.findByBasketIdOrderByOccurredAtAsc(reservation.getBasket().getId())
                         .stream()
+                        .filter(e -> e.getReservationId() == null)
                         .filter(e -> e.getMerchantId() == null
                                 || e.getMerchantId().equals(reservation.getMerchant().getId()))
                         .toList();
@@ -129,7 +130,7 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
         long cancelled = eventRepository.countByMerchantIdAndEventTypeAndOccurredAtAfter(
                 id, ReservationEventType.MERCHANT_CANCELLED, since);
         long expired = eventRepository.countByMerchantIdAndEventTypeAndOccurredAtAfter(
-                id, ReservationEventType.RESERVATION_EXPIRED, since);
+                id, ReservationEventType.SHOP_FAILURE_CONFIRMED, since);
         long reserved = eventRepository.countByMerchantIdAndEventTypeAndOccurredAtAfter(
                 id, ReservationEventType.CUSTOMER_RESERVED, since);
 
@@ -184,7 +185,8 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
             case HANDOVER_COMPLETED -> "Collected";
             case MERCHANT_CANCELLED -> "Shop cancelled";
             case CUSTOMER_CANCELLED -> "You cancelled";
-            case RESERVATION_EXPIRED -> "Reservation expired";
+            case RESERVATION_EXPIRED -> "Pickup window ended";
+            case SHOP_FAILURE_CONFIRMED -> "Both parties confirmed the shop could not fulfil the order";
             case FEEDBACK_SUBMITTED -> "You rated this order";
         };
         return new OrderTimelineEntry(

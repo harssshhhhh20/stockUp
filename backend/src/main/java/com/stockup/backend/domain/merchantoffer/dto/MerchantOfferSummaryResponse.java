@@ -15,6 +15,7 @@ public record MerchantOfferSummaryResponse(
         UUID storeId,
 
         String storeName,
+        double distanceKm,
 
         MerchantOfferStatus status,
 

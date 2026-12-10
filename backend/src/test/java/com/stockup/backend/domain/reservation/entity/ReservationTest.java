@@ -60,6 +60,15 @@ class ReservationTest {
     }
 
     @Test
+    void rejectsHandoverPastDeadlineBeforeTheExpiryJobRuns() {
+        Reservation reservation = active();
+        ReflectionTestUtils.setField(reservation, "activeAt", Instant.now().minus(Reservation.ACTIVE_TTL));
+        assertThatThrownBy(() -> reservation.complete("123456"))
+                .isInstanceOf(InvalidReservationStateException.class);
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.ACTIVE);
+    }
+
+    @Test
     void customerMayOnlyCancelBeforeItGoesActive() {
         Reservation reservation = pending();
         reservation.cancelByCustomer("Changed my mind");
@@ -102,6 +111,36 @@ class ReservationTest {
                 .isInstanceOf(MerchantCancellationWindowClosedException.class);
 
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.ACTIVE);
+    }
+
+    @Test
+    void estimatesAndReadinessKeepThePickupDeadline() {
+        Reservation reservation = active();
+        Instant deadline = reservation.expiresAt();
+
+        reservation.updatePreparation(20);
+        assertThat(reservation.getEstimatedReadyAt()).isBefore(deadline);
+        assertThat(reservation.getReadyAt()).isNull();
+        assertThatThrownBy(() -> reservation.updatePreparation(60))
+                .isInstanceOf(InvalidReservationStateException.class);
+
+        reservation.updatePreparation(0);
+        assertThat(reservation.getReadyAt()).isNotNull();
+        assertThat(reservation.expiresAt()).isEqualTo(deadline);
+    }
+
+    @Test
+    void aShopFailureRequiresTwoMatchingReportsAndIsOnlyCountedOnce() {
+        Reservation reservation = active();
+        reservation.expire();
+        assertThat(reservation.recordMissedPickup(true, Reservation.MissedPickup.SHOP_UNAVAILABLE)).isFalse();
+        assertThat(reservation.recordMissedPickup(false, Reservation.MissedPickup.SHOP_UNAVAILABLE)).isTrue();
+        assertThat(reservation.recordMissedPickup(false, Reservation.MissedPickup.SHOP_UNAVAILABLE)).isFalse();
+
+        Reservation disputed = active();
+        disputed.expire();
+        disputed.recordMissedPickup(true, Reservation.MissedPickup.SHOP_UNAVAILABLE);
+        assertThat(disputed.recordMissedPickup(false, Reservation.MissedPickup.CUSTOMER_ABSENT)).isFalse();
     }
 
     @Test

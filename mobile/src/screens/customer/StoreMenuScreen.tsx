@@ -22,7 +22,8 @@ import { MenuImage } from "../../api/types";
 import { color, font, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
-type Params = { storeId: string; storeName: string };
+type Params = {
+  rangeKm?: number; storeId: string; storeName: string };
 
 /**
  * A restaurant's page: its menu card, page by page, exactly as the owner
@@ -35,7 +36,7 @@ type Params = { storeId: string; storeName: string };
 export function StoreMenuScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const { storeId, storeName } = useRoute().params as Params;
+  const { storeId, storeName, rangeKm } = useRoute().params as Params;
 
   const [pages, setPages] = useState<MenuImage[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,7 +59,7 @@ export function StoreMenuScreen() {
   );
 
   const order = () =>
-    nav.navigate("CreateBasket", { category: "FOOD", storeIds: [storeId] });
+    nav.navigate("CreateBasket", { category: "FOOD", storeIds: [storeId], rangeKm });
 
   return (
     <View style={styles.flex}>

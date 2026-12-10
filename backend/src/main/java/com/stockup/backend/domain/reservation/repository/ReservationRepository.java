@@ -1,5 +1,7 @@
 package com.stockup.backend.domain.reservation.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import com.stockup.backend.domain.merchant.entity.Merchant;
 import com.stockup.backend.domain.reservation.entity.Reservation;
 import com.stockup.backend.domain.reservation.entity.enums.ReservationStatus;
@@ -14,15 +16,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ReservationRepository extends JpaRepository<Reservation, UUID> {
-    Optional<Reservation> findByBasketId(UUID basketId);
-
-    Optional<Reservation> findByMerchantOfferId(UUID merchantOfferId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Reservation> findLockedById(UUID id);
 
     List<Reservation> findByStatusAndCreatedAtBefore(ReservationStatus status, Instant createdBefore);
 
     List<Reservation> findAllByStatusAndActiveAtBefore(ReservationStatus status, Instant activeBefore);
-
-    boolean existsByMerchantOfferId(UUID merchantOfferId);
 
     Page<Reservation> findByMerchantAndStatus(
             Merchant merchant,

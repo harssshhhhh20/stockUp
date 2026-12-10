@@ -98,6 +98,13 @@ public class StoreServiceImpl implements StoreService {
     }
 
     @Override
+    public void setAvailability(Store.Availability availability) {
+        Store store = merchantRepository.findByUser(currentUserService.getCurrentUser())
+                .flatMap(storeRepository::findByMerchant).orElseThrow(MerchantNotFoundException::new);
+        store.setAvailability(availability);
+    }
+
+    @Override
     public Optional<StoreResponse> getMyStore() {
 
         User user = currentUserService.getCurrentUser();
@@ -115,7 +122,7 @@ public class StoreServiceImpl implements StoreService {
                         store.getPostalCode(),
                         store.getCountry(),
                         store.getLatitude(),
-                        store.getLongitude()
+                        store.getLongitude(), store.isAcceptingRequests(), store.getPausedUntil()
                 ));
     }
 }

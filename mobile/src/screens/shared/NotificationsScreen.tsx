@@ -1,6 +1,8 @@
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
+import { useAuth } from "../../state/AuthContext";
+import { notificationTarget } from "../../navigation/notificationTarget";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
@@ -65,7 +67,11 @@ export function NotificationsScreen() {
     }, [load])
   );
 
+  const nav = useNavigation<any>();
+  const { mode } = useAuth();
   async function markRead(n: AppNotification) {
+    const target = notificationTarget(n.type,n.referenceId ?? "",mode==="merchant");
+    if (target) nav.navigate(target.name,target.params);
     if (n.read) return;
     setRows((prev) =>
       prev ? prev.map((r) => (r.id === n.id ? { ...r, read: true } : r)) : prev

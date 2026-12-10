@@ -16,6 +16,8 @@ public record NearbyStoreResponse(
         BusinessType businessType,
         String city,
         double distanceKm,
+        Double latitude,
+        Double longitude,
         int bharosa,
         String band,
         List<BharosaTag> tags,
@@ -24,6 +26,6 @@ public record NearbyStoreResponse(
         Double averageStars,
         long reviewCount,
         /** Why this store is placed here. Debug/transparency, not shown by default. */
-        double rankScore
+        double rankScore, boolean acceptingRequests
 ) {
 }

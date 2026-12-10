@@ -1,5 +1,7 @@
 package com.stockup.backend.domain.reservation.service.impl;
 
+import com.stockup.backend.domain.merchantoffer.enums.MerchantOfferItemStatus;
+import com.stockup.backend.domain.basket.repository.BasketRepository;
 import com.stockup.backend.common.security.CurrentUserService;
 import com.stockup.backend.domain.basket.entity.Basket;
 import com.stockup.backend.domain.basket.enums.BasketStatus;
@@ -28,7 +30,6 @@ import com.stockup.backend.domain.reservation.service.ReservationService;
 import com.stockup.backend.domain.store.entity.Store;
 import com.stockup.backend.domain.user.entity.User;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -39,11 +40,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
-@Slf4j
 @RequiredArgsConstructor
 @Transactional
 public class ReservationServiceImpl implements ReservationService {
 
+    private final BasketRepository basketRepository;
     private final ReservationRepository reservationRepository;
     private final MerchantOfferRepository merchantOfferRepository;
     private final ReservationMapper reservationMapper;
@@ -57,20 +58,10 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public ReservationResponse reserveMerchantOffer(UUID merchantOfferId) {
 
-        MerchantOffer merchantOffer = merchantOfferRepository.findById(merchantOfferId)
-                .orElseThrow(() -> new MerchantOfferNotFoundException(
-                        "Merchant offer not found."
-                ));
-
-        if (reservationRepository.existsByMerchantOfferId(merchantOfferId)) {
-            throw new ReservationAlreadyExistsException(
-                    "A reservation already exists for this merchant offer."
-            );
-        }
-
-        Basket basket = merchantOffer.getBroadcastRecipient()
-                .getBroadcast()
-                .getBasket();
+        User customer = currentUserService.getCurrentUser();
+        Basket basket = basketRepository.findOwnedBasketForOffer(merchantOfferId, customer)
+                .orElseThrow(() -> new MerchantOfferNotFoundException("Merchant offer not found."));
+        MerchantOffer merchantOffer = merchantOfferRepository.findById(merchantOfferId).orElseThrow();
 
         // A list is reserved at exactly one shop. Guarding only the offer let a
         // customer accept every reply they got, leaving three shopkeepers each
@@ -83,7 +74,13 @@ public class ReservationServiceImpl implements ReservationService {
         }
         Store store = merchantOffer.getBroadcastRecipient().getStore();
         Merchant merchant = store.getMerchant();
-        User customer = basket.getCustomer();
+        if (!Instant.now().isBefore(basket.getExpiresAt()) || merchantOffer.getStatus() != MerchantOfferStatus.SUBMITTED) {
+            throw new InvalidReservationStateException("This offer is no longer open for reservations.");
+        }
+        if (merchantOffer.getOfferItems().stream().noneMatch(item ->
+                item.getStatus() != MerchantOfferItemStatus.NOT_AVAILABLE)) {
+            throw new InvalidReservationStateException("This shop has none of the requested items.");
+        }
 
         Reservation reservation = Reservation.create(
                 basket,
@@ -119,10 +116,11 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public void activateReservation(UUID reservationId) {
 
-        Reservation reservation = reservationRepository.findById(reservationId)
+        Reservation reservation = reservationRepository.findLockedById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(
                         "Reservation not found."
                 ));
+        if (reservation.getStatus() != ReservationStatus.PENDING_NOTIFICATION) return;
         String otp = reservationOtpGenerator.generate();
         reservation.activate(otp);
 
@@ -160,11 +158,12 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public void expireReservation(UUID reservationId) {
 
-        Reservation reservation = reservationRepository.findById(reservationId)
+        Reservation reservation = reservationRepository.findLockedById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(
                         "Reservation not found."
                 ));
 
+        if (reservation.getStatus() != ReservationStatus.ACTIVE) return;
         reservation.expire();
 
         reservationRepository.save(reservation);
@@ -173,12 +172,6 @@ public class ReservationServiceImpl implements ReservationService {
                 reservation, ReservationEventType.RESERVATION_EXPIRED, EventActor.SYSTEM, null);
 
         releaseHold(reservation);
-
-        bharosaScoreService.adjust(
-                reservation.getMerchant(),
-                BharosaScoreService.MERCHANT_NO_SHOW_DELTA,
-                "Reservation " + reservation.getId() + " expired without being fulfilled."
-        );
 
         notificationService.notify(
                 reservation.getCustomer(),
@@ -192,9 +185,37 @@ public class ReservationServiceImpl implements ReservationService {
                 reservation.getMerchant().getUser(),
                 NotificationType.RESERVATION_EXPIRED,
                 "Reservation expired",
-                "A reservation expired without being fulfilled. Your Bharosa Score has been affected.",
+                "The pickup window ended. You can report what happened from the order.",
                 reservation.getId()
         );
+    }
+
+    @Override
+    public void updatePreparation(UUID id, int minutes) {
+        Reservation reservation = reservationRepository.findLockedById(id)
+                .orElseThrow(() -> new ReservationNotFoundException("Reservation not found."));
+        reservation.validateMerchant(merchantRepository.findByUser(currentUserService.getCurrentUser())
+                .orElseThrow(MerchantNotFoundException::new));
+        if (minutes == 0 && reservation.getReadyAt() != null) return;
+        reservation.updatePreparation(minutes);
+        if (minutes == 0) eventRecorder.recordReservationStage(reservation, ReservationEventType.MERCHANT_READY, EventActor.MERCHANT, null);
+        notificationService.notify(reservation.getCustomer(), NotificationType.PICKUP_UPDATE,
+                minutes == 0 ? "Ready for pickup" : "Pickup estimate updated",
+                minutes == 0 ? "Your order is ready to collect." : "Your shop expects to be ready in " + minutes + " minutes.", id);
+    }
+
+    @Override
+    public void reportMissedPickup(UUID id, Reservation.MissedPickup report) {
+        Reservation reservation = reservationRepository.findLockedById(id)
+                .orElseThrow(() -> new ReservationNotFoundException("Reservation not found."));
+        User user = currentUserService.getCurrentUser();
+        boolean customer = reservation.getCustomer().getId().equals(user.getId());
+        if (!customer) reservation.validateMerchant(merchantRepository.findByUser(user).orElseThrow(MerchantNotFoundException::new));
+        if (reservation.recordMissedPickup(customer, report)) {
+            eventRecorder.recordReservationStage(reservation, ReservationEventType.SHOP_FAILURE_CONFIRMED, EventActor.SYSTEM, null);
+            bharosaScoreService.adjust(reservation.getMerchant(), BharosaScoreService.MERCHANT_NO_SHOW_DELTA,
+                    "Both participants confirmed the shop could not fulfil reservation " + id);
+        }
     }
 
     @Override
@@ -203,7 +224,7 @@ public class ReservationServiceImpl implements ReservationService {
             CompleteReservationRequest request
     ) {
 
-        Reservation reservation = reservationRepository.findById(reservationId)
+        Reservation reservation = reservationRepository.findLockedById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(
                         "Reservation not found."
                 ));
@@ -270,7 +291,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     public ReservationResponse getReservation(UUID reservationId){
-        Reservation reservation = reservationRepository.findById(reservationId).orElseThrow(
+        Reservation reservation = reservationRepository.findLockedById(reservationId).orElseThrow(
                 () -> new ReservationNotFoundException("No reservation under this id")
         );
 
@@ -305,7 +326,7 @@ public class ReservationServiceImpl implements ReservationService {
             UUID reservationId,
             CancelReservationRequest request
     ){
-        Reservation reservation = reservationRepository.findById(reservationId)
+        Reservation reservation = reservationRepository.findLockedById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException("Reservation Not found"));
         User currUser = currentUserService.getCurrentUser();
         Optional<Merchant> merchant = merchantRepository.findByUser(currUser);
@@ -355,42 +376,24 @@ public class ReservationServiceImpl implements ReservationService {
         return reservationMapper.toResponse(updatedReservation);
     }
 
-    /**
-     * Undoes the hold a reservation placed on a list, so a reservation that
-     * falls through doesn't take the shopping list down with it.
-     *
-     * Best-effort by design: this runs on cancellation and expiry paths where
-     * the reservation outcome is what actually matters, and a list that has
-     * since expired on its own is simply left alone.
-     */
     private void releaseHold(Reservation reservation) {
-        try {
-            MerchantOffer offer = reservation.getMerchantOffer();
-            if (offer.getStatus() == MerchantOfferStatus.RESERVED) {
-                offer.unreserve();
-            }
-
-            Basket basket = reservation.getBasket();
-            if (basket.getStatus() == BasketStatus.RESERVED) {
-                basket.reopen();
-            }
-        } catch (RuntimeException ex) {
-            log.warn(
-                    "Could not reopen basket for reservation {}: {}",
-                    reservation.getId(),
-                    ex.getMessage()
-            );
+        Basket basket = reservation.getBasket();
+        if (basket.getStatus() == BasketStatus.RESERVED) basket.reopen();
+        MerchantOffer chosen = reservation.getMerchantOffer();
+        if (chosen.getStatus() == MerchantOfferStatus.RESERVED) chosen.unreserve();
+        if (basket.getStatus() != BasketStatus.ACTIVE) return;
+        if (!Instant.now().isBefore(basket.getExpiresAt())) {
+            basket.expire();
+            return;
+        }
+        if (reservation.getStatus() == ReservationStatus.MERCHANT_CANCELLED) {
+            if (chosen.getStatus() == MerchantOfferStatus.SUBMITTED) chosen.withdraw();
+            merchantOfferRepository.findAllByBroadcastRecipient_Broadcast_Basket(basket).stream()
+                    .filter(offer -> offer.getStatus() == MerchantOfferStatus.NOT_SELECTED)
+                    .forEach(MerchantOffer::reopen);
         }
     }
 
-    /**
-     * Brings a reservation live if its grace window has elapsed.
-     *
-     * Safe to call on any reservation and from any read: a status that is no
-     * longer pending, or a window that has not yet passed, is simply left
-     * alone. Losing a race with the scheduler is harmless — {@code activate}
-     * rejects a second attempt, and the read continues either way.
-     */
     private void activateIfDue(Reservation reservation) {
         if (reservation.getStatus() != ReservationStatus.PENDING_NOTIFICATION) {
             return;
@@ -400,14 +403,6 @@ public class ReservationServiceImpl implements ReservationService {
             return;
         }
 
-        try {
-            activateReservation(reservation.getId());
-        } catch (RuntimeException ex) {
-            log.warn(
-                    "On-read activation of reservation {} failed: {}",
-                    reservation.getId(),
-                    ex.getMessage()
-            );
-        }
+        activateReservation(reservation.getId());
     }
 }

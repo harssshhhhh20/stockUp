@@ -182,6 +182,11 @@ public class Basket extends AuditableEntity {
         requireStatus(BasketStatus.ACTIVE);
         this.status = BasketStatus.CANCELLED;
     }
+    public void markNoMatchingStores() {
+        requireStatus(BasketStatus.PENDING_BROADCAST);
+        this.status = BasketStatus.NO_MATCHING_STORES;
+    }
+
     public void publish() {
         requireStatus(BasketStatus.PENDING_BROADCAST);
         this.status = BasketStatus.ACTIVE;

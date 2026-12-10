@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React from "react";
 import { Platform, StyleSheet, TextInput, View } from "react-native";
 import { color, font, radius } from "../theme/tokens";
 
@@ -9,13 +9,11 @@ type Props = {
 };
 
 export function OtpInput({ value, onChange, length = 6 }: Props) {
-  const inputRef = useRef<TextInput>(null);
   const digits = value.split("");
 
   return (
     <View style={styles.wrap}>
       <TextInput
-        ref={inputRef}
         value={value}
         onChangeText={(t) => onChange(t.replace(/[^0-9]/g, "").slice(0, length))}
         keyboardType="number-pad"

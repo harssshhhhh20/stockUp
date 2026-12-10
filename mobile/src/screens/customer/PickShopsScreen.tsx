@@ -10,7 +10,7 @@ import { BharosaBadge } from "../../components/BharosaBadge";
 import { ReputationBanner } from "../../components/ReputationBanner";
 import { DiscoveryApi } from "../../api/endpoints";
 import { BasketCategory, NearbyStore } from "../../api/types";
-import { useLocation } from "../../state/useLocation";
+import { useShoppingArea } from "../../state/ShoppingArea";
 import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
@@ -24,26 +24,33 @@ import { contentWidth } from "../../theme/layoutStyles";
 export function PickShopsScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
-  const { selected: initial = [], category = "GROCERY" } = (route.params ?? {}) as {
+  const { selected: initial = [], category = "GROCERY", editingBasket = false, rangeKm = 5 } = (route.params ?? {}) as {
+    editingBasket?: boolean;
+    rangeKm?: number;
     selected?: string[];
     category?: BasketCategory;
   };
   const food = category === "FOOD";
 
-  const { coords, status: locationStatus, request: requestLocation } = useLocation();
+  const { coords, open } = useShoppingArea();
   const [stores, setStores] = useState<NearbyStore[] | null>(null);
   const [selected, setSelected] = useState<string[]>(initial);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   const load = useCallback(async () => {
     if (!coords) return;
+    setLoadFailed(false);
     try {
-      const nearby = await DiscoveryApi.nearby(coords.latitude, coords.longitude, 5000);
+      const nearby = await DiscoveryApi.nearby(coords.latitude, coords.longitude, rangeKm * 1000);
       // Only shops that can answer this kind of request; the server enforces it too.
-      setStores(nearby.filter((s) => (s.businessType === "RESTAURANT") === food));
+      const eligible = nearby.filter((s) => s.acceptingRequests !== false && (s.businessType === "RESTAURANT") === food);
+      setStores(eligible);
+      setSelected(previous => previous.filter(id => eligible.some(store => store.storeId === id)));
     } catch {
-      setStores([]);
+      setLoadFailed(true);
     }
-  }, [coords, food]);
+  }, [coords, food, rangeKm]);
 
   React.useEffect(() => {
     load();
@@ -66,14 +73,16 @@ export function PickShopsScreen() {
         contentContainerStyle={[styles.content, contentWidth.column]}
         showsVerticalScrollIndicator={false}
       >
-        {locationStatus === "denied" || locationStatus === "error" ? (
+        {!coords ? (
           <Card elevated style={styles.locationCard}>
             <Text variant="h3">We need your location</Text>
             <Text variant="bodySm" color={color.neutral.inkMuted}>
               To show shops near you and how far each one is.
             </Text>
-            <Button label="Allow location" variant="secondary" onPress={requestLocation} />
+            <Button label="Choose location" variant="secondary" onPress={open} />
           </Card>
+        ) : loadFailed ? (
+          <EmptyState emoji="📍" title="Couldn’t load nearby shops" action={<Button label="Retry" onPress={load} />} />
         ) : stores === null ? (
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : stores.length === 0 ? (
@@ -127,7 +136,11 @@ export function PickShopsScreen() {
                 : `Ask ${selected.length} shop${selected.length === 1 ? "" : "s"}`
             }
             disabled={selected.length === 0}
-            onPress={() => nav.navigate("CreateBasket", { storeIds: selected, category })}
+            onPress={() => {
+              const params = { storeIds: selected, category, rangeKm };
+              if (editingBasket) nav.popTo("CreateBasket", params);
+              else nav.navigate("CreateBasket", params);
+            }}
           />
         </View>
       ) : null}

@@ -1,5 +1,8 @@
-import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "../../state/AuthContext";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
@@ -12,7 +15,7 @@ import { BasketCategory, BasketItemUnit } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
-import { useLocation } from "../../state/useLocation";
+import { useShoppingArea } from "../../state/ShoppingArea";
 import { UNITS_FOR, unitLabel } from "../../lib/units";
 
 type Draft = {
@@ -81,19 +84,65 @@ export function CreateBasketScreen() {
   const route = useRoute<any>();
   const toast = useToast();
   // Set when the shopper came back from picking specific shops.
-  const storeIds: string[] | undefined = route.params?.storeIds;
+  const { profile } = useAuth();
+  const insets = useSafeAreaInsets();
+  const storageKey = "stockup.basketDraft." + (profile?.id ?? profile?.email);
+  const [restoredStores, setRestoredStores] = useState<string[]>([]);
+  const storeIds: string[] = route.params?.storeIds ?? restoredStores;
   const targeted = !!storeIds?.length;
   const [category, setCategory] = useState<BasketCategory>(route.params?.category ?? "GROCERY");
   const copy = COPY[category];
   const units = UNITS_FOR[category];
-  const { coords, status: locationStatus, request: requestLocation } = useLocation();
+  const { coords, open } = useShoppingArea();
+  const areaKey = coords ? `${coords.latitude},${coords.longitude}` : null;
+  const previousArea = useRef(areaKey);
+  useEffect(() => {
+    if (previousArea.current && areaKey && previousArea.current !== areaKey) {
+      setRestoredStores([]);
+      nav.setParams({ storeIds: [] });
+    }
+    previousArea.current = areaKey;
+  }, [areaKey, nav]);
   const [items, setItems] = useState<Draft[]>(() => [emptyDraft(route.params?.category ?? "GROCERY")]);
-  const [radiusKm, setRadiusKm] = useState(3);
+  const [radiusKm, setRadiusKm] = useState<number>(route.params?.rangeKm ?? 3);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const hasItems = items.some((i) => i.productName.trim() && Number(i.quantity) > 0);
-  const valid = hasItems && !!coords;
+  const [loaded, setLoaded] = useState(false);
+  const [notesRow, setNotesRow] = useState<number | null>(null);
+  const initialRoute = useRef(route.params);
+  const writes = useRef(Promise.resolve());
+  const sent = useRef(false);
+  useEffect(() => {
+    let mounted = true;
+    const params = initialRoute.current;
+    async function restore() {
+      try {
+        if (params?.repeatItems) {
+          setItems(params.repeatItems.map((i: Draft) => ({ ...i, quantity:String(i.quantity), notes:i.notes ?? "", brand:i.brand ?? "" })));
+          return;
+        }
+        const raw = await AsyncStorage.getItem(storageKey);
+        if (!raw || !mounted) return;
+        const draft = JSON.parse(raw);
+        if (!Array.isArray(draft.items) || !draft.items.length || !(draft.category in COPY)) return;
+        if (params?.category && draft.category !== params.category) return;
+        setItems(draft.items);
+        setCategory(draft.category);
+        setRadiusKm(params?.rangeKm ?? draft.radiusKm ?? 3);
+        setRestoredStores(draft.storeIds ?? []);
+      } finally { if (mounted) setLoaded(true); }
+    }
+    restore().catch(()=>{ if(mounted) setError("Couldn’t restore your saved list."); });
+    return () => { mounted = false; };
+  }, [storageKey]);
+  useEffect(() => {
+    if (!loaded || sent.current) return;
+    const snapshot = JSON.stringify({ items, category, radiusKm, storeIds });
+    writes.current = writes.current.then(()=>AsyncStorage.setItem(storageKey,snapshot)).catch(()=>setError("Couldn’t save the draft on this device."));
+  }, [items, category, radiusKm, storeIds, loaded, storageKey]);
+
+  const valid = loaded && !!coords && items.some((item) => item.productName.trim());
 
   function switchCategory(next: BasketCategory) {
     if (next === category) return;
@@ -110,11 +159,15 @@ export function CreateBasketScreen() {
 
   async function submit() {
     if (!coords) return;
+    const invalid = items.findIndex((item) => !item.productName.trim() ||
+      !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0);
+    if (invalid !== -1) {
+      setError(`Enter a name and a positive quantity for item ${invalid + 1}, or remove it.`);
+      return;
+    }
     setSubmitting(true);
     setError(null);
-    const payloadItems = items
-      .filter((i) => i.productName.trim() && Number(i.quantity) > 0)
-      .map((i) => ({
+    const payloadItems = items.map((i) => ({
         productName: i.productName.trim(),
         quantity: Number(i.quantity),
         unit: i.unit,
@@ -142,6 +195,9 @@ export function CreateBasketScreen() {
               items: payloadItems,
             }
       );
+      sent.current = true;
+      await writes.current;
+      await AsyncStorage.removeItem(storageKey).catch(()=>{});
       toast(targeted ? `Sent to the ${copy.who} you picked 🎉` : copy.sent, "positive");
       nav.replace("BasketDetail", { basketId: res.basketId });
     } catch (e) {
@@ -154,288 +210,61 @@ export function CreateBasketScreen() {
     }
   }
 
+  const count = items.filter(item => item.productName.trim()).length;
+  const audience = targeted ? `${storeIds.length} ${storeIds.length === 1 ? copy.who.slice(0,-1) : copy.who}` : `nearby ${copy.who}`;
   return (
-    <View style={styles.flex}>
-      <AppBar title={copy.title} subtitle={copy.subtitle} onBack={() => nav.goBack()} />
-      <ScrollView
-        contentContainerStyle={[styles.content, contentWidth.column]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Locked once shops are picked: they were picked for this kind. */}
-        {!targeted ? (
-          <View style={styles.segment} accessibilityRole="tablist">
-            {(["GROCERY", "FOOD"] as BasketCategory[]).map((c) => {
-              const active = category === c;
-              return (
-                <Pressable
-                  key={c}
-                  onPress={() => switchCategory(c)}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  style={[styles.segmentItem, active && styles.segmentItemActive]}
-                >
-                  <Text
-                    variant="body"
-                    weight="semibold"
-                    color={active ? "#fff" : color.neutral.inkMuted}
-                  >
-                    {COPY[c].tab}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-
-        {items.map((item, index) => (
-          <Card key={index} elevated>
-            <View style={styles.cardHead}>
-              <Text variant="caption" color={color.neutral.inkMuted}>
-                {category === "FOOD" ? "Dish" : "Item"} {index + 1}
-              </Text>
-              {items.length > 1 ? (
-                <Pressable
-                  onPress={() => setItems((p) => p.filter((_, i) => i !== index))}
-                  hitSlop={8}
-                >
-                  <Text variant="bodySm" color={color.status.urgent.strong}>
-                    Remove
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-
-            <TextField
-              placeholder={copy.placeholder}
-              value={item.productName}
-              onChangeText={(t) => update(index, { productName: t })}
-            />
-
-            <View style={styles.qtyRow}>
-              <View style={styles.qtyField}>
-                <TextField
-                  placeholder="1"
-                  value={item.quantity}
-                  onChangeText={(t) =>
-                    update(index, {
-                      // Half a plate is its own unit; "1.5 plates" isn't an order.
-                      quantity: t.replace(category === "FOOD" ? /[^0-9]/g : /[^0-9.]/g, ""),
-                    })
-                  }
-                  keyboardType={category === "FOOD" ? "number-pad" : "decimal-pad"}
-                />
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.units}
-              >
-                {units.map((u) => {
-                  const active = item.unit === u;
-                  return (
-                    <Pressable
-                      key={u}
-                      onPress={() => update(index, { unit: u })}
-                      style={[styles.unitChip, active && styles.unitChipActive]}
-                    >
-                      <Text
-                        variant="bodySm"
-                        weight="semibold"
-                        color={active ? "#fff" : color.neutral.inkMuted}
-                      >
-                        {unitLabel(u)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            {copy.notesPlaceholder ? (
-              <TextField
-                placeholder={copy.notesPlaceholder}
-                value={item.notes}
-                onChangeText={(t) => update(index, { notes: t })}
-              />
-            ) : null}
-          </Card>
-        ))}
-
-        <Button
-          label={copy.add}
-          variant="secondary"
-          onPress={() => setItems((p) => [...p, emptyDraft(category)])}
-        />
-
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
+      <AppBar title={copy.title} onBack={() => nav.goBack()} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[contentWidth.column, styles.content]}>
+        {!targeted && <View style={styles.row}>{(["GROCERY","FOOD"] as BasketCategory[]).map(c =>
+          <Pressable key={c} accessibilityRole="tab" accessibilityState={{selected:c===category}}
+            onPress={()=>switchCategory(c)} style={[styles.chip,c===category && styles.selected]}>
+            <Text weight="semibold">{COPY[c].tab}</Text>
+          </Pressable>)}</View>}
         <Card elevated>
-          <View style={styles.cardHead}>
-            <Text variant="caption" color={color.neutral.inkMuted}>
-              {targeted ? `Asking these ${copy.who}` : "How far to look"}
-            </Text>
-            <Pressable
-              onPress={() =>
-                nav.navigate("PickShops", { selected: storeIds ?? [], category })
-              }
-              hitSlop={8}
-            >
-              <Text variant="bodySm" weight="semibold" color={color.brand[600]}>
-                {targeted ? "Change" : `Pick ${copy.who} instead`}
-              </Text>
-            </Pressable>
-          </View>
-
-          {targeted ? (
-            <Text variant="body" color={color.neutral.inkMuted}>
-              {storeIds!.length} {storeIds!.length === 1 ? copy.who.slice(0, -1) : copy.who} chosen —
-              only they will see this {category === "FOOD" ? "order" : "list"}.
-            </Text>
-          ) : null}
-          <View style={[styles.radiusRow, targeted && styles.hidden]}>
-            {(targeted ? [] : [1, 3, 5, 10]).map((km) => {
-              const active = radiusKm === km;
-              return (
-                <Pressable
-                  key={km}
-                  onPress={() => setRadiusKm(km)}
-                  style={[styles.radiusChip, active && styles.radiusChipActive]}
-                >
-                  <Text
-                    variant="body"
-                    weight="bold"
-                    color={active ? "#fff" : color.neutral.inkMuted}
-                  >
-                    {km} km
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {items.map((item,index)=><View key={index} style={styles.item}>
+            <View style={styles.row}>
+              <View style={styles.name}><TextField accessibilityLabel={`Item ${index+1} name`} placeholder={copy.placeholder} value={item.productName} onChangeText={productName=>update(index,{productName})}/></View>
+              <View style={styles.quantity}><TextField accessibilityLabel={`Item ${index+1} quantity`} placeholder="Qty" value={item.quantity} keyboardType="decimal-pad"
+                onChangeText={t=>update(index,{quantity:t.replace(category==="FOOD"?/[^0-9]/g:/[^0-9.]/g,"")})}/></View>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.units}>
+              {units.map(unit=><Pressable accessibilityRole="button" accessibilityState={{selected:item.unit===unit}} key={unit} onPress={()=>update(index,{unit})} style={[styles.unit,item.unit===unit && styles.selected]}><Text variant="bodySm">{unitLabel(unit)}</Text></Pressable>)}
+            </ScrollView>
+            <View style={styles.row}>
+              <Pressable accessibilityRole="button" onPress={()=>setNotesRow(notesRow===index?null:index)} style={styles.link}><Text variant="bodySm" color={color.brand[600]}>{item.notes ? "Edit note" : "Add note"}</Text></Pressable>
+              {items.length>1 && <Pressable accessibilityRole="button" onPress={()=>{setItems(prev=>prev.filter((_,i)=>i!==index));setNotesRow(null);}} style={styles.link}><Text variant="bodySm">Remove</Text></Pressable>}
+            </View>
+            {notesRow===index && <TextField label="Item notes" value={item.notes} onChangeText={notes=>update(index,{notes})} placeholder={copy.notesPlaceholder ?? "Brand or other instructions"}/>}
+          </View>)}
+          <Button label={copy.add} variant="secondary" onPress={()=>setItems(prev=>[...prev,emptyDraft(category)])}/>
         </Card>
-
-        {locationStatus === "denied" || locationStatus === "error" ? (
-          <Card elevated style={styles.locationCard}>
-            <Text variant="h3">We need your location</Text>
-            <Text variant="bodySm" color={color.neutral.inkMuted}>
-              StockUp asks shops near you — so it needs to know where "near you" is.
-              Nothing is shared with shops except the search area.
-            </Text>
-            <Button
-              label="Allow location"
-              variant="secondary"
-              onPress={requestLocation}
-              style={styles.locationBtn}
-            />
-          </Card>
-        ) : null}
-
-        {error ? (
-          <Text variant="bodySm" color={color.status.urgent.strong}>
-            {error}
-          </Text>
-        ) : null}
-
-        <Button
-          label={
-            locationStatus === "loading"
-              ? "Finding you…"
-              : targeted
-              ? `Send to ${storeIds!.length === 1 ? `this ${copy.who.slice(0, -1)}` : `these ${copy.who}`}`
-              : copy.send
-          }
-          onPress={submit}
-          loading={submitting}
-          disabled={!valid}
-        />
-        <Text variant="bodySm" color={color.neutral.inkFaint} style={styles.footnote}>
-          {targeted ? copy.footnoteTargeted : copy.footnote}
-        </Text>
+        <Card elevated>
+          <Text variant="caption">Pickup area</Text>
+          {coords && <Text numberOfLines={2}>{[coords.label, coords.address].filter(Boolean).join(" · ")}</Text>}
+          <Button variant="secondary" label={coords ? "Change location" : "Choose location"} onPress={open}/>
+          <Text variant="caption">{targeted ? "Selected shops" : "Search radius"}</Text>
+          {!targeted && <View style={styles.wrap}>{[1,3,5,10].map(km=><Pressable accessibilityRole="button" key={km} onPress={()=>setRadiusKm(km)} style={[styles.chip,km===radiusKm && styles.selected]}><Text>{km} km</Text></Pressable>)}</View>}
+          <Button variant="ghost" label={targeted ? `Change ${storeIds.length} selected ${copy.who}` : `Pick ${copy.who} instead`} onPress={()=>nav.navigate("PickShops",{selected:storeIds,category,editingBasket:true,rangeKm:radiusKm})}/>
+          {targeted && <Button variant="ghost" label="Use nearby shops instead" onPress={()=>{setRestoredStores([]);nav.setParams({storeIds:[]});}}/>}
+        </Card>
       </ScrollView>
-    </View>
+      <View style={[styles.footer,contentWidth.column,{paddingBottom:Math.max(insets.bottom,10)}]}>
+        {error && <Text variant="bodySm" accessibilityLiveRegion="polite" color={color.status.urgent.strong}>{error}</Text>}
+        <Button label={`Send ${count} ${count===1?"item":"items"} to ${audience}`} onPress={submit} loading={submitting} disabled={!valid}/>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
-
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.neutral.background },
-  segment: {
-    flexDirection: "row",
-    gap: 4,
-    padding: 4,
-    borderRadius: radius.pill,
-    backgroundColor: color.neutral.surfaceMuted,
-  },
-  segmentItem: {
-    flex: 1,
-    height: 44,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentItemActive: { backgroundColor: color.brand[500] },
-  content: {
-    padding: spacing.lg,
-    paddingTop: 0,
-    gap: spacing.sm,
-    paddingBottom: spacing.xxxl,
-  },
-  cardHead: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  qtyRow: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    alignItems: "center",
-  },
-  qtyField: {
-    width: 76,
-  },
-  units: {
-    gap: 6,
-    paddingRight: spacing.xs,
-  },
-  unitChip: {
-    paddingHorizontal: spacing.md,
-    height: 44,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: color.neutral.border,
-    backgroundColor: color.neutral.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  unitChipActive: {
-    backgroundColor: color.brand[500],
-    borderColor: color.brand[500],
-  },
-  radiusRow: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    marginTop: 6,
-  },
-  radiusChip: {
-    flex: 1,
-    height: 46,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.neutral.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radiusChipActive: {
-    backgroundColor: color.brand[500],
-    borderColor: color.brand[500],
-  },
-  footnote: {
-    textAlign: "center",
-  },
-  hidden: { display: "none" },
-  locationCard: {
-    borderColor: color.status.attention.base,
-    borderWidth: 1.5,
-  },
-  locationBtn: {
-    marginTop: spacing.xs,
-  },
+  flex:{flex:1,backgroundColor:color.neutral.background},
+  content:{paddingHorizontal:spacing.md,paddingVertical:12,gap:12},
+  item:{gap:3,paddingVertical:8,borderBottomWidth:1,borderColor:color.neutral.border},
+  row:{flexDirection:"row",alignItems:"center",gap:8},
+  wrap:{flexDirection:"row",flexWrap:"wrap",gap:6},
+  name:{flex:1,minWidth:0},quantity:{width:72},
+  units:{gap:5},unit:{paddingHorizontal:10,minHeight:44,justifyContent:"center",borderRadius:radius.md},
+  selected:{backgroundColor:color.brand[100]},chip:{minHeight:44,paddingHorizontal:12,justifyContent:"center",borderRadius:radius.md},
+  link:{minHeight:44,justifyContent:"center",paddingHorizontal:4},
+  footer:{paddingHorizontal:spacing.md,paddingTop:8,gap:4,borderTopWidth:1,borderColor:color.neutral.border,backgroundColor:color.neutral.surface}
 });

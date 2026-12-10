@@ -61,6 +61,19 @@ public class ReservationController {
         );
     }
 
+    @PostMapping("/{reservationId}/preparation")
+    public ResponseEntity<ApiResponse<Object>> preparation(@PathVariable UUID reservationId, @RequestParam int minutes) {
+        reservationService.updatePreparation(reservationId, minutes);
+        return ApiResponseFactory.success(ResponseMessage.UPDATED, null);
+    }
+
+    @PostMapping("/{reservationId}/missed-pickup")
+    public ResponseEntity<ApiResponse<Object>> report(@PathVariable UUID reservationId,
+            @RequestParam com.stockup.backend.domain.reservation.entity.Reservation.MissedPickup outcome) {
+        reservationService.reportMissedPickup(reservationId, outcome);
+        return ApiResponseFactory.success(ResponseMessage.UPDATED, null);
+    }
+
     @PostMapping("/{reservationId}/complete")
     public ResponseEntity<ApiResponse<ReservationResponse>> completeReservation(
             @PathVariable UUID reservationId,

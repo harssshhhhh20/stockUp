@@ -16,7 +16,7 @@ import { ApiError } from "../../api/client";
 import { useAuth } from "../../state/AuthContext";
 import { unitLabel } from "../../lib/units";
 
-type Answer = { status: MerchantOfferItemStatus; availableQuantity: string };
+type Answer = { status: MerchantOfferItemStatus | null; availableQuantity: string };
 
 type Choice = { key: MerchantOfferItemStatus; label: string; tone: "positive" | "attention" | "urgent" };
 
@@ -43,32 +43,28 @@ export function RespondToRequestScreen() {
   const CHOICES = kitchen ? KITCHEN_CHOICES : SHOP_CHOICES;
 
   const [request, setRequest] = useState<BroadcastRecipientSummary | null>(null);
+  const [quote, setQuote] = useState("");
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const all = await BroadcastApi.mine();
-    const found = all.find((r) => r.broadcastRecipientId === recipientId) ?? null;
-    setRequest(found);
-    if (found) {
-      setAnswers(
-        Object.fromEntries(
-          found.items.map((i) => [
-            i.basketItemId,
-            { status: "AVAILABLE" as MerchantOfferItemStatus, availableQuantity: "" },
-          ])
-        )
-      );
-      // Opening the request is what "viewing" means — mark it server-side so
-      // the merchant can submit an offer (the API requires VIEWED first).
-      if (found.status === "PENDING") {
-        try {
-          await BroadcastApi.markViewed(recipientId);
-        } catch {
-          // non-fatal; submit will surface a clear error if it mattered
-        }
+    setError(null);
+    setRequest(null);
+    try {
+      const all = await BroadcastApi.mine();
+      const found = all.find((r) => r.broadcastRecipientId === recipientId);
+      if (!found) {
+        setError("This request is no longer available.");
+        return;
       }
+      if (found.status === "PENDING") await BroadcastApi.markViewed(recipientId);
+      setAnswers(Object.fromEntries(found.items.map((item) => [
+        item.basketItemId, { status: null, availableQuantity: "" },
+      ])));
+      setRequest(found);
+    } catch {
+      setError("Couldn’t load this request. Please try again.");
     }
   }, [recipientId]);
 
@@ -82,9 +78,11 @@ export function RespondToRequestScreen() {
     setError(null);
     try {
       await MerchantOfferApi.submit({
+        quotedTotal: quote.trim() ? Number(quote) : undefined,
         broadcastRecipientId: recipientId,
         responses: request.items.map((item) => {
           const a = answers[item.basketItemId];
+          if (!a.status) throw new Error("Answer every item.");
           return a.status === "PARTIAL"
             ? {
                 basketItemId: item.basketItemId,
@@ -105,7 +103,7 @@ export function RespondToRequestScreen() {
   const partialsValid = request
     ? request.items.every((item) => {
         const a = answers[item.basketItemId];
-        if (!a) return false;
+        if (!a?.status) return false;
         if (a.status !== "PARTIAL") return true;
         const q = Number(a.availableQuantity);
         return q > 0 && q <= item.quantity;
@@ -120,7 +118,9 @@ export function RespondToRequestScreen() {
         onBack={() => nav.goBack()}
       />
       <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false}>
-        {!request ? (
+        {!request && error ? (
+          <Card><Text>{error}</Text><Button label="Retry" onPress={load} /><Button label="Back to requests" variant="secondary" onPress={() => nav.goBack()} /></Card>
+        ) : !request ? (
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : (
           <>
@@ -128,11 +128,12 @@ export function RespondToRequestScreen() {
               <LiveTimer expiresAt={request.basketExpiresAt} label="closes in" />
             </View>
 
+            <Button label="All available" variant="secondary" onPress={()=>setAnswers(Object.fromEntries(request.items.map(i=>[i.basketItemId,{status:"AVAILABLE",availableQuantity:""}])))}/>
             {request.items.map((item) => {
               const a = answers[item.basketItemId];
               if (!a) return null;
               return (
-                <Card key={item.basketItemId} elevated>
+                <Card key={item.basketItemId}>
                   <View style={styles.itemHead}>
                     <Text variant="h3" style={styles.itemName}>
                       {item.productName}
@@ -210,6 +211,8 @@ export function RespondToRequestScreen() {
               );
             })}
 
+            <TextField label="Total for offered quantities (₹, optional)" placeholder="e.g. 180" value={quote} onChangeText={setQuote} keyboardType="decimal-pad"/>
+            <Text weight="semibold">{Object.values(answers).filter(a=>a.status==="AVAILABLE").length} available · {Object.values(answers).filter(a=>a.status==="PARTIAL").length} partial · {Object.values(answers).filter(a=>a.status==="NOT_AVAILABLE").length} unavailable</Text>
             {error ? (
               <Text variant="bodySm" color={color.status.urgent.strong}>
                 {error}
@@ -220,7 +223,7 @@ export function RespondToRequestScreen() {
               label="Send my reply"
               onPress={submit}
               loading={submitting}
-              disabled={!partialsValid}
+              disabled={!partialsValid || (!!quote && !/^\d{1,8}(\.\d{1,2})?$/.test(quote))}
             />
             <Text variant="bodySm" color={color.neutral.inkFaint} style={styles.footnote}>
               Replying quickly raises your Bharosa Score.
@@ -252,12 +255,16 @@ const styles = StyleSheet.create({
   itemName: { flex: 1 },
   choices: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.xs,
     marginTop: spacing.xs,
   },
   choice: {
     flex: 1,
-    height: 44,
+    minHeight: 48,
+    minWidth: 70,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: color.neutral.border,

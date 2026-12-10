@@ -26,6 +26,7 @@ export function MerchantReservationDetailScreen() {
 
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [otp, setOtp] = useState("");
+  const [minutes,setMinutes] = useState("20");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCancel, setShowCancel] = useState(false);
@@ -45,6 +46,12 @@ export function MerchantReservationDetailScreen() {
     }, [load])
   );
 
+  async function preparation(value: number) {
+    setBusy(true);
+    try { await ReservationApi.preparation(reservationId,value); await load(); }
+    catch(e) { toast(e instanceof ApiError ? e.message : "Couldn’t update preparation.", "urgent"); }
+    finally { setBusy(false); }
+  }
   async function complete() {
     setBusy(true);
     setError(null);
@@ -105,6 +112,15 @@ export function MerchantReservationDetailScreen() {
               </Text>
             </Card>
 
+            {isActive && <Card elevated>
+              <Text variant="h3">{reservation.readyAt ? "Ready for collection" : "Preparation"}</Text>
+              {!reservation.readyAt && <>
+                {reservation.estimatedReadyAt && <Text>Expected at {new Date(reservation.estimatedReadyAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</Text>}
+                <TextField label="Ready in (minutes)" keyboardType="number-pad" value={minutes} onChangeText={setMinutes}/>
+                <Button variant="secondary" label="Send estimate" disabled={busy || !/^\d{1,2}$/.test(minutes) || Number(minutes)<1} onPress={()=>preparation(Number(minutes))}/>
+                <Button label="Mark ready for pickup" disabled={busy} onPress={()=>preparation(0)}/>
+              </>}
+            </Card>}
             {isActive ? (
               <Card elevated>
                 <Text variant="h3">Enter the customer's code</Text>

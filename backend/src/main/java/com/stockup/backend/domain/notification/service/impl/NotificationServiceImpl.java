@@ -59,7 +59,7 @@ public class NotificationServiceImpl implements NotificationService {
                 message,
                 referenceId == null
                         ? java.util.Map.of("type", type.name())
-                        : java.util.Map.of("type", type.name(), "referenceId", referenceId.toString())
+                        : java.util.Map.of("type", type.name(), "referenceId", referenceId.toString(), "recipientId", recipient.getId().toString())
         );
     }
 

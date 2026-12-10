@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface BroadcastService {
 
-    void broadcastBasket(Basket basket);
+    boolean broadcastBasket(Basket basket);
 
     void markViewed(UUID broadcastRecipientId);
 

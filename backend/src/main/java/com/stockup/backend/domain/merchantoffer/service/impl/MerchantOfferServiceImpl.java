@@ -140,7 +140,7 @@ public class MerchantOfferServiceImpl implements MerchantOfferService {
                 NotificationType.OFFER_SUBMITTED,
                 "New offer on your basket",
                 "A nearby store responded to your basket request.",
-                merchantOffer.getId()
+                broadcastRecipient.getBroadcast().getBasket().getId()
         );
 
         return new SubmitMerchantOfferResponse(
@@ -170,11 +170,15 @@ public class MerchantOfferServiceImpl implements MerchantOfferService {
                     BigDecimal expectedTotal = basket.expectedTotal();
                     BigDecimal quotedTotal = offer.getQuotedTotal();
 
+                    var store = offer.getBroadcastRecipient().getStore();
+                    double distance = com.stockup.backend.domain.discovery.DiscoveryService.haversineKm(
+                            basket.getBasketLatitude().doubleValue(), basket.getBasketLongitude().doubleValue(),
+                            store.getLatitude(), store.getLongitude());
                     return new MerchantOfferSummaryResponse(
                         offer.getId(),
                         offer.getBroadcastRecipient().getId(),
                         offer.getBroadcastRecipient().getStore().getId(),
-                        offer.getBroadcastRecipient().getStore().getName(),
+                        store.getName(), Math.round(distance * 10) / 10.0,
                         offer.getStatus(),
                         offer.getCreatedAt(),
                         offer.getOfferItems()
