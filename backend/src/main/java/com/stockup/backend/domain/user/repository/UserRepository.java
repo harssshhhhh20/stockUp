@@ -2,6 +2,7 @@ package com.stockup.backend.domain.user.repository;
 
 import com.stockup.backend.domain.user.entity.User;
 import com.stockup.backend.domain.user.entity.enums.Role;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -31,6 +32,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("merchant") boolean merchant,
             @Param("merchantRole") Role merchantRole);
 
+    @EntityGraph(attributePaths = "roles")
     Optional<User> findByEmail(String email);
 
     boolean existsByPhone(String phone);

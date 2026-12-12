@@ -11,12 +11,14 @@ import com.stockup.backend.domain.notification.repository.NotificationRepository
 import com.stockup.backend.domain.notification.service.NotificationService;
 import com.stockup.backend.domain.user.entity.User;
 import com.stockup.backend.infrastructure.notification.push.PushService;
+import com.stockup.backend.infrastructure.notification.queue.PushOutbox;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -28,6 +30,18 @@ public class NotificationServiceImpl implements NotificationService {
     private final NotificationMapper notificationMapper;
     private final CurrentUserService currentUserService;
     private final PushService pushService;
+    private final PushOutbox pushOutbox;
+
+    @Override
+    public void notifyBasketBroadcast(List<BasketAlert> alerts) {
+        if (alerts.isEmpty()) return;
+
+        var notifications = alerts.stream().map(alert -> Notification.create(
+                alert.recipient(), NotificationType.BASKET_BROADCASTED, "New nearby basket",
+                "A customer nearby is looking for items your store may have.", alert.referenceId())).toList();
+        notificationRepository.saveAllAndFlush(notifications);
+        pushOutbox.enqueueNotifications(notifications.stream().map(Notification::getId).toList());
+    }
 
     @Override
     public void notify(
@@ -44,6 +58,13 @@ public class NotificationServiceImpl implements NotificationService {
                 message,
                 referenceId
         );
+
+        if (type == NotificationType.BASKET_BROADCASTED || type == NotificationType.RESERVATION_ACTIVATED
+                || type == NotificationType.PICKUP_UPDATE) {
+            notificationRepository.saveAndFlush(notification);
+            pushOutbox.enqueue(notification.getId(), recipient.getId());
+            return;
+        }
 
         notificationRepository.save(notification);
 

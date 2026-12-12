@@ -9,11 +9,11 @@ handover is confirmed with a 6-digit code.
 ## Repository layout
 
 ```
-backend/          Spring Boot 3.5 / Java 21 API (Postgres, Redis, Flyway)
+backend/          Spring Boot 3.5 API (Java 23, Postgres, Redis, Flyway)
 mobile/           React Native (Expo) app — both shopper and shopkeeper
 infrastructure/   docker compose for Postgres, Redis, RabbitMQ
 docs/             changelog and notes
-admin/            (empty — no admin UI yet; the admin API lives in the backend)
+admin/            Browser console for merchants, stores and reservations
 ```
 
 ## Running it locally
@@ -52,6 +52,27 @@ Nothing is required for local development.
 | `EMAIL_SENDER` | From-address for outgoing mail |
 | `JWT_SECRET` | Token signing key — **set this in any deployed environment** |
 | `ADMIN_EMAIL` | Grants `ADMIN` to this account on boot (the user must already exist) |
+| `STOCKUP_DB_POOL_SIZE` | Maximum PostgreSQL connections per API instance (default 12) |
+
+## Backend hosting on an Oracle Cloud VM
+
+1. Build the API image from the repository root with
+   `docker build -f backend/Dockerfile -t stockup-api .`. Supply the production
+   environment variables on the VM. Keep PostgreSQL, Redis and RabbitMQ on a
+   private network, use persistent storage for their data, and publish the API
+   through an HTTPS reverse proxy.
+2. Check `/actuator/health` on the deployed HTTPS URL. Set
+   `EXPO_PUBLIC_API_URL` in `mobile/.env` to that URL and restart Expo. For
+   independent phone access to the JavaScript bundle, use an installed build.
+3. Sign in to StockUp with the admin email to create the account in the hosted
+   database. Restart the API once, then sign in again at `/admin/index.html` on
+   the deployed URL to use the admin console.
+
+Run the image with `SPRING_PROFILES_ACTIVE=prod`, a JDBC
+`DB_URL` (or a PostgreSQL `DATABASE_URL`), `DB_USERNAME`, `DB_PASSWORD`,
+`REDIS_URL`, `RABBITMQ_URL`, `JWT_SECRET`, `BREVO_API_KEY`, and `EMAIL_SENDER`. Set
+`CORS_ALLOWED_ORIGINS` to a comma-separated list if a separate web frontend
+needs cross-origin access.
 
 ## How the domain fits together
 
@@ -85,14 +106,24 @@ expiring, so a shopper isn't stranded with no time to react.
 
 ## Tests
 
+Start the PostgreSQL, Redis and RabbitMQ Compose services before running the
+backend suite. The RabbitMQ integration test publishes a disposable alert and
+verifies that the consumer acknowledges it after the referenced request is gone.
+
 ```bash
 cd backend && ./mvnw test
 ```
 
+Merchant request alerts and pickup notifications are written to the PostgreSQL
+outbox in the same transaction as their in-app notification. The publisher
+waits for RabbitMQ confirmation, and the worker retries failed push submissions
+before routing them to `stockup.push.failed`. Use a dedicated RabbitMQ virtual
+host per environment because queue messages reference that environment's
+database. Inspect the outbox and failed queue when alerts are delayed.
+
 ## Known gaps
 
-- No push notifications (in-app feed and email only).
-- No admin UI — `/api/v1/admin/**` exists, but nothing consumes it.
-- Baskets can only target nearby shops; the backend also supports targeting
-  specific shops, but the app doesn't expose it.
-- The app has not been tested on a physical device.
+- Remote push notifications require an installed build for validation.
+- The admin console shows the first 50 rows per view. User search,
+  reinstatement and reservation investigation need dedicated workflows.
+- End-to-end cellular testing and staging capacity measurements are pending.

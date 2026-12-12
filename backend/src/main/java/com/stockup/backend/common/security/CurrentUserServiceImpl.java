@@ -18,6 +18,14 @@ public class CurrentUserServiceImpl implements CurrentUserService {
 
     @Override
     public User getCurrentUser() {
+        String email = getCurrentUserEmail();
+        return userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Authenticated user not found: " + email));
+    }
+
+    @Override
+    public String getCurrentUserEmail() {
         Authentication authentication = SecurityContextHolder
                 .getContext()
                 .getAuthentication();
@@ -28,12 +36,6 @@ public class CurrentUserServiceImpl implements CurrentUserService {
             throw new IllegalStateException("No authenticated user found.");
         }
 
-        String email = authentication.getName();
-
-        return userRepository.findByEmail(email)
-                .orElseThrow(() ->
-                        new EntityNotFoundException(
-                                "Authenticated user not found: " + email
-                        ));
+        return authentication.getName();
     }
 }

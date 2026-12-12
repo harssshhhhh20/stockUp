@@ -5,12 +5,15 @@ import com.stockup.backend.domain.basket.entity.Basket;
 import com.stockup.backend.domain.basket.enums.*;
 import com.stockup.backend.domain.basket.service.BasketPublishingService;
 import com.stockup.backend.domain.broadcast.entity.Broadcast;
+import com.stockup.backend.domain.notification.service.NotificationService;
+import com.stockup.backend.infrastructure.notification.push.PushService;
 import com.stockup.backend.domain.discovery.DiscoveryService;
 import com.stockup.backend.domain.merchant.entity.Merchant;
 import com.stockup.backend.domain.merchantoffer.entity.MerchantOffer;
 import com.stockup.backend.domain.merchantoffer.enums.MerchantOfferItemStatus;
 import com.stockup.backend.domain.merchantoffer.value.MerchantOfferResponse;
 import com.stockup.backend.domain.reservation.dto.CancelReservationRequest;
+import com.stockup.backend.domain.reservation.dto.CompleteReservationRequest;
 import com.stockup.backend.domain.reservation.entity.Reservation;
 import com.stockup.backend.domain.reservation.entity.enums.ReservationStatus;
 import com.stockup.backend.domain.reservation.exception.InvalidReservationStateException;
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +45,9 @@ class ReservationWorkflowTest {
     @Autowired ReservationService reservations;
     @Autowired BasketPublishingService publishing;
     @Autowired DiscoveryService discovery;
+    @Autowired PushService pushes;
+    @Autowired NotificationService notifications;
+    @Autowired JdbcClient jdbc;
     @MockitoBean CurrentUserService currentUser;
     private User shopper;
     private Basket basket;
@@ -49,6 +56,7 @@ class ReservationWorkflowTest {
     void createList() {
         shopper = user();
         when(currentUser.getCurrentUser()).thenReturn(shopper);
+        when(currentUser.getCurrentUserEmail()).thenReturn(shopper.getEmail());
         basket = Basket.create(shopper, BasketCategory.GROCERY, BasketTargetMode.SELECTED_STORES,
                 null, BigDecimal.ZERO, BigDecimal.ZERO);
         basket.addItem("Rice", BigDecimal.ONE, BasketItemUnit.KG, null, null, null);
@@ -84,6 +92,27 @@ class ReservationWorkflowTest {
     }
 
     @Test
+    void basketAlertAndPerDeviceOutboxShareTheTransaction() {
+        basket.publish();
+        Store store = store();
+        User merchant = store.getMerchant().getUser();
+        Broadcast broadcast = Broadcast.create(basket);
+        broadcast.addRecipient(store);
+        db.persist(broadcast);
+        UUID reference = broadcast.getRecipients().getFirst().getId();
+        pushes.register(merchant.getId(), "test-token-" + UUID.randomUUID(), "ios");
+        pushes.register(merchant.getId(), "test-token-" + UUID.randomUUID(), "android");
+        pushes.register(shopper.getId(), "test-token-" + UUID.randomUUID(), "ios");
+        notifications.notifyBasketBroadcast(List.of(new NotificationService.BasketAlert(merchant, reference)));
+
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM push_notification_outbox job
+                JOIN notifications n ON job.notification_id = n.id
+                WHERE n.reference_id = :reference AND job.published_at IS NULL
+                """).param("reference", reference).query(Integer.class).single()).isEqualTo(2);
+    }
+
+    @Test
     void discoveryReturnsRealCoordinatesWithinTheRequestedRange() {
         Store nearby = store();
         nearby.updateCoordinates(19.005, 72);
@@ -102,7 +131,7 @@ class ReservationWorkflowTest {
     @Test
     void onlyTheOwnerCanReserveAnOffer() {
         MerchantOffer offer = offer(MerchantOfferItemStatus.AVAILABLE);
-        when(currentUser.getCurrentUser()).thenReturn(user());
+        when(currentUser.getCurrentUserEmail()).thenReturn(user().getEmail());
         assertThatThrownBy(() -> reservations.reserveMerchantOffer(offer.getId()))
                 .isInstanceOf(MerchantOfferNotFoundException.class);
         assertThat(basket.getStatus()).isEqualTo(BasketStatus.ACTIVE);
@@ -126,6 +155,22 @@ class ReservationWorkflowTest {
         db.flush();
         assertThat(next.id()).isNotEqualTo(first.id());
         assertThat(db.find(Reservation.class, first.id()).getStatus()).isEqualTo(ReservationStatus.CUSTOMER_CANCELLED);
+    }
+
+    @Test
+    void merchantCanCompleteAnActivePickupOnlyOnce() {
+        MerchantOffer offer = offer(MerchantOfferItemStatus.AVAILABLE);
+        UUID id = reservations.reserveMerchantOffer(offer.getId()).id();
+        reservations.activateReservation(id);
+        Reservation reservation = db.find(Reservation.class, id);
+        when(currentUser.getCurrentUser()).thenReturn(reservation.getMerchant().getUser());
+
+        var request = new CompleteReservationRequest(reservation.getOtp());
+        assertThat(reservations.completeReservation(id, request).status())
+                .isEqualTo(ReservationStatus.COMPLETED);
+        assertThatThrownBy(() -> reservations.completeReservation(id, request))
+                .isInstanceOf(InvalidReservationStateException.class);
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.COMPLETED);
     }
 
     @Test

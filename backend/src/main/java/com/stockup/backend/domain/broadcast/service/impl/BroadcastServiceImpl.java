@@ -19,7 +19,6 @@ import com.stockup.backend.domain.broadcast.repository.BroadcastRepository;
 import com.stockup.backend.domain.broadcast.service.BroadcastService;
 import com.stockup.backend.domain.merchant.entity.Merchant;
 import com.stockup.backend.domain.merchant.repository.MerchantRepository;
-import com.stockup.backend.domain.notification.entity.enums.NotificationType;
 import com.stockup.backend.domain.notification.service.NotificationService;
 import com.stockup.backend.domain.reservation.event.EventActor;
 import com.stockup.backend.domain.reservation.event.ReservationEventRecorder;
@@ -33,6 +32,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -72,20 +72,16 @@ public class BroadcastServiceImpl implements BroadcastService {
 
         broadcastRepository.save(broadcast);
 
+        var alerts = new ArrayList<NotificationService.BasketAlert>();
         for (BroadcastRecipient recipient : broadcast.getRecipients()) {
             Store store = recipient.getStore();
             eventRecorder.recordBroadcastStage(
                     basket.getId(), store.getId(), store.getMerchant().getId(),
                     ReservationEventType.REQUEST_BROADCAST, EventActor.SYSTEM);
 
-            notificationService.notify(
-                    store.getMerchant().getUser(),
-                    NotificationType.BASKET_BROADCASTED,
-                    "New nearby basket",
-                    "A customer nearby is looking for items your store may have.",
-                    recipient.getId()
-            );
+            alerts.add(new NotificationService.BasketAlert(store.getMerchant().getUser(), recipient.getId()));
         }
+        notificationService.notifyBasketBroadcast(alerts);
         return true;
     }
     private List<Store> resolveTargetStores(Basket basket){

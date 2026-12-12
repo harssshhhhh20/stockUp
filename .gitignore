@@ -1,9 +1,28 @@
+# Local configuration and credentials
 .env
-.env.local
+.env.*
+!.env.example
+!.env.*.example
+.envrc.local
+.direnv/
+.secrets/
+secrets/
+credentials.json
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
 
 # OS
 .DS_Store
-.claude
+Thumbs.db
+.claude/
+.idea/
+.vscode/
 
 # Java / Maven
 target/
@@ -14,7 +33,10 @@ node_modules/
 dist/
 web-build/
 *.log
+*.jfr
+*.dump
+*.sql.gz
+/backups/
 
 # Archives
 *.zip
-.env.bak-*

@@ -1,5 +1,6 @@
 package com.stockup.backend.infrastructure.notification.push;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -43,6 +44,30 @@ public class PushService {
                 },
                 () -> tokenRepository.save(PushToken.of(userId, token, platform))
         );
+    }
+
+    @Transactional
+    public void sendQueued(UUID tokenId, String title, String body, Map<String, Object> data) {
+        PushToken token = tokenRepository.findById(tokenId).orElseThrow();
+        JsonNode response = restClient.post()
+                .uri(EXPO_PUSH_URL)
+                .body(Map.of("to", token.getToken(), "title", title, "body", body,
+                        "sound", "default", "data", data))
+                .retrieve().body(JsonNode.class);
+        JsonNode ticket = response == null ? null : response.path("data");
+        if (ticket != null && ticket.isArray()) {
+            ticket = ticket.path(0);
+        }
+        if (ticket == null || ticket.isMissingNode()) {
+            throw new IllegalStateException("Expo returned no push ticket");
+        }
+        if ("ok".equals(ticket.path("status").asText())) {
+            token.markUsed();
+        } else if ("DeviceNotRegistered".equals(ticket.path("details").path("error").asText())) {
+            token.deactivate();
+        } else {
+            throw new IllegalStateException("Expo rejected the push ticket");
+        }
     }
 
     @Async

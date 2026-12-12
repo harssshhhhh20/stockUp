@@ -149,7 +149,9 @@
 </div>
 
 <script>
-const API = localStorage.getItem("stockup.adminApi") || "http://localhost:8080";
+const API = location.pathname === "/admin/index.html" && location.protocol !== "file:"
+  ? location.origin
+  : localStorage.getItem("stockup.adminApi") || "http://localhost:8080";
 const $ = (id) => document.getElementById(id);
 let view = "merchants";
 

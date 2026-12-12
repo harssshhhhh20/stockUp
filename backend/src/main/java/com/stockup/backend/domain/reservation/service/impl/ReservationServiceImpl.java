@@ -58,10 +58,9 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public ReservationResponse reserveMerchantOffer(UUID merchantOfferId) {
 
-        User customer = currentUserService.getCurrentUser();
-        Basket basket = basketRepository.findOwnedBasketForOffer(merchantOfferId, customer)
+        String customerEmail = currentUserService.getCurrentUserEmail();
+        Basket basket = basketRepository.findOwnedBasketForOffer(merchantOfferId, customerEmail)
                 .orElseThrow(() -> new MerchantOfferNotFoundException("Merchant offer not found."));
-        MerchantOffer merchantOffer = merchantOfferRepository.findById(merchantOfferId).orElseThrow();
 
         // A list is reserved at exactly one shop. Guarding only the offer let a
         // customer accept every reply they got, leaving three shopkeepers each
@@ -72,6 +71,8 @@ public class ReservationServiceImpl implements ReservationService {
                     "You've already reserved this list at a shop."
             );
         }
+        MerchantOffer merchantOffer = merchantOfferRepository.findForReservation(merchantOfferId)
+                .orElseThrow(() -> new MerchantOfferNotFoundException("Merchant offer not found."));
         Store store = merchantOffer.getBroadcastRecipient().getStore();
         Merchant merchant = store.getMerchant();
         if (!Instant.now().isBefore(basket.getExpiresAt()) || merchantOffer.getStatus() != MerchantOfferStatus.SUBMITTED) {
@@ -85,7 +86,7 @@ public class ReservationServiceImpl implements ReservationService {
         Reservation reservation = Reservation.create(
                 basket,
                 merchantOffer,
-                customer,
+                basket.getCustomer(),
                 merchant,
                 store
         );

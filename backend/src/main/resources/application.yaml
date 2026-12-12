@@ -2,6 +2,25 @@ spring:
   application:
     name: stockup-api
 
+  datasource:
+    hikari:
+      maximum-pool-size: ${STOCKUP_DB_POOL_SIZE:12}
+
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        prefetch: 4
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 1s
+          multiplier: 2
+
   profiles:
     active: dev
 
@@ -22,4 +41,59 @@ spring:
       - optional:file:../.env[.properties]
 
 server:
-  port: 8080
+  port: ${PORT:8080}
+
+app:
+  otp:
+    length: 6
+    # Must comfortably exceed how long the email actually takes to arrive.
+    # Brevo's free tier was measured queueing for ~11 minutes, so a 5-minute
+    # code expired before it ever landed — every login failed even though the
+    # email was delivered. 20 minutes leaves real headroom.
+    # Brute force is bounded by max-attempts-per-hour, not by this window.
+    expiry-seconds: ${OTP_EXPIRY_SECONDS:1200}
+    resend-wait-seconds: 60
+    max-attempts-per-hour: 5
+
+  jwt:
+    issuer: stockup
+    access-token-expiry-seconds: 900
+    refresh-token-expiry-seconds: 604800
+
+stockup:
+  # ---- Bharosa (Kasauti engine) -------------------------------------------
+  # Every constant is tunable here; none is hardcoded in Java. Retuning trust
+  # is an edit to this block and a restart.
+  bharosa:
+    window-days: 90
+    half-life-days: 30          # an event loses half its weight in a month
+    prior: 0.62                 # where an unproven shop sits
+    prior-strength: 6           # how much evidence to overcome it
+    per-customer-cap: 3         # one shopper cannot become a reputation
+    consistency-floor: 0.85     # erratic discounts, never destroys
+    trajectory-clamp: 0.05      # recent form nudges, never decides
+    corroboration-clamp: 0.06   # ratings can move it this far, no further
+    fast-response-seconds: 300
+    response-window-seconds: 900
+    commitment:                 # failing late costs more than failing early
+      expired-unseen: 0.5
+      viewed-then-expired: 1.5
+      offer-submitted: 1.0
+      handover-completed: 3.0
+      merchant-cancelled: 4.0
+      reservation-expired: 5.0
+    ranking:
+      bharosa-exponent: 1.0
+      distance-exponent: 0.6
+      availability-exponent: 0.8
+      distance-half-life-km: 2.5
+
+  # Grant ADMIN to this account on boot (the user must have signed in once).
+  admin:
+    email: ${ADMIN_EMAIL:}
+
+  email:
+    base-url: https://api.brevo.com
+    api-key: ${BREVO_API_KEY:}
+    sender-email: ${EMAIL_SENDER:}
+    sender-name: StockUp

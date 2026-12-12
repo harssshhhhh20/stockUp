@@ -7,9 +7,11 @@ import com.stockup.backend.domain.basket.entity.Basket;
 import com.stockup.backend.domain.basket.enums.BasketStatus;
 import com.stockup.backend.domain.user.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,11 +24,13 @@ public interface BasketRepository extends JpaRepository<Basket, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-            select b from Basket b where b.customer = :customer and b.id = (
+            select b from Basket b where b.customer.id = (
+                select u.id from User u where u.email = :customerEmail
+            ) and b.id = (
                 select o.broadcastRecipient.broadcast.basket.id from MerchantOffer o where o.id = :offerId
             )
             """)
-    Optional<Basket> findOwnedBasketForOffer(UUID offerId, User customer);
+    Optional<Basket> findOwnedBasketForOffer(UUID offerId, String customerEmail);
 
     boolean existsByCustomerAndStatus(User customer, BasketStatus status);
 
@@ -38,8 +42,12 @@ public interface BasketRepository extends JpaRepository<Basket, UUID> {
             BasketStatus status,
             Instant expiresAt
     );
-    List<Basket> findByStatusAndBroadcastAtLessThanEqual(
-            BasketStatus status,
-            Instant broadcastAt
-    );
+    @Query("""
+            select b.id from Basket b
+            where b.status = com.stockup.backend.domain.basket.enums.BasketStatus.PENDING_BROADCAST
+              and b.broadcastAt <= :due
+              and (:includeRetries = true or b.id not in :deferred)
+            order by b.broadcastAt, b.id
+            """)
+    List<UUID> findDueBroadcastIds(Instant due, boolean includeRetries, Collection<UUID> deferred, Pageable limit);
 }
