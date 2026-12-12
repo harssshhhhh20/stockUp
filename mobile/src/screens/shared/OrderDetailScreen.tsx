@@ -61,7 +61,7 @@ export function OrderDetailScreen() {
         showsVerticalScrollIndicator={false}
       >
         {missing ? (
-          <Card elevated>
+          <Card>
             <Text variant="h3">Can't show this order</Text>
             <Text variant="bodySm" color={color.neutral.inkMuted}>
               It either doesn't exist, or it isn't yours.
@@ -71,7 +71,7 @@ export function OrderDetailScreen() {
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : (
           <>
-            <Card elevated>
+            <Card>
               <View style={styles.rowBetween}>
                 {s ? <StatusPill status={s.status} label={s.label} /> : null}
                 <Text variant="bodySm" color={color.neutral.inkFaint}>
@@ -103,7 +103,7 @@ export function OrderDetailScreen() {
             {(order.responseSeconds != null || order.fulfilmentSeconds != null) && (
               <View style={styles.metrics}>
                 {order.responseSeconds != null ? (
-                  <Card elevated style={styles.metric}>
+                  <Card style={styles.metric}>
                     <Text variant="caption" color={color.neutral.inkMuted}>
                       Shop replied in
                     </Text>
@@ -111,7 +111,7 @@ export function OrderDetailScreen() {
                   </Card>
                 ) : null}
                 {order.fulfilmentSeconds != null ? (
-                  <Card elevated style={styles.metric}>
+                  <Card style={styles.metric}>
                     <Text variant="caption" color={color.neutral.inkMuted}>
                       Ready in
                     </Text>
@@ -125,7 +125,7 @@ export function OrderDetailScreen() {
               What happened
             </Text>
 
-            <Card elevated>
+            <Card>
               <View style={styles.timeline}>
                 {order.timeline.map((entry, i) => {
                   const last = i === order.timeline.length - 1;
@@ -155,7 +155,7 @@ export function OrderDetailScreen() {
             </Card>
 
             {order.feedback ? (
-              <Card elevated>
+              <Card>
                 <View style={styles.rowBetween}>
                   <Text variant="h3">You rated this</Text>
                   <StatusPill status="positive" label="✓ Verified" dot={false} />
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.neutral.background },
   content: {
     padding: spacing.lg,
-    paddingTop: 0,
+    paddingTop: spacing.md,
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
@@ -204,8 +204,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   items: { marginTop: spacing.xs, gap: 3 },
-  metrics: { flexDirection: "row", gap: spacing.xs },
-  metric: { flex: 1, gap: 2 },
+  metrics: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  metric: { minWidth: 135, flex: 1, gap: 2 },
   metricValue: {
     fontFamily: font.mono.bold,
     fontSize: 19,

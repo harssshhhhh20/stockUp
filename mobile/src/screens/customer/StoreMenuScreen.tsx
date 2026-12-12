@@ -35,8 +35,7 @@ type Params = {
  */
 export function StoreMenuScreen() {
   const nav = useNavigation<any>();
-  const insets = useSafeAreaInsets();
-  const { storeId, storeName, rangeKm } = useRoute().params as Params;
+  const { storeId, storeName } = useRoute().params as Params;
 
   const [pages, setPages] = useState<MenuImage[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,12 +57,9 @@ export function StoreMenuScreen() {
     }, [load])
   );
 
-  const order = () =>
-    nav.navigate("CreateBasket", { category: "FOOD", storeIds: [storeId], rangeKm });
-
   return (
     <View style={styles.flex}>
-      <AppBar title={storeName} subtitle="🍽️ Restaurant" onBack={() => nav.goBack()} />
+      <AppBar title={storeName} subtitle="Restaurant menu" onBack={() => nav.goBack()} />
 
       <ScrollView
         contentContainerStyle={[styles.content, contentWidth.column]}
@@ -72,14 +68,14 @@ export function StoreMenuScreen() {
         <Text variant="h2">Menu</Text>
 
         {pages === null ? (
-          <Card elevated style={styles.stateCard}>
+          <Card style={styles.stateCard}>
             <ActivityIndicator color={color.brand[500]} />
             <Text variant="bodySm" color={color.neutral.inkMuted}>
               Loading the menu…
             </Text>
           </Card>
         ) : failed ? (
-          <Card elevated style={styles.stateCard}>
+          <Card style={styles.stateCard}>
             <Text style={styles.stateEmoji}>📶</Text>
             <Text variant="h3">Couldn't load the menu</Text>
             <Text variant="bodySm" color={color.neutral.inkMuted} style={styles.center}>
@@ -88,7 +84,7 @@ export function StoreMenuScreen() {
             <Button label="Try again" variant="secondary" onPress={load} fullWidth={false} />
           </Card>
         ) : pages.length === 0 ? (
-          <Card elevated style={styles.stateCard}>
+          <Card style={styles.stateCard}>
             <Text style={styles.stateEmoji}>📋</Text>
             <Text variant="h3">No menu card yet</Text>
             <Text variant="bodySm" color={color.neutral.inkMuted} style={styles.center}>
@@ -113,10 +109,6 @@ export function StoreMenuScreen() {
           </>
         )}
       </ScrollView>
-
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-        <Button label="Order from this restaurant" onPress={order} />
-      </View>
 
       {pages && open !== null ? (
         <FullScreenMenu
@@ -323,13 +315,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     overflow: "hidden",
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    backgroundColor: color.neutral.background,
-    borderTopWidth: 1,
-    borderTopColor: color.neutral.border,
   },
   viewer: { flex: 1, backgroundColor: "#111" },
   viewerScroll: { flex: 1 },

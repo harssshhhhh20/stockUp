@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
@@ -7,7 +7,7 @@ import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
 import { StatusPill } from "../../components/StatusPill";
 import { LiveTimer } from "../../components/LiveTimer";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState, ListSkeleton } from "../../components/EmptyState";
 import { useToast } from "../../components/Toast";
 import { BasketApi, BharosaApi, MerchantOfferApi, ReservationApi } from "../../api/endpoints";
 import { BasketDetails, BharosaResponse, MerchantOfferSummary } from "../../api/types";
@@ -34,7 +34,7 @@ export function BasketDetailScreen() {
   const [openSheet, setOpenSheet] = useState<BharosaResponse | null>(null);
 
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const requestId = React.useRef(0);
 
   const load = useCallback(async () => {
@@ -126,10 +126,10 @@ export function BasketDetailScreen() {
       >
         {loadError && <Card><Text>{loadError}</Text><Button label="Retry" onPress={load} /></Card>}
         {!basket ? (loadError ? null :
-          <ActivityIndicator style={styles.loader} color={color.brand[500]} />
+          <ListSkeleton label="Loading your list" />
         ) : (
           <>
-            <Card elevated>
+            <Card>
               <View style={styles.rowBetween}>
                 {s ? <StatusPill status={s.status} label={s.label} /> : null}
                 {live ? <LiveTimer expiresAt={basket.expiresAt} label="open" /> : null}
@@ -148,18 +148,17 @@ export function BasketDetailScreen() {
               </View>
             </Card>
 
-            <Button label="Use this list again" variant="secondary" onPress={()=>nav.navigate("CreateBasket",{category:basket.category,repeatItems:basket.items})}/>
+            {basket.category === "GROCERY" && <Button label="Use this list again" variant="secondary" onPress={() => nav.navigate("CreateBasket", { category: basket.category, repeatItems: basket.items })} />}
             <Text variant="h2" style={styles.sectionTitle}>
               {basket.category === "FOOD" ? "Replies from restaurants" : "Replies from shops"}
             </Text>
 
             {basket.status === "NO_MATCHING_STORES" ? (
-              <EmptyState emoji="📍" title="No matching shops" body="Try a wider search area for this list." />
+              <EmptyState title="No matching shops" body="Try a wider search area for this list." />
             ) : offers === null ? (loadError ? null :
-              <ActivityIndicator color={color.brand[500]} />
+              <ListSkeleton label="Loading shop replies" />
             ) : offers.length === 0 ? (
               <EmptyState
-                emoji={live ? "📡" : "🤷"}
                 title={
                   live
                     ? basket.category === "FOOD"
@@ -182,7 +181,7 @@ export function BasketDetailScreen() {
                 const full = offer.items.filter(i=>i.status === "AVAILABLE").length;
                 const partial = offer.items.filter(i=>i.status === "PARTIAL");
                 const missing = offer.items.filter(i=>i.status === "NOT_AVAILABLE");
-                const showItems = expanded === offer.merchantOfferId;
+                const showItems = expanded.has(offer.merchantOfferId);
                 const canReserve =
                   offer.status === "SUBMITTED" &&
                   offer.items.some((item) => item.status !== "NOT_AVAILABLE") &&
@@ -190,7 +189,7 @@ export function BasketDetailScreen() {
                   !reservedOffer &&
                   reservingId === null;
                 return (
-                  <Card key={offer.merchantOfferId} elevated>
+                  <Card key={offer.merchantOfferId} style={styles.offerSection}>
                     <View style={styles.rowBetween}>
                       <Text variant="h3" style={{flex:1,minWidth:0}}>{offer.storeName}</Text>
                       {Number.isFinite(offer.distanceKm) && <Text variant="bodySm">{offer.distanceKm} km</Text>}
@@ -211,7 +210,12 @@ export function BasketDetailScreen() {
                     {!!partial.length && <Text variant="bodySm">Partial · {partial.map(i=>i.productName).join(", ")}</Text>}
                     {!!missing.length && <Text variant="bodySm">Missing · {missing.map(i=>i.productName).join(", ")}</Text>}
                     <Text variant="h3">{offer.quotedTotal == null ? "Price confirmed at pickup" : `₹${offer.quotedTotal.toLocaleString("en-IN")} for offered quantities`}</Text>
-                    <Button label={showItems ? "Hide items" : "View item breakdown"} variant="ghost" onPress={()=>setExpanded(showItems ? null : offer.merchantOfferId)}/>
+                    <Button label={showItems ? "Hide items" : "View item breakdown"} variant="ghost" onPress={() => setExpanded(previous => {
+                      const next = new Set(previous);
+                      if (next.has(offer.merchantOfferId)) next.delete(offer.merchantOfferId);
+                      else next.add(offer.merchantOfferId);
+                      return next;
+                    })}/>
                     {showItems && <View style={styles.offerItems}>
                       {offer.items.map((item) => {
                         const st = offerItemStatus(item.status);
@@ -275,12 +279,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.neutral.background },
   content: {
     padding: spacing.lg,
-    paddingTop: 0,
+    paddingTop: spacing.md,
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
   rowBetween: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: spacing.xs,
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.xs,
@@ -289,6 +295,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     gap: 6,
   },
+  offerSection: { borderWidth: 0, borderBottomWidth: 1, borderRadius: 0 },
   offerItems: {
     marginTop: spacing.xxs,
     gap: 8,

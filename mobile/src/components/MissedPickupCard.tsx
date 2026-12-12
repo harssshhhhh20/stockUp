@@ -31,7 +31,7 @@ export function MissedPickupCard({ id }: {id:string}) {
     catch { setError("Couldn’t submit your report. Please retry."); }
     finally { setBusy(false); }
   }
-  return <Card elevated>
+  return <Card>
     <Text variant="h3">Missed pickup</Text>
     {detail && !own && <>
       <Text>What happened? An expired pickup alone does not lower the shop’s trust score.</Text>

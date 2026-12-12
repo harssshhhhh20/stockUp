@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
+import { EmptyState, ListSkeleton } from "../../components/EmptyState";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
@@ -33,6 +34,7 @@ export function ReservationDetailScreen() {
   const { reservationId } = route.params as { reservationId: string };
   const toast = useToast();
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
@@ -41,8 +43,9 @@ export function ReservationDetailScreen() {
   const load = useCallback(async () => {
     try {
       setReservation(await ReservationApi.detail(reservationId));
+      setLoadFailed(false);
     } catch {
-      // handled by empty render
+      setLoadFailed(true);
     }
   }, [reservationId]);
 
@@ -112,24 +115,25 @@ export function ReservationDetailScreen() {
   }, [canCancel, windowClosed, load]);
 
   return (
-    <View style={styles.flex}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
       <AppBar
-        title="Your reservation"
+        title="Your pickup"
         subtitle={reservation?.storeName}
         onBack={() => nav.goBack()}
       />
-      <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {loadFailed && <EmptyState title="Couldn’t refresh pickup" action={<Button label="Retry" onPress={load} variant="secondary" />} />}
         {!reservation ? (
-          <ActivityIndicator style={styles.loader} color={color.brand[500]} />
+          loadFailed ? null : <ListSkeleton label="Loading pickup" />
         ) : (
           <>
-            {reservation.status==="ACTIVE" && <Card elevated style={styles.otpCard}>
+            {reservation.status==="ACTIVE" && <Card style={styles.otpCard}>
+              <Text variant="h3" accessibilityRole="header">{reservation.readyAt ? "Ready for pickup" : reservation.estimatedReadyAt ? "Preparing your order" : "Pickup confirmed"}</Text>
+              {!reservation.readyAt && reservation.estimatedReadyAt && <Text variant="bodySm">Expected at {new Date(reservation.estimatedReadyAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</Text>}
               <Text variant="caption">Pickup code</Text>
               <Text selectable adjustsFontSizeToFit numberOfLines={1} style={styles.otpValue}>{reservation.otp ?? "—"}</Text>
-              <Text variant="h3">{reservation.readyAt ? "Ready for pickup" : reservation.estimatedReadyAt ? "Preparing your order" : "Pickup confirmed"}</Text>
-              {!reservation.readyAt && reservation.estimatedReadyAt && <Text>Expected at {new Date(reservation.estimatedReadyAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</Text>}
             </Card>}
-            {reservation.status !== "ACTIVE" && <Card elevated>
+            {reservation.status !== "ACTIVE" && <Card>
               {s ? <StatusPill status={s.status} label={s.label} /> : null}
               <Text variant="body" color={color.neutral.inkMuted} style={styles.explain}>
                 {reservation.status === "PENDING_NOTIFICATION"
@@ -142,11 +146,8 @@ export function ReservationDetailScreen() {
               </Text>
             </Card>}
 
-            {/* Where to go. Placed above the pickup code because you need the
-                shop before you need the code, and a held order the shopper
-                can't find is an order that expires. */}
             {!TERMINAL.includes(reservation.status) ? (
-              <Card elevated>
+              <Card>
                 <Text variant="caption" color={color.neutral.inkMuted}>
                   Collect from
                 </Text>
@@ -179,7 +180,7 @@ export function ReservationDetailScreen() {
             {reservation.status === "EXPIRED" && <MissedPickupCard id={reservationId} />}
 
             {canCancel && !showCancel ? (
-              <Card elevated>
+              <Card>
                 <View style={styles.rowBetween}>
                   <Text variant="caption" color={color.neutral.inkMuted}>
                     Changed your mind?
@@ -204,7 +205,7 @@ export function ReservationDetailScreen() {
             ) : null}
 
             {canCancel && showCancel ? (
-              <Card elevated>
+              <Card>
                 <Text variant="h3">Why are you cancelling?</Text>
                 <Text variant="bodySm" color={color.neutral.inkMuted}>
                   The shop hasn't been told about this order yet, so nobody is left
@@ -230,7 +231,7 @@ export function ReservationDetailScreen() {
           </>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -238,7 +239,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.neutral.background },
   content: {
     padding: spacing.lg,
-    paddingTop: 0,
+    paddingTop: spacing.md,
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
@@ -246,10 +247,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxs,
   },
   otpCard: {
-    backgroundColor: color.brand[50],
+    backgroundColor: color.brand[100],
     borderColor: color.brand[100],
-    alignItems: "center",
-    paddingVertical: spacing.xl,
+    paddingVertical: spacing.md,
   },
   otpHint: { textAlign: "center", marginTop: spacing.xs },
   otpValue: {

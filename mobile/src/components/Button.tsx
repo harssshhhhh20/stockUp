@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { color, font, radius, spacing } from "../theme/tokens";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "basket" | "secondary" | "ghost" | "danger";
 
 type Props = {
   label: string;
@@ -48,7 +48,7 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === "primary" ? "#fff" : color.brand[500]} />
+        <ActivityIndicator color={labelStyles[variant].color} />
       ) : (
         <Text style={[styles.label, labelStyles[variant]]}>{label}</Text>
       )}
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 50,
     paddingVertical: 10,
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.lg,
@@ -73,7 +73,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
-    transform: [{ scale: 0.99 }],
   },
   disabled: {
     opacity: 0.45,
@@ -82,6 +81,7 @@ const styles = StyleSheet.create({
 
 const variantStyles: Record<Variant, ViewStyle> = {
   primary: { backgroundColor: color.brand[500] },
+  basket: { backgroundColor: color.marigold[400] },
   secondary: {
     backgroundColor: color.neutral.surface,
     borderWidth: 1.5,
@@ -93,6 +93,7 @@ const variantStyles: Record<Variant, ViewStyle> = {
 
 const labelStyles: Record<Variant, { color: string }> = {
   primary: { color: "#FFFFFF" },
+  basket: { color: color.neutral.ink },
   secondary: { color: color.brand[600] },
   ghost: { color: color.neutral.ink },
   danger: { color: "#FFFFFF" },

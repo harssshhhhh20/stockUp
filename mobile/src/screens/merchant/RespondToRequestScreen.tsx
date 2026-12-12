@@ -1,51 +1,42 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBar } from "../../components/AppBar";
-import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
+import { EmptyState, ListSkeleton } from "../../components/EmptyState";
 import { TextField } from "../../components/TextField";
 import { LiveTimer } from "../../components/LiveTimer";
 import { useToast } from "../../components/Toast";
 import { BroadcastApi, MerchantOfferApi } from "../../api/endpoints";
-import { BroadcastRecipientSummary, MerchantOfferItemStatus } from "../../api/types";
+import type { BroadcastRecipientSummary, MerchantOfferItemStatus } from "../../api/types";
 import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { ApiError } from "../../api/client";
-import { useAuth } from "../../state/AuthContext";
 import { unitLabel } from "../../lib/units";
+import { useCountdown } from "../../lib/useCountdown";
 
-type Answer = { status: MerchantOfferItemStatus | null; availableQuantity: string };
+type Answer = { status: MerchantOfferItemStatus; availableQuantity?: string };
 
-type Choice = { key: MerchantOfferItemStatus; label: string; tone: "positive" | "attention" | "urgent" };
-
-const SHOP_CHOICES: Choice[] = [
-  { key: "AVAILABLE", label: "Have it", tone: "positive" },
-  { key: "PARTIAL", label: "Some", tone: "attention" },
-  { key: "NOT_AVAILABLE", label: "None", tone: "urgent" },
-];
-
-// A kitchen doesn't "have" a dish in stock; it can or can't make it.
-const KITCHEN_CHOICES: Choice[] = [
-  { key: "AVAILABLE", label: "Can make", tone: "positive" },
-  { key: "PARTIAL", label: "Fewer", tone: "attention" },
-  { key: "NOT_AVAILABLE", label: "Can't", tone: "urgent" },
-];
+const choices = [
+  { key: "AVAILABLE", label: "Available", tone: "positive" },
+  { key: "PARTIAL", label: "Partial", tone: "attention" },
+  { key: "NOT_AVAILABLE", label: "Not available", tone: "urgent" },
+] as const;
 
 export function RespondToRequestScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const { recipientId } = route.params as { recipientId: string };
   const toast = useToast();
-  const { store } = useAuth();
-  const kitchen = store?.businessType === "RESTAURANT";
-  const CHOICES = kitchen ? KITCHEN_CHOICES : SHOP_CHOICES;
-
+  const insets = useSafeAreaInsets();
   const [request, setRequest] = useState<BroadcastRecipientSummary | null>(null);
   const [quote, setQuote] = useState("");
+  const [quoteOpen, setQuoteOpen] = useState(false);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -53,233 +44,152 @@ export function RespondToRequestScreen() {
     setRequest(null);
     try {
       const all = await BroadcastApi.mine();
-      const found = all.find((r) => r.broadcastRecipientId === recipientId);
+      const found = all.find(item => item.broadcastRecipientId === recipientId);
       if (!found) {
         setError("This request is no longer available.");
         return;
       }
       if (found.status === "PENDING") await BroadcastApi.markViewed(recipientId);
-      setAnswers(Object.fromEntries(found.items.map((item) => [
-        item.basketItemId, { status: null, availableQuantity: "" },
-      ])));
+      setAnswers({});
       setRequest(found);
     } catch {
       setError("Couldn’t load this request. Please try again.");
     }
   }, [recipientId]);
+  useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const remaining = useCountdown(request?.basketExpiresAt);
+  const closed = request?.status === "EXPIRED" || request?.status === "RESPONDED" ||
+    (remaining != null && remaining <= 0);
+  const answered = request?.items.filter(item => answers[item.basketItemId]).length ?? 0;
+  const allAvailable = !!request?.items.length && request.items.every(item => answers[item.basketItemId]?.status === "AVAILABLE");
+  const validQuote = !quote || /^\d{1,8}(\.\d{1,2})?$/.test(quote);
+  const valid = !!request?.items.length && request.items.every(item => {
+    const answer = answers[item.basketItemId];
+    if (!answer) return false;
+    if (answer.status !== "PARTIAL") return true;
+    const quantity = Number(answer.availableQuantity);
+    return quantity > 0 && quantity <= item.quantity;
+  }) && validQuote;
+
+  function acceptAll() {
+    if (!request || closed || submitting) return;
+    setAnswers(Object.fromEntries(request.items.map(item => [item.basketItemId, { status: "AVAILABLE" }])));
+    setError(null);
+  }
 
   async function submit() {
-    if (!request) return;
+    if (!request || !valid || closed || submitLock.current || Date.parse(request.basketExpiresAt) <= Date.now()) return;
+    submitLock.current = true;
     setSubmitting(true);
     setError(null);
     try {
       await MerchantOfferApi.submit({
-        quotedTotal: quote.trim() ? Number(quote) : undefined,
+        quotedTotal: quote ? Number(quote) : undefined,
         broadcastRecipientId: recipientId,
-        responses: request.items.map((item) => {
-          const a = answers[item.basketItemId];
-          if (!a.status) throw new Error("Answer every item.");
-          return a.status === "PARTIAL"
-            ? {
-                basketItemId: item.basketItemId,
-                status: a.status,
-                availableQuantity: Number(a.availableQuantity),
-              }
-            : { basketItemId: item.basketItemId, status: a.status };
+        responses: request.items.map(item => {
+          const answer = answers[item.basketItemId];
+          return answer.status === "PARTIAL"
+            ? { basketItemId: item.basketItemId, status: answer.status, availableQuantity: Number(answer.availableQuantity) }
+            : { basketItemId: item.basketItemId, status: answer.status };
         }),
       });
-      toast("Reply sent to the customer 🎉", "positive");
+      toast("Reply sent to the customer", "positive");
       nav.goBack();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't send your reply.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn’t send your reply. Try again.");
+      submitLock.current = false;
       setSubmitting(false);
     }
   }
 
-  const partialsValid = request
-    ? request.items.every((item) => {
-        const a = answers[item.basketItemId];
-        if (!a?.status) return false;
-        if (a.status !== "PARTIAL") return true;
-        const q = Number(a.availableQuantity);
-        return q > 0 && q <= item.quantity;
-      })
-    : false;
-
   return (
-    <View style={styles.flex}>
-      <AppBar
-        title={kitchen ? "What can you make?" : "What can you supply?"}
-        subtitle={kitchen ? "Tap for each dish, then send" : "Tap for each item, then send"}
-        onBack={() => nav.goBack()}
-      />
-      <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false}>
-        {!request && error ? (
-          <Card><Text>{error}</Text><Button label="Retry" onPress={load} /><Button label="Back to requests" variant="secondary" onPress={() => nav.goBack()} /></Card>
-        ) : !request ? (
-          <ActivityIndicator style={styles.loader} color={color.brand[500]} />
-        ) : (
-          <>
-            <View style={styles.timerRow}>
-              <LiveTimer expiresAt={request.basketExpiresAt} label="closes in" />
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.screen}>
+      <AppBar title="Reply to request" onBack={() => nav.goBack()} />
+      {request && (
+        <View style={[contentWidth.column, styles.summary]}>
+          <View style={styles.summaryCopy}>
+            <Text variant="h3">{request.items.length} {request.items.length === 1 ? "item" : "items"} requested</Text>
+            {request.status === "RESPONDED" ? <Text variant="bodySm">Reply already sent</Text> : <LiveTimer expiresAt={request.basketExpiresAt} />}
+          </View>
+          <Button label="Accept all" fullWidth={false} onPress={acceptAll} disabled={closed || submitting || allAvailable} />
+        </View>
+      )}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[contentWidth.column, styles.content]}>
+        {!request && (error ? <EmptyState title={error} action={<Button label="Retry" onPress={load} />} />
+          : <ListSkeleton label="Loading request" />)}
+        {request?.items.map(item => {
+          const answer = answers[item.basketItemId];
+          return (
+            <View key={item.basketItemId} style={styles.item}>
+              <View style={styles.itemHeading}>
+                <Text variant="h3" style={styles.itemName}>{item.productName}</Text>
+                <Text variant="mono" color={color.neutral.inkMuted}>{item.quantity} {unitLabel(item.unit)}</Text>
+              </View>
+              {item.brand && <Text variant="bodySm" color={color.neutral.inkMuted}>Prefers {item.brand}</Text>}
+              {item.notes && <Text variant="bodySm" color={color.neutral.inkMuted}>{item.notes}</Text>}
+              <View style={styles.choices}>
+                {choices.map(choice => {
+                  const selected = answer?.status === choice.key;
+                  const tone = color.status[choice.tone];
+                  return <Pressable key={choice.key} accessibilityRole="button"
+                    accessibilityLabel={`${choice.label}, ${item.productName}`}
+                    accessibilityState={{ selected, disabled: closed || submitting }} disabled={closed || submitting}
+                    onPress={() => setAnswers(previous => ({
+                      ...previous,
+                      [item.basketItemId]: { ...previous[item.basketItemId], status: choice.key },
+                    }))}
+                    style={[styles.choice, selected && { backgroundColor: tone.soft, borderColor: tone.strong }]}>
+                    <Text variant="bodySm" weight={selected ? "bold" : "semibold"} style={styles.choiceText}
+                      color={selected ? tone.strong : color.neutral.ink}>{choice.label}</Text>
+                  </Pressable>;
+                })}
+              </View>
+              {answer?.status === "PARTIAL" && (
+                <TextField label={`Available quantity (${unitLabel(item.unit)})`}
+                  accessibilityLabel={`Available quantity for ${item.productName}`}
+                  placeholder="0" value={answer.availableQuantity ?? ""}
+                  editable={!closed && !submitting} keyboardType="decimal-pad"
+                  error={answer.availableQuantity && !(Number(answer.availableQuantity) > 0 && Number(answer.availableQuantity) <= item.quantity)
+                    ? `Enter a quantity above zero and up to ${item.quantity}.` : undefined}
+                  onChangeText={input => setAnswers(previous => ({
+                    ...previous,
+                    [item.basketItemId]: { status: "PARTIAL", availableQuantity: input.replace(/[^0-9.]/g, "") },
+                  }))} />
+              )}
             </View>
-
-            <Button label="All available" variant="secondary" onPress={()=>setAnswers(Object.fromEntries(request.items.map(i=>[i.basketItemId,{status:"AVAILABLE",availableQuantity:""}])))}/>
-            {request.items.map((item) => {
-              const a = answers[item.basketItemId];
-              if (!a) return null;
-              return (
-                <Card key={item.basketItemId}>
-                  <View style={styles.itemHead}>
-                    <Text variant="h3" style={styles.itemName}>
-                      {item.productName}
-                    </Text>
-                    <Text variant="mono" color={color.neutral.inkMuted}>
-                      {item.quantity} {unitLabel(item.unit)}
-                    </Text>
-                  </View>
-                  {item.brand ? (
-                    <Text variant="bodySm" color={color.neutral.inkFaint}>
-                      Prefers {item.brand}
-                    </Text>
-                  ) : null}
-                  {/* Cooking instructions on food orders ("less spicy"). */}
-                  {item.notes ? (
-                    <Text variant="bodySm" color={color.status.attention.strong}>
-                      “{item.notes}”
-                    </Text>
-                  ) : null}
-
-                  <View style={styles.choices}>
-                    {CHOICES.map((c) => {
-                      const active = a.status === c.key;
-                      const tone = color.status[c.tone];
-                      return (
-                        <Pressable
-                          key={c.key}
-                          onPress={() =>
-                            setAnswers((prev) => ({
-                              ...prev,
-                              [item.basketItemId]: { ...prev[item.basketItemId], status: c.key },
-                            }))
-                          }
-                          style={[
-                            styles.choice,
-                            active && { backgroundColor: tone.base, borderColor: tone.base },
-                          ]}
-                        >
-                          <Text
-                            variant="bodySm"
-                            weight="bold"
-                            color={active ? "#fff" : color.neutral.inkMuted}
-                          >
-                            {c.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-
-                  {a.status === "PARTIAL" ? (
-                    <View style={styles.partialRow}>
-                      <Text variant="bodySm" color={color.neutral.inkMuted}>
-                        How many can you give?
-                      </Text>
-                      <View style={styles.partialField}>
-                        <TextField
-                          placeholder="0"
-                          value={a.availableQuantity}
-                          keyboardType="decimal-pad"
-                          onChangeText={(t) =>
-                            setAnswers((prev) => ({
-                              ...prev,
-                              [item.basketItemId]: {
-                                ...prev[item.basketItemId],
-                                availableQuantity: t.replace(/[^0-9.]/g, ""),
-                              },
-                            }))
-                          }
-                        />
-                      </View>
-                    </View>
-                  ) : null}
-                </Card>
-              );
-            })}
-
-            <TextField label="Total for offered quantities (₹, optional)" placeholder="e.g. 180" value={quote} onChangeText={setQuote} keyboardType="decimal-pad"/>
-            <Text weight="semibold">{Object.values(answers).filter(a=>a.status==="AVAILABLE").length} available · {Object.values(answers).filter(a=>a.status==="PARTIAL").length} partial · {Object.values(answers).filter(a=>a.status==="NOT_AVAILABLE").length} unavailable</Text>
-            {error ? (
-              <Text variant="bodySm" color={color.status.urgent.strong}>
-                {error}
-              </Text>
-            ) : null}
-
-            <Button
-              label="Send my reply"
-              onPress={submit}
-              loading={submitting}
-              disabled={!partialsValid || (!!quote && !/^\d{1,8}(\.\d{1,2})?$/.test(quote))}
-            />
-            <Text variant="bodySm" color={color.neutral.inkFaint} style={styles.footnote}>
-              Replying quickly raises your Bharosa Score.
-            </Text>
-          </>
+          );
+        })}
+        {request && !closed && (
+          quoteOpen ? <TextField label="Total for offered quantities (₹, optional)" value={quote} onChangeText={setQuote}
+            keyboardType="decimal-pad" editable={!submitting} error={validQuote ? undefined : "Enter an amount with up to two decimal places."} />
+            : <Button label="Add an optional quote" variant="ghost" fullWidth={false} onPress={() => setQuoteOpen(true)} />
         )}
       </ScrollView>
-    </View>
+      {request && <View style={styles.footer}>
+        <View style={[contentWidth.column, styles.footerInner, { paddingBottom: Math.max(insets.bottom, spacing.xs) }]}>
+          {error && <Text variant="bodySm" color={color.status.urgent.strong} accessibilityLiveRegion="polite">{error}</Text>}
+          <Text variant="bodySm" color={color.neutral.inkMuted}>
+            {closed ? "This request is closed." : `${answered} of ${request.items.length} answered`}
+          </Text>
+          {!closed && <Button label="Send reply" onPress={submit} loading={submitting} disabled={!valid} />}
+        </View>
+      </View>}
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.neutral.background },
-  content: {
-    padding: spacing.lg,
-    paddingTop: 0,
-    gap: spacing.sm,
-    paddingBottom: spacing.xxxl,
-  },
-  timerRow: {
-    marginBottom: spacing.xxs,
-  },
-  itemHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.xs,
-  },
-  itemName: { flex: 1 },
-  choices: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-  },
-  choice: {
-    flex: 1,
-    minHeight: 48,
-    minWidth: 70,
-    paddingHorizontal: 4,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: color.neutral.border,
-    backgroundColor: color.neutral.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  partialRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  partialField: { width: 100 },
-  footnote: { textAlign: "center" },
-  loader: { marginTop: spacing.xxl },
+  screen: { flex: 1, backgroundColor: color.neutral.background },
+  content: { padding: spacing.md, gap: spacing.xs, paddingBottom: spacing.xl },
+  summary: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.xs, padding: spacing.md },
+  summaryCopy: { flexGrow: 1, flexShrink: 1, minWidth: 132, gap: spacing.xxs },
+  item: { gap: spacing.xs, padding: spacing.sm, backgroundColor: color.neutral.surface, borderBottomWidth: 1, borderBottomColor: color.neutral.border },
+  itemHeading: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.xs },
+  itemName: { flex: 1, minWidth: 0 },
+  choices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xxs },
+  choice: { flexGrow: 1, flexShrink: 1, minWidth: 76, minHeight: 48, paddingHorizontal: spacing.xxs, paddingVertical: spacing.xs, borderWidth: 1, borderColor: color.neutral.borderStrong, borderRadius: radius.sm, justifyContent: "center", alignItems: "center" },
+  choiceText: { textAlign: "center" },
+  footer: { backgroundColor: color.neutral.surface, borderTopWidth: 1, borderTopColor: color.neutral.border },
+  footerInner: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.xxs },
 });

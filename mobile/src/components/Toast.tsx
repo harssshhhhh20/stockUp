@@ -1,7 +1,7 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, font, radius, spacing, StatusKey } from "../theme/tokens";
+import { color, radius, spacing, StatusKey } from "../theme/tokens";
 import { Text } from "./Text";
 
 type ToastState = { message: string; kind: StatusKey } | null;
@@ -14,20 +14,17 @@ export function useToast() {
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<ToastState>(null);
-  const opacity = useRef(new Animated.Value(0)).current;
+  const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
 
-  const show = useCallback(
-    (message: string, kind: StatusKey = "positive") => {
-      setToast({ message, kind });
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }),
-        Animated.delay(2200),
-        Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }),
-      ]).start(() => setToast(null));
-    },
-    [opacity]
-  );
+  useEffect(() => () => {
+    if (dismissTimer.current) clearTimeout(dismissTimer.current);
+  }, []);
+  const show = useCallback((message: string, kind: StatusKey = "positive") => {
+    if (dismissTimer.current) clearTimeout(dismissTimer.current);
+    setToast({ message, kind });
+    dismissTimer.current = setTimeout(() => setToast(null), 2600);
+  }, []);
 
   const band = toast ? color.status[toast.kind] : color.status.positive;
 
@@ -35,17 +32,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       {toast ? (
-        <Animated.View
+        <View
           pointerEvents="none"
+          accessibilityLiveRegion="polite"
           style={[
             styles.wrap,
-            { top: insets.top + spacing.sm, opacity, backgroundColor: band.strong },
+            { top: insets.top + 68, backgroundColor: band.strong },
           ]}
         >
           <Text variant="body" color="#fff" weight="semibold">
             {toast.message}
           </Text>
-        </Animated.View>
+        </View>
       ) : null}
     </ToastContext.Provider>
   );
@@ -56,6 +54,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: spacing.lg,
     right: spacing.lg,
+    maxWidth: 580,
+    marginHorizontal: "auto",
     borderRadius: radius.md,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,

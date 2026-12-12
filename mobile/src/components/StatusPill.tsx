@@ -24,7 +24,7 @@ export function StatusPill({ status, label, dot = true }: Props) {
       accessibilityLabel={`Status: ${label}`}
     >
       {dot ? <View style={[styles.dot, { backgroundColor: c.base }]} /> : null}
-      <Text style={[styles.label, { color: c.strong }]} numberOfLines={1}>
+      <Text style={[styles.label, { color: c.strong }]}>
         {label}
       </Text>
     </View>
@@ -38,7 +38,8 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     paddingVertical: 5,
     paddingHorizontal: spacing.xs,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
+    maxWidth: "100%",
     gap: 6,
   },
   dot: {
@@ -47,6 +48,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   label: {
+    flexShrink: 1,
     fontFamily: font.body.semibold,
     fontSize: 12,
     letterSpacing: 0.1,

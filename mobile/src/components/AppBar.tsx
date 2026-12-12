@@ -17,12 +17,11 @@ export function AppBar({ title, subtitle, right, onBack }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.wrap, { paddingTop: Math.max(insets.top, spacing.md) + spacing.sm }]}>
+    <View style={[styles.wrap, { paddingTop: insets.top + spacing.xs }]}>
       <View style={[styles.row, contentWidth.column]}>
         {onBack ? (
           <Pressable
             onPress={onBack}
-            hitSlop={10}
             style={styles.back}
             accessibilityRole="button"
             accessibilityLabel="Go back"
@@ -40,7 +39,7 @@ export function AppBar({ title, subtitle, right, onBack }: Props) {
           </Pressable>
         ) : null}
         <View style={styles.titleWrap}>
-          <Text variant="h1">{title}</Text>
+          <Text variant="h1" accessibilityRole="header" weight="bold">{title}</Text>
           {subtitle ? (
             <Text variant="bodySm" color={color.neutral.inkMuted}>
               {subtitle}
@@ -55,29 +54,29 @@ export function AppBar({ title, subtitle, right, onBack }: Props) {
 
 const styles = StyleSheet.create({
   wrap: {
-    backgroundColor: color.neutral.background,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    flexShrink: 0,
+    backgroundColor: color.neutral.surface,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: color.neutral.border,
   },
   row: {
     flexDirection: "row",
-    // Top-aligned, not centred: with a subtitle present, centring pushed the
-    // chevron halfway down a two-line block and left it floating below the
-    // title it belongs to.
-    alignItems: "flex-start",
-    gap: spacing.sm,
+    minHeight: 48,
+    alignItems: "center",
+    gap: spacing.xs,
   },
   back: {
-    width: 44,
-    // Matches the h1 line box so the chevron sits on the title's line. The
-    // 44pt touch target is preserved by hitSlop rather than by height.
-    height: 30,
+    width: 48,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: -spacing.sm,
+    marginLeft: -spacing.xs,
   },
   titleWrap: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
 });

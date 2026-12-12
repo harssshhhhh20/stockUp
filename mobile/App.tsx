@@ -4,18 +4,6 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import {
-  Baloo2_500Medium,
-  Baloo2_600SemiBold,
-  Baloo2_700Bold,
-  Baloo2_800ExtraBold,
-} from "@expo-google-fonts/baloo-2";
-import {
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold,
-} from "@expo-google-fonts/manrope";
-import {
   JetBrainsMono_500Medium,
   JetBrainsMono_600SemiBold,
   JetBrainsMono_700Bold,
@@ -29,17 +17,13 @@ import { color } from "./src/theme/tokens";
 
 export default function App() {
   const [fontsLoaded] = useFonts({
-    Baloo2_500Medium,
-    Baloo2_600SemiBold,
-    Baloo2_700Bold,
-    Baloo2_800ExtraBold,
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
     JetBrainsMono_500Medium,
     JetBrainsMono_600SemiBold,
     JetBrainsMono_700Bold,
+    PlusJakartaSans_Medium: require("./assets/customer-home/PlusJakartaSans-Medium.ttf"),
+    PlusJakartaSans_SemiBold: require("./assets/customer-home/PlusJakartaSans-SemiBold.ttf"),
+    PlusJakartaSans_Bold: require("./assets/customer-home/PlusJakartaSans-Bold.ttf"),
+    PlusJakartaSans_ExtraBold: require("./assets/customer-home/PlusJakartaSans-ExtraBold.ttf"),
   });
 
   return (

@@ -85,7 +85,7 @@ export function RateOrderScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Card elevated>
+        <Card>
           <Text variant="h3">How did it go?</Text>
 
           <View style={styles.stars}>
@@ -95,6 +95,7 @@ export function RateOrderScreen() {
                 onPress={() => setStars(n)}
                 hitSlop={6}
                 accessibilityRole="button"
+                accessibilityState={{ selected: n === stars }}
                 accessibilityLabel={`${n} star${n === 1 ? "" : "s"}`}
                 style={styles.starHit}
               >
@@ -110,7 +111,7 @@ export function RateOrderScreen() {
           ) : null}
         </Card>
 
-        <Card elevated>
+        <Card>
           <Text variant="h3">What went well?</Text>
           <Text variant="bodySm" color={color.neutral.inkMuted}>
             Tap once for yes, twice for no. Skip anything you didn't notice.
@@ -156,7 +157,7 @@ export function RateOrderScreen() {
           </View>
         </Card>
 
-        <Card elevated>
+        <Card>
           <Text variant="h3">Anything to add?</Text>
           <TextField
             placeholder="e.g. Had it packed before I arrived"
@@ -196,7 +197,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
-  stars: { flexDirection: "row", gap: spacing.xs, marginTop: spacing.xs },
+  stars: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xxs, marginTop: spacing.xs },
   starHit: { padding: 2 },
   star: { fontSize: 36, color: color.neutral.border, lineHeight: 42 },
   starOn: { color: color.status.attention.base },

@@ -1,0 +1,105 @@
+---
+name: StockUp
+description: Design system for neighbourhood availability and pickup.
+colors:
+  forest: "#176B45"
+  canvas: "#F5F8EF"
+  yellow: "#F6C453"
+  ink: "#17251D"
+  muted-ink: "#4C6254"
+  surface: "#FFFFFF"
+  sage: "#E4EEDA"
+  divider: "#D4DFD1"
+  error: "#B42318"
+  urgency: "#744500"
+typography:
+  display:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: "2rem"
+    fontWeight: 800
+    lineHeight: 1.15
+    letterSpacing: "-0.03em"
+  title:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: "1.25rem"
+    fontWeight: 800
+    lineHeight: 1.25
+  body:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: "1rem"
+    fontWeight: 500
+    lineHeight: 1.5
+  label:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: "0.8125rem"
+    fontWeight: 700
+    lineHeight: 1.4
+rounded:
+  control: "8px"
+  media: "12px"
+  feature: "16px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "24px"
+  section: "32px"
+components:
+  basket-primary:
+    backgroundColor: "{colors.yellow}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    height: "48px"
+  button-merchant:
+    backgroundColor: "{colors.forest}"
+    textColor: "{colors.surface}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    height: "48px"
+---
+
+# StockUp design system
+
+Approved on Customer Home and applied to the customer and merchant Expo flows.
+
+## Overview
+
+StockUp’s customer home opens with a familiar shopping area and a prominent **Build a basket** action. Grocery photography gives the basket entry a clear visual anchor. The merchant side uses the same typography, colours, and controls with a tighter queue and a clear response deadline. The pickup slip connects the two sides with shop, readiness, deadline, and code.
+
+## Colors
+
+Forest green carries the brand and interactive text. Yellow marks the primary basket action with dark ink. Sage supports categories, empty states, and quiet groupings. Status uses explicit text alongside colour, with a scoped blue used for the location dot and radius. Approximate contrast is 6.06:1 for forest on canvas, 6.51:1 for white on forest, 9.81:1 for ink on yellow, and 6.15:1 for muted ink on canvas.
+
+## Typography
+
+Plus Jakarta Sans is the primary face throughout. Use sentence case and tabular figures for quantities, distances, time remaining and pickup codes. Keep headings at readable proportions, support system text scaling, and wrap titles before reducing type.
+
+## Layout
+
+On phones, the pickup area stays at the top and the bottom bar contains four labeled destinations. Updates are available from the header. Use a one-column reading order on phones and keep the grocery entry accessible at larger text sizes. On larger displays, place browsing and discovery side by side. Wide layouts give discovery its own column. Merchant queues and forms keep a readable maximum width. Keep tap targets at 48 logical units where practical and preserve system gestures, safe areas and keyboard clearance.
+
+## Elevation & Depth
+
+Use surface colour and dividers for grouping. Reserve elevation for actual layered surfaces such as a location sheet. Repeated requests, stores, and replies are rows with stable alignment.
+
+## Shapes
+
+Use modest corner radii for controls, image crops, and the single feature panel. Photos are editorial category cues. A photo must never imply that an item is in stock at a particular shop.
+
+## Components
+
+- **Area switcher:** Show the active pickup area, then saved places, current location, address search and map pinning in a dismissible sheet.
+- **Groceries:** Home opens the existing basket builder in the grocery category. Any suggested item is a basket starter. Show orderable information exclusively from existing endpoints.
+- **Discovery:** Use a labeled List/Map switch, visible range, and place and shop markers where coordinates exist. Provide a recovery action for missing location, no results and failed fetches. A range change affects search, with shop availability communicated by text.
+- **Basket and comparison:** Keep draft recovery, a visible audience summary, and a single send action. Align offered coverage, partial and missing quantities, optional quote, distance and Bharosa across shop replies.
+- **Merchant queue and reply:** Put actionable requests ahead of metrics. Show remaining response time, use **Accept all** to fill available quantities for review before sending, support per-item states and show only the available quantity input for Partial. Keep any existing quote optional. Preserve submitted, expired and conflict outcomes.
+- **Pickup slip:** Group readiness, deadline, code and directions. Merchant verification and cancellation retain their existing authorization and constraints.
+- **Feedback and states:** Use size-matched skeletons, a reachable Retry, plain empty-state copy, accessible inline errors and status cues. Keep previous results visible if a refresh fails. Motion follows platform preferences and never gates the first action.
+
+## Do's and Don'ts
+
+- Use real photos as category cues and existing merchant data for actionable facts.
+- Put hierarchy in type, position and action wording. Keep stock, price and collection claims grounded in API responses.
+- Prefer shared controls with native semantics and visible focus. Keep destructive and time-sensitive states readable without colour.

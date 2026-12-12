@@ -6,10 +6,11 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
-import { EmptyState } from "../../components/EmptyState";
+import { Button } from "../../components/Button";
+import { EmptyState, ListSkeleton } from "../../components/EmptyState";
 import { NotificationApi } from "../../api/endpoints";
 import { AppNotification } from "../../api/types";
-import { notificationEmoji, notificationTone } from "../../theme/statusMap";
+import { notificationTone } from "../../theme/statusMap";
 import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
@@ -28,6 +29,7 @@ const PAGE_SIZE = 20;
 
 export function NotificationsScreen() {
   const [rows, setRows] = useState<AppNotification[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -37,11 +39,11 @@ export function NotificationsScreen() {
     try {
       const result = await NotificationApi.list(0, PAGE_SIZE);
       setRows(result.content);
+      setFailed(false);
       setPage(0);
       setHasMore(result.totalPages > 1);
     } catch {
-      setRows([]);
-      setHasMore(false);
+      setFailed(true);
     }
   }, []);
 
@@ -85,7 +87,8 @@ export function NotificationsScreen() {
 
   return (
     <View style={styles.flex}>
-      <AppBar title="Updates" subtitle="What's happening with your orders" />
+      <AppBar title="Updates" subtitle={mode === "merchant" ? "Requests and pickups" : "Shop replies and pickups"}
+        onBack={mode === "merchant" ? undefined : () => nav.navigate("Home")} />
       <ScrollView
         contentContainerStyle={[styles.content, contentWidth.column]}
         refreshControl={
@@ -107,11 +110,9 @@ export function NotificationsScreen() {
         }}
         scrollEventThrottle={200}
       >
-        {rows === null ? (
-          <ActivityIndicator style={styles.loader} color={color.brand[500]} />
-        ) : rows.length === 0 ? (
+        {failed && <EmptyState title="Couldn’t refresh updates" action={<Button label="Retry" variant="secondary" onPress={load} />} />}
+        {rows === null ? (failed ? null : <ListSkeleton label="Loading updates" />) : rows.length === 0 && !failed ? (
           <EmptyState
-            emoji="🔔"
             title="All quiet"
             body="Updates about your lists, offers and pickups will land here."
           />
@@ -119,16 +120,13 @@ export function NotificationsScreen() {
           rows.map((n) => {
             const tone = color.status[notificationTone(n.type)];
             return (
-              <Card key={n.id} elevated onPress={() => markRead(n)} style={styles.row}>
-                <View style={[styles.iconWrap, { backgroundColor: tone.soft }]}>
-                  <Text style={styles.emoji}>{notificationEmoji(n.type)}</Text>
-                </View>
+              <Card key={n.id} onPress={() => markRead(n)} style={styles.row}>
                 <View style={styles.body}>
                   <View style={styles.titleRow}>
-                    <Text variant="h3" style={styles.title} numberOfLines={1}>
+                    <Text variant="h3" style={styles.title}>
                       {n.title}
                     </Text>
-                    {!n.read ? <View style={[styles.unread, { backgroundColor: tone.base }]} /> : null}
+                    {!n.read && <Text variant="caption" color={tone.strong}>New</Text>}
                   </View>
                   <Text variant="bodySm" color={color.neutral.inkMuted}>
                     {n.message}
@@ -154,7 +152,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.neutral.background },
   content: {
     padding: spacing.lg,
-    paddingTop: 0,
+    paddingTop: spacing.md,
     gap: spacing.xs,
     paddingBottom: spacing.xxxl,
   },
@@ -163,14 +161,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     alignItems: "flex-start",
   },
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emoji: { fontSize: 18 },
   body: { flex: 1, gap: 3 },
   titleRow: {
     flexDirection: "row",
@@ -178,11 +168,5 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   title: { flex: 1 },
-  unread: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  loader: { marginTop: spacing.xxl },
   moreLoader: { marginVertical: spacing.md },
 });

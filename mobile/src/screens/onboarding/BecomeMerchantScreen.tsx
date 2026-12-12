@@ -8,35 +8,12 @@ import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toast";
-import { MenuPhoto, MenuPhotoPicker } from "../../components/MenuPhotoPicker";
 import { MerchantApi, StoreApi } from "../../api/endpoints";
-import { BusinessType } from "../../api/types";
 import { useAuth } from "../../state/AuthContext";
 import { color, font, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { useLocation } from "../../state/useLocation";
 import { ApiError } from "../../api/client";
-
-/**
- * StockUp is a kirana app first, on purpose. Every other category needs its own
- * vocabulary before it works — a pharmacy needs prescriptions and controlled
- * substances, stationery needs brand-and-size matching. Shipping them as
- * selectable options would mean shipping a worse version of each.
- *
- * Restaurants are the exception: what a customer needs from one is its menu,
- * and a photo of the printed card answers that with nothing to build.
- *
- * The rest are shown rather than hidden so a shopkeeper can see their category
- * is coming, and so we learn which ones people reach for.
- */
-const TYPES: { key: BusinessType; label: string; emoji: string; live: boolean }[] = [
-  { key: "KIRANA", label: "Kirana", emoji: "🏪", live: true },
-  { key: "RESTAURANT", label: "Restaurant", emoji: "🍽️", live: true },
-  { key: "GENERAL_STORE", label: "General", emoji: "📦", live: false },
-  { key: "SUPERMARKET", label: "Supermarket", emoji: "🛒", live: false },
-  { key: "PHARMACY", label: "Pharmacy", emoji: "💊", live: false },
-  { key: "STATIONERY", label: "Stationery", emoji: "✏️", live: false },
-];
 
 /** "12, MG Road, Camp" from whichever parts the geocoder actually returned. */
 function streetLine(a: Location.LocationGeocodedAddress) {
@@ -55,12 +32,10 @@ export function BecomeMerchantScreen() {
   const { coords, status: locationStatus, request: requestLocation } = useLocation(false);
 
   const [name, setName] = useState("");
-  const [businessType, setBusinessType] = useState<BusinessType>("KIRANA");
   const [addressLine1, setAddressLine1] = useState("");
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("");
   const [postalCode, setPostalCode] = useState("");
-  const [menuPhotos, setMenuPhotos] = useState<MenuPhoto[]>([]);
   const [filling, setFilling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +43,6 @@ export function BecomeMerchantScreen() {
   // (an address the map can't find); a retry must not register twice.
   const registered = useRef(!!merchantProfile);
 
-  const isRestaurant = businessType === "RESTAURANT";
   // Coordinates are optional: without them the server finds the typed address.
   const valid =
     !!name.trim() && !!addressLine1.trim() && !!city.trim() && !!stateName.trim() && !!postalCode.trim();
@@ -94,13 +68,6 @@ export function BecomeMerchantScreen() {
     }
   }
 
-  function addPhotos(uris: string[]) {
-    setMenuPhotos((prev) => [
-      ...prev,
-      ...uris.map((uri, i) => ({ key: `${Date.now()}-${i}`, uri })),
-    ]);
-  }
-
   async function submit() {
     setBusy(true);
     setError(null);
@@ -111,7 +78,7 @@ export function BecomeMerchantScreen() {
       }
       await StoreApi.create({
         name: name.trim(),
-        businessType,
+        businessType: "KIRANA",
         addressLine1: addressLine1.trim(),
         addressLine2: null,
         city: city.trim(),
@@ -122,28 +89,8 @@ export function BecomeMerchantScreen() {
         longitude: coords?.longitude ?? null,
       });
 
-      // The shop exists now, so menu pages have somewhere to go. One failed
-      // page shouldn't undo the shop: report it and let the Shop tab retry.
-      let failed = 0;
-      if (isRestaurant) {
-        for (const photo of menuPhotos) {
-          try {
-            await StoreApi.uploadMenuImage(photo.uri);
-          } catch {
-            failed++;
-          }
-        }
-      }
-
       await refreshMerchantState();
-      if (failed) {
-        toast(
-          `Your shop is live, but ${failed} menu page${failed === 1 ? "" : "s"} didn't upload. Add ${failed === 1 ? "it" : "them"} from the Shop tab.`,
-          "attention"
-        );
-      } else {
-        toast("Your shop is live 🎉", "positive");
-      }
+      toast("Your shop is live", "positive");
       // During onboarding this is the only screen: refreshing the merchant
       // state above swaps the navigator to the shop's tabs by itself.
       if (nav.canGoBack()) nav.goBack();
@@ -170,79 +117,17 @@ export function BecomeMerchantScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Card elevated>
+        <Card>
           <TextField
             label="Shop name"
-            placeholder={isRestaurant ? "e.g. Sharma Bhojnalaya" : "e.g. Sharma Kirana Store"}
+            placeholder="e.g. Sharma Kirana Store"
             value={name}
             onChangeText={setName}
           />
 
-          <Text variant="caption" color={color.neutral.inkMuted} style={styles.typeLabel}>
-            What kind of shop?
-          </Text>
-          <Text variant="bodySm" color={color.neutral.inkFaint} style={styles.typeNote}>
-            We're starting with kirana shops and restaurants, and doing them
-            properly. Other kinds are on the way.
-          </Text>
-          <View style={styles.types}>
-            {TYPES.map((t) => {
-              const active = businessType === t.key;
-              return (
-                <Pressable
-                  key={t.key}
-                  onPress={() =>
-                    t.live
-                      ? setBusinessType(t.key)
-                      : toast(`${t.label} shops are coming soon.`, "info")
-                  }
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active, disabled: !t.live }}
-                  accessibilityLabel={
-                    t.live ? t.label : `${t.label} — coming soon, not yet available`
-                  }
-                  style={[
-                    styles.typeChip,
-                    active && styles.typeChipActive,
-                    !t.live && styles.typeChipSoon,
-                  ]}
-                >
-                  <Text style={[styles.typeEmoji, !t.live && styles.dim]}>{t.emoji}</Text>
-                  <Text
-                    variant="bodySm"
-                    weight="semibold"
-                    color={
-                      active ? "#fff" : t.live ? color.neutral.inkMuted : color.neutral.inkFaint
-                    }
-                  >
-                    {t.label}
-                  </Text>
-                  {!t.live ? <Text style={styles.soonTag}>SOON</Text> : null}
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {isRestaurant ? (
-            <View style={styles.menuSection}>
-              <Text variant="caption" color={color.neutral.inkMuted}>
-                Menu card
-              </Text>
-              <Text variant="bodySm" color={color.neutral.inkFaint}>
-                Add a photo of each page. Customers see these when they tap your
-                restaurant. Optional — you can add them later from the Shop tab.
-              </Text>
-              <MenuPhotoPicker
-                photos={menuPhotos}
-                onAdd={addPhotos}
-                onRemove={(key) => setMenuPhotos((prev) => prev.filter((p) => p.key !== key))}
-                busy={busy}
-              />
-            </View>
-          ) : null}
         </Card>
 
-        <Card elevated>
+        <Card>
           <Text variant="caption" color={color.neutral.inkMuted}>
             Where is your shop?
           </Text>
@@ -315,7 +200,7 @@ export function BecomeMerchantScreen() {
         ) : null}
 
         <Button
-          label={busy && isRestaurant && menuPhotos.length ? "Opening shop, uploading menu…" : "Open my shop"}
+          label="Open my shop"
           onPress={submit}
           loading={busy}
           disabled={!valid || filling}
@@ -333,48 +218,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
-  typeLabel: { marginTop: spacing.xs },
-  types: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-    marginTop: 6,
-  },
-  typeChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    height: 44,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: color.neutral.border,
-    backgroundColor: color.neutral.surface,
-  },
-  typeChipActive: {
-    backgroundColor: color.brand[500],
-    borderColor: color.brand[500],
-  },
-  typeChipSoon: {
-    borderStyle: "dashed",
-    backgroundColor: "transparent",
-  },
-  dim: { opacity: 0.45 },
-  soonTag: {
-    fontFamily: font.body.bold,
-    fontSize: 9,
-    letterSpacing: 0.6,
-    lineHeight: 12,
-    color: color.neutral.inkFaint,
-    borderWidth: 1,
-    borderColor: color.neutral.border,
-    borderRadius: radius.pill,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
-  typeNote: { marginTop: 2 },
-  typeEmoji: { fontSize: 15, lineHeight: 21 },
-  menuSection: { marginTop: spacing.md, gap: 2 },
   row: { flexDirection: "row", gap: spacing.xs },
   flexHalf: { flex: 1 },
   grow: { flex: 1 },

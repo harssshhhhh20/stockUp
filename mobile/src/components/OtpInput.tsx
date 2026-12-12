@@ -1,91 +1,37 @@
 import React from "react";
-import { Platform, StyleSheet, TextInput, View } from "react-native";
-import { color, font, radius } from "../theme/tokens";
+import { StyleSheet, TextInput } from "react-native";
+import { color, font, radius, spacing } from "../theme/tokens";
 
-type Props = {
+export function OtpInput({ value, onChange, length = 6, autoFocus = false }: {
   value: string;
   onChange: (value: string) => void;
   length?: number;
-};
-
-export function OtpInput({ value, onChange, length = 6 }: Props) {
-  const digits = value.split("");
-
-  return (
-    <View style={styles.wrap}>
-      <TextInput
-        value={value}
-        onChangeText={(t) => onChange(t.replace(/[^0-9]/g, "").slice(0, length))}
-        keyboardType="number-pad"
-        maxLength={length}
-        style={styles.hiddenInput}
-        autoFocus
-      />
-      <View pointerEvents="none" style={styles.boxes}>
-        {Array.from({ length }).map((_, i) => {
-          const filled = i < digits.length;
-          const active = i === digits.length;
-          return (
-            <View
-              key={i}
-              style={[
-                styles.box,
-                filled && styles.boxFilled,
-                active && styles.boxActive,
-              ]}
-            >
-              <TextInput
-                editable={false}
-                value={digits[i] ?? ""}
-                style={styles.boxText}
-              />
-            </View>
-          );
-        })}
-      </View>
-    </View>
-  );
+  autoFocus?: boolean;
+}) {
+  return <TextInput
+    accessibilityLabel={`${length}-digit code`}
+    autoComplete="one-time-code"
+    textContentType="oneTimeCode"
+    autoFocus={autoFocus}
+    keyboardType="number-pad"
+    value={value}
+    onChangeText={text => onChange(text.replace(/\D/g, "").slice(0, length))}
+    style={styles.code}
+  />;
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    position: "relative",
-  },
-  hiddenInput: {
-    position: "absolute",
-    opacity: 0,
-    width: "100%",
-    height: 56,
-    zIndex: 1,
-    ...(Platform.OS === "web" ? { outlineStyle: "none" as never } : null),
-  },
-  boxes: {
-    flexDirection: "row",
-    gap: 8,
-    justifyContent: "space-between",
-  },
-  box: {
-    flex: 1,
-    height: 56,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: color.neutral.border,
+  code: {
+    minHeight: 56,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: color.neutral.borderStrong,
+    borderRadius: radius.sm,
     backgroundColor: color.neutral.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  boxFilled: {
-    borderColor: color.brand[500],
-    backgroundColor: color.brand[50],
-  },
-  boxActive: {
-    borderColor: color.brand[500],
-  },
-  boxText: {
-    fontFamily: font.mono.bold,
-    fontSize: 22,
-    lineHeight: 28,
     color: color.neutral.ink,
+    fontFamily: font.mono.bold,
+    fontSize: 24,
+    letterSpacing: 7,
     textAlign: "center",
   },
 });

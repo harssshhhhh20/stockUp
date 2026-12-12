@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>StockUp · Customer Home preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="customer-home.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-diagonal" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10 21h4m-8-6V9a6 6 0 1 1 12 0v6l2 2H4l2-2Z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-7h6v7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8Zm4 2V6a3 3 0 0 1 6 0v4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v11h16V10m-17 0 2-6h14l2 6H3Zm6 11v-6h6v6"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg viewBox="0 0 40 40" class="mark" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#176B45"/><path d="M9 17h22l-3 13H12L9 17Zm6 0 5-7 5 7M17 23h6" fill="none" stroke="#F6C453" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>
+        <span>StockUp</span>
+      </div>
+      <button type="button" class="area-button" data-open="area">
+        <svg aria-hidden="true"><use href="#i-pin"/></svg>
+        <span><small>Pickup area</small><strong>Choose an area</strong></span>
+        <svg class="area-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </button>
+      <button type="button" class="icon-button updates" aria-label="Updates" data-open="updates"><svg aria-hidden="true"><use href="#i-bell"/></svg></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="shopping">
+      <section class="lead" aria-labelledby="home-title">
+        <div class="lead-copy">
+          <h1 id="home-title">Check stock<br>nearby.</h1>
+          <p>Ask local shops what’s available before you head out.</p>
+          <button type="button" class="button primary" data-open="basket">
+            Build a basket <svg aria-hidden="true"><use href="#i-arrow"/></svg>
+          </button>
+        </div>
+        <div class="lead-photo" aria-hidden="true"></div>
+      </section>
+
+      <section class="categories" aria-labelledby="category-title">
+        <h2 id="category-title">Groceries</h2>
+        <div class="category-grid">
+          <button type="button" class="category grocery" data-open="basket" data-category="Grocery basket">
+            <span class="category-copy"><strong>Build a grocery basket</strong><small>From local kiranas</small><svg aria-hidden="true"><use href="#i-diagonal"/></svg></span>
+            <span class="category-photo" aria-hidden="true"></span>
+          </button>
+
+        </div>
+      </section>
+    </div>
+
+    <section class="discovery" aria-labelledby="discovery-title">
+      <div class="section-heading">
+        <h2 id="discovery-title">Nearby shops</h2>
+        <button type="button" class="map-button" data-open="map"><svg aria-hidden="true"><use href="#i-map"/></svg> Map</button>
+      </div>
+      <div class="range-row">
+        <label for="search-range">Search range</label>
+        <select id="search-range"><option>1 km</option><option selected>3 km</option><option>5 km</option><option>10 km</option></select>
+      </div>
+      <div class="discovery-empty">
+        <div class="store-icon"><svg aria-hidden="true"><use href="#i-store"/></svg></div>
+        <div><h3>Choose your pickup area</h3><p>See nearby grocery shops.</p></div>
+        <button type="button" class="button secondary" data-open="area">Choose area <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="navigation" aria-label="Customer navigation">
+    <div class="navigation-inner">
+      <button type="button" aria-current="page" id="home-tab"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+      <button type="button" data-open="lists"><svg aria-hidden="true"><use href="#i-list"/></svg>Lists</button>
+      <button type="button" data-open="orders"><svg aria-hidden="true"><use href="#i-bag"/></svg>Orders</button>
+      <button type="button" data-open="account"><svg aria-hidden="true"><use href="#i-user"/></svg>Account</button>
+    </div>
+  </nav>
+
+  <dialog class="sheet" id="preview-sheet" aria-labelledby="sheet-title">
+    <div class="sheet-header">
+      <h2 id="sheet-title"></h2>
+      <form method="dialog"><button class="icon-button" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    </div>
+    <div id="sheet-content"></div>
+  </dialog>
+
+  <template id="basket-content">
+    <p>Add what you need. In the app, you can ask nearby shops once you choose a pickup area.</p>
+    <form class="basket-form">
+      <label>Item name<input name="item" autocomplete="off" required maxlength="80" placeholder="e.g. Toor dal"></label>
+      <button class="button secondary" type="submit"><svg aria-hidden="true"><use href="#i-plus"/></svg> Add item</button>
+    </form>
+    <ul class="draft-items" aria-label="Basket items" aria-live="polite"></ul>
+  </template>
+  <script src="customer-home.js" defer></script>
+</body>
+</html>

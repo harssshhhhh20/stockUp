@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BharosaRing } from "../../components/BharosaRing";
 import { Button } from "../../components/Button";
@@ -143,8 +142,7 @@ export function ProfileScreen() {
           <Logo size={29} />
         </View>
 
-        <LinearGradient colors={[color.brand[50], color.neutral.surface, color.marigold[100]]}
-          locations={[0, .64, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.identity}>
+        <View style={styles.identity}>
           <View style={styles.identityRow}>
             <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Text weight="bold" style={styles.initials}>{initials.toUpperCase()}</Text>
@@ -158,7 +156,7 @@ export function ProfileScreen() {
             <Text variant="bodySm" color={color.neutral.inkMuted}>{profile?.role === "MERCHANT" ? "Shopkeeper account" : "Shopper account"}</Text>
             <Text variant="bodySm" weight="semibold">{profile?.phone ?? "Add a phone number"}</Text>
           </View>
-        </LinearGradient>
+        </View>
 
         <View style={styles.section}>
           <Text accessibilityRole="header" variant="caption" color={color.neutral.inkMuted}>Account</Text>
@@ -285,7 +283,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   pageHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   pageTitle: { fontSize: 31, lineHeight: 40, letterSpacing: -1.25, flex: 1 },
-  identity: { borderRadius: radius.lg, borderWidth: 1, borderColor: color.neutral.border, padding: spacing.md, gap: spacing.md },
+  identity: {
+    backgroundColor: color.brand[100], borderRadius: radius.lg, borderWidth: 1, borderColor: color.neutral.border, padding: spacing.md, gap: spacing.md },
   identityRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   avatar: { width: 52, height: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.pill,
     backgroundColor: color.neutral.surface, borderColor: color.brand[100], borderWidth: 1 },

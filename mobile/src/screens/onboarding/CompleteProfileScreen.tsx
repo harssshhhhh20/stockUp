@@ -5,7 +5,6 @@ import { Text } from "../../components/Text";
 import { Card } from "../../components/Card";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/TextField";
-import { FadeIn, Pulse } from "../../components/Motion";
 import { AuthApi } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../state/AuthContext";
@@ -61,17 +60,17 @@ export function CompleteProfileScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <FadeIn>
+        <View>
           <Text variant="h1">{isMerchant ? "Let's set you up" : "Nearly there"}</Text>
           <Text variant="body" color={color.neutral.inkMuted} style={styles.sub}>
             {isMerchant ? "One quick thing, then your shop." : "Two quick things, then you're in."}
           </Text>
-        </FadeIn>
+        </View>
 
         {/* Step 1 — location (shoppers only) */}
         {!isMerchant ? (
-          <FadeIn index={1}>
-            <Card elevated style={locationDone ? styles.stepDone : undefined}>
+          <View>
+            <Card style={locationDone ? styles.stepDone : undefined}>
               <View style={styles.stepHead}>
                 <View style={[styles.stepDot, locationDone && styles.stepDotDone]}>
                   <Text style={styles.stepDotText}>{locationDone ? "✓" : "1"}</Text>
@@ -108,12 +107,12 @@ export function CompleteProfileScreen() {
                 </>
               )}
             </Card>
-          </FadeIn>
+          </View>
         ) : null}
 
         {/* Step 2 — details */}
-        <FadeIn index={2}>
-          <Card elevated>
+        <View>
+          <Card>
             <View style={styles.stepHead}>
               <View style={[styles.stepDot, detailsValid && styles.stepDotDone]}>
                 <Text style={styles.stepDotText}>
@@ -159,7 +158,7 @@ export function CompleteProfileScreen() {
               keyboardType="phone-pad"
             />
           </Card>
-        </FadeIn>
+        </View>
 
         {error ? (
           <Text variant="bodySm" color={color.status.urgent.strong}>
@@ -167,7 +166,7 @@ export function CompleteProfileScreen() {
           </Text>
         ) : null}
 
-        <FadeIn index={3}>
+        <View>
           <Button
             label={isMerchant ? "Next: your shop" : "Start shopping"}
             onPress={save}
@@ -175,13 +174,13 @@ export function CompleteProfileScreen() {
             disabled={!detailsValid}
           />
           {!isMerchant && !locationDone ? (
-            <Pulse style={styles.hintWrap}>
+            <View style={styles.hintWrap}>
               <Text variant="bodySm" color={color.neutral.inkFaint} style={styles.hint}>
                 You can skip location for now, but "nearby" won't work without it.
               </Text>
-            </Pulse>
+            </View>
           ) : null}
-        </FadeIn>
+        </View>
       </ScrollView>
     </View>
   );

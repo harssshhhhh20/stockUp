@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
+import { EmptyState, ListSkeleton } from "../../components/EmptyState";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
@@ -24,6 +25,7 @@ export function MerchantReservationDetailScreen() {
   const toast = useToast();
   const { refreshMerchantState } = useAuth();
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [otp, setOtp] = useState("");
   const [minutes,setMinutes] = useState("20");
@@ -35,8 +37,9 @@ export function MerchantReservationDetailScreen() {
   const load = useCallback(async () => {
     try {
       setReservation(await ReservationApi.detail(reservationId));
+      setLoadFailed(false);
     } catch {
-      // rendered as loading-empty
+      setLoadFailed(true);
     }
   }, [reservationId]);
 
@@ -57,7 +60,7 @@ export function MerchantReservationDetailScreen() {
     setError(null);
     try {
       await ReservationApi.complete(reservationId, otp);
-      toast("Order handed over 🎉  +5 Bharosa", "positive");
+      toast("Pickup completed", "positive");
       await Promise.all([load(), refreshMerchantState()]);
       setOtp("");
     } catch (e) {
@@ -90,14 +93,15 @@ export function MerchantReservationDetailScreen() {
   const isActive = reservation?.status === "ACTIVE";
 
   return (
-    <View style={styles.flex}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
       <AppBar title="Pickup" onBack={() => nav.goBack()} />
-      <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {loadFailed && <EmptyState title="Couldn’t refresh pickup" action={<Button label="Retry" onPress={load} variant="secondary" />} />}
         {!reservation ? (
-          <ActivityIndicator style={styles.loader} color={color.brand[500]} />
+          loadFailed ? null : <ListSkeleton label="Loading pickup" />
         ) : (
           <>
-            <Card elevated>
+            <Card>
               {s ? <StatusPill status={s.status} label={s.label} /> : null}
               <Text variant="body" color={color.neutral.inkMuted} style={styles.explain}>
                 {reservation.status === "PENDING_NOTIFICATION"
@@ -112,7 +116,7 @@ export function MerchantReservationDetailScreen() {
               </Text>
             </Card>
 
-            {isActive && <Card elevated>
+            {isActive && <Card>
               <Text variant="h3">{reservation.readyAt ? "Ready for collection" : "Preparation"}</Text>
               {!reservation.readyAt && <>
                 {reservation.estimatedReadyAt && <Text>Expected at {new Date(reservation.estimatedReadyAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</Text>}
@@ -122,7 +126,7 @@ export function MerchantReservationDetailScreen() {
               </>}
             </Card>}
             {isActive ? (
-              <Card elevated>
+              <Card>
                 <Text variant="h3">Enter the customer's code</Text>
                 <Text variant="bodySm" color={color.neutral.inkMuted}>
                   They'll show it on their phone.
@@ -153,12 +157,13 @@ export function MerchantReservationDetailScreen() {
             ) : null}
 
             {isActive && showCancel ? (
-              <Card elevated>
+              <Card>
                 <Text variant="h3">Tell the customer why</Text>
                 <Text variant="bodySm" color={color.neutral.inkMuted}>
                   Cancelling lowers your Bharosa Score, and you can't cancel in the last 3 minutes.
                 </Text>
                 <TextField
+                  label="Cancellation reason"
                   placeholder="e.g. Sold out before you arrived"
                   value={reason}
                   onChangeText={setReason}
@@ -178,7 +183,7 @@ export function MerchantReservationDetailScreen() {
           </>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -186,7 +191,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.neutral.background },
   content: {
     padding: spacing.lg,
-    paddingTop: 0,
+    paddingTop: spacing.md,
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,
   },

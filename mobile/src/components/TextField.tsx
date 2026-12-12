@@ -14,11 +14,12 @@ export function TextField({ label, error, style, onFocus, onBlur, ...rest }: Pro
   return (
     <View style={styles.wrap}>
       {label ? (
-        <Text variant="caption" color={color.neutral.inkMuted}>
+        <Text variant="bodySm" weight="semibold" color={color.neutral.inkMuted}>
           {label}
         </Text>
       ) : null}
       <TextInput
+        accessibilityLabel={label}
         placeholderTextColor={color.neutral.inkFaint}
         style={[
           styles.input,
@@ -37,7 +38,7 @@ export function TextField({ label, error, style, onFocus, onBlur, ...rest }: Pro
         {...rest}
       />
       {error ? (
-        <Text variant="bodySm" color={color.status.urgent.strong}>
+        <Text variant="bodySm" color={color.status.urgent.strong} accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : null}
@@ -50,10 +51,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   input: {
-    height: 50,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: color.neutral.border,
+    minHeight: 48,
+    paddingVertical: 10,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: color.neutral.borderStrong,
     backgroundColor: color.neutral.surface,
     paddingHorizontal: spacing.md,
     fontFamily: font.body.medium,

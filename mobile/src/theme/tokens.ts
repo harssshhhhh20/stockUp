@@ -1,61 +1,39 @@
-/**
- * StockUp design tokens.
- *
- * Brand: a single deep teal ("Bazaar Teal") carries identity — primary actions,
- * headers, the brand mark. It never doubles as a status color, so it's always
- * unambiguous: teal = "this is StockUp / do this," never "this is a state."
- *
- * Status: a fixed five-color semantic system used identically everywhere in the
- * app — an order, a basket, a notification and a merchant's own trust score all
- * read the same color the same way. Users should stop consciously reading labels
- * and start reading color.
- *
- *   positive (green)  — available, healthy, completed, trusted
- *   attention (amber)  — pending, needs a look, awaiting response
- *   urgent (red)        — unavailable, problem, expiring, cancelled
- *   info (blue)          — neutral, FYI, in progress
- *   special (purple)   — featured, IPO/exclusive, admin override
- */
+import { homeColor, homeFont } from "./customerHome";
 
 export const color = {
   brand: {
-    50: "#E9F5F3",
-    100: "#CBE9E5",
-    300: "#5FAFA7",
-    500: "#0E7C74",
-    600: "#0B655F",
-    700: "#0A544F",
+    50: homeColor.canvas,
+    100: homeColor.sage,
+    300: "#83AC87",
+    500: homeColor.forest,
+    600: "#12583A",
+    700: "#104B32",
   },
 
-  // secondary warm accent — used ONLY for decorative/illustrative moments
-  // (empty states, onboarding), never for actions or status.
   marigold: {
-    100: "#FBEBCB",
-    400: "#E8A33D",
-    600: "#C97F1D",
+    100: "#FAEDC7",
+    400: homeColor.yellow,
+    600: "#8C570D",
   },
 
   status: {
     positive: { soft: "#E3F5EA", base: "#2E9E5B", strong: "#1F7A44" },
-    attention: { soft: "#FDF0DD", base: "#D97706", strong: "#9A5B0C" },
-    urgent: { soft: "#FBE7E5", base: "#D6503F", strong: "#A83A2C" },
+    attention: { soft: "#FAEDC7", base: "#AB6513", strong: "#744500" },
+    urgent: { soft: "#FBE7E5", base: homeColor.error, strong: "#901A13" },
     info: { soft: "#E6EEF6", base: "#3B6EA5", strong: "#2C5480" },
-    special: { soft: "#F0EBFA", base: "#7C5CBF", strong: "#5E4394" },
+    special: { soft: "#ECEDE3", base: "#676E52", strong: "#434A35" },
   },
 
-  // Three text weights, all verified ≥4.5:1 (WCAG AA) against both the app
-  // background and white cards — inkFaint is used for timestamps and captions,
-  // which are small, so it must not be decorative-grey.
   neutral: {
-    background: "#F5F3EA",
-    surface: "#FFFFFF",
-    surfaceMuted: "#ECE8DB",
-    border: "#DEDACB",
-    borderStrong: "#C7C2AE",
-    ink: "#1C2321", // 14.4:1
-    inkMuted: "#4E5852", // 6.7:1
-    inkFaint: "#686F66", // 4.7:1
-    onBrand: "#FFFFFF",
+    background: homeColor.canvas,
+    surface: homeColor.white,
+    surfaceMuted: "#EBF0E5",
+    border: homeColor.divider,
+    borderStrong: "#A6B6A6",
+    ink: homeColor.ink,
+    inkMuted: homeColor.muted,
+    inkFaint: "#5B6B60",
+    onBrand: homeColor.white,
   },
 } as const;
 
@@ -73,22 +51,22 @@ export const spacing = {
 export const radius = {
   sm: 8,
   md: 12,
-  lg: 18,
+  lg: 16,
   pill: 999,
 } as const;
 
 export const font = {
   display: {
-    regular: "Baloo2_500Medium",
-    semibold: "Baloo2_600SemiBold",
-    bold: "Baloo2_700Bold",
-    extrabold: "Baloo2_800ExtraBold",
+    regular: homeFont.body,
+    semibold: homeFont.semibold,
+    bold: homeFont.bold,
+    extrabold: homeFont.emphasis,
   },
   body: {
-    regular: "Manrope_400Regular",
-    medium: "Manrope_500Medium",
-    semibold: "Manrope_600SemiBold",
-    bold: "Manrope_700Bold",
+    regular: homeFont.body,
+    medium: homeFont.body,
+    semibold: homeFont.semibold,
+    bold: homeFont.bold,
   },
   mono: {
     medium: "JetBrainsMono_500Medium",

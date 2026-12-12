@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Screen } from "../../components/Screen";
 import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
@@ -58,15 +58,15 @@ export function SignInScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.flex}
       >
-        <View style={styles.content}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <View style={styles.header}>
             <Logo size={54} />
             <Text variant="hero" style={styles.title}>
-              {step === "email" ? "Your street, stocked." : "Check your email"}
+              {step === "email" ? "Sign in to StockUp" : "Check your email"}
             </Text>
             <Text variant="body" color={color.neutral.inkMuted} style={styles.sub}>
               {step === "email"
-                ? "Ask nearby shops what's in stock — before you walk over."
+                ? "Ask nearby shops what’s available for pickup."
                 : `We sent a 6-digit code to ${email.trim()}`}
             </Text>
           </View>
@@ -93,7 +93,7 @@ export function SignInScreen() {
             </View>
           ) : (
             <View style={styles.form}>
-              <OtpInput value={otp} onChange={setOtp} />
+              <OtpInput autoFocus value={otp} onChange={setOtp} />
               {error ? (
                 <Text variant="bodySm" color={color.status.urgent.strong}>
                   {error}
@@ -124,7 +124,7 @@ export function SignInScreen() {
               />
             </View>
           )}
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -134,7 +134,10 @@ const styles = StyleSheet.create({
   deliveryNote: { textAlign: "center", marginTop: -2 },
   flex: { flex: 1 },
   content: {
-    flex: 1,
+    flexGrow: 1,
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
     justifyContent: "center",
     padding: spacing.xl,
     gap: spacing.xxl,

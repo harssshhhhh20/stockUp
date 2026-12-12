@@ -24,13 +24,12 @@ import { contentWidth } from "../../theme/layoutStyles";
 export function PickShopsScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
-  const { selected: initial = [], category = "GROCERY", editingBasket = false, rangeKm = 5 } = (route.params ?? {}) as {
+  const { selected: initial = [], editingBasket = false, rangeKm = 5 } = (route.params ?? {}) as {
     editingBasket?: boolean;
     rangeKm?: number;
     selected?: string[];
-    category?: BasketCategory;
   };
-  const food = category === "FOOD";
+  const category: BasketCategory = "GROCERY";
 
   const { coords, open } = useShoppingArea();
   const [stores, setStores] = useState<NearbyStore[] | null>(null);
@@ -44,13 +43,13 @@ export function PickShopsScreen() {
     try {
       const nearby = await DiscoveryApi.nearby(coords.latitude, coords.longitude, rangeKm * 1000);
       // Only shops that can answer this kind of request; the server enforces it too.
-      const eligible = nearby.filter((s) => s.acceptingRequests !== false && (s.businessType === "RESTAURANT") === food);
+      const eligible = nearby.filter((s) => s.acceptingRequests !== false && s.businessType !== "RESTAURANT");
       setStores(eligible);
       setSelected(previous => previous.filter(id => eligible.some(store => store.storeId === id)));
     } catch {
       setLoadFailed(true);
     }
-  }, [coords, food, rangeKm]);
+  }, [coords, rangeKm]);
 
   React.useEffect(() => {
     load();
@@ -65,7 +64,7 @@ export function PickShopsScreen() {
   return (
     <View style={styles.flex}>
       <AppBar
-        title={food ? "Choose restaurants" : "Choose shops"}
+        title="Choose shops"
         subtitle="Ranked by how reliably they deliver"
         onBack={() => nav.goBack()}
       />
@@ -74,7 +73,7 @@ export function PickShopsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {!coords ? (
-          <Card elevated style={styles.locationCard}>
+          <Card style={styles.locationCard}>
             <Text variant="h3">We need your location</Text>
             <Text variant="bodySm" color={color.neutral.inkMuted}>
               To show shops near you and how far each one is.
@@ -82,13 +81,12 @@ export function PickShopsScreen() {
             <Button label="Choose location" variant="secondary" onPress={open} />
           </Card>
         ) : loadFailed ? (
-          <EmptyState emoji="📍" title="Couldn’t load nearby shops" action={<Button label="Retry" onPress={load} />} />
+          <EmptyState title="Couldn’t load nearby shops" action={<Button label="Retry" onPress={load} />} />
         ) : stores === null ? (
           <ActivityIndicator style={styles.loader} color={color.brand[500]} />
         ) : stores.length === 0 ? (
           <EmptyState
-            emoji={food ? "🍽️" : "🏪"}
-            title={food ? "No restaurants nearby yet" : "No shops nearby yet"}
+            title="No shops nearby yet"
             body="StockUp works best once a few shops in your area have joined."
           />
         ) : (
@@ -97,8 +95,8 @@ export function PickShopsScreen() {
             return (
               <Card
                 key={s.storeId}
-                elevated
                 onPress={() => toggle(s.storeId)}
+                selected={on}
                 style={on ? styles.picked : undefined}
               >
                 {s.tags?.length ? <ReputationBanner tags={s.tags} /> : null}
@@ -126,15 +124,8 @@ export function PickShopsScreen() {
       {stores && stores.length > 0 ? (
         <View style={styles.footer}>
           <Button
-            label={
-              selected.length === 0
-                ? food
-                  ? "Pick at least one restaurant"
-                  : "Pick at least one shop"
-                : food
-                ? `Order from ${selected.length} restaurant${selected.length === 1 ? "" : "s"}`
-                : `Ask ${selected.length} shop${selected.length === 1 ? "" : "s"}`
-            }
+            variant="basket"
+            label={selected.length === 0 ? "Pick at least one shop" : `Ask ${selected.length} ${selected.length === 1 ? "shop" : "shops"}`}
             disabled={selected.length === 0}
             onPress={() => {
               const params = { storeIds: selected, category, rangeKm };

@@ -6,7 +6,7 @@ import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
 import { StatusPill } from "../../components/StatusPill";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState, ListSkeleton } from "../../components/EmptyState";
 import { ReservationApi } from "../../api/endpoints";
 import { Reservation, ReservationStatus } from "../../api/types";
 import { reservationStatus } from "../../theme/statusMap";
@@ -90,14 +90,7 @@ export function ReservationsScreen() {
         subtitle={isMerchant ? "Orders waiting for collection" : "Things you've reserved"}
       />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={true}
-        alwaysBounceHorizontal={false}
-        directionalLockEnabled
-        contentContainerStyle={styles.filters}
-        style={styles.filterBar}
-      >
+      <View style={[styles.filters, contentWidth.column]}>
         {FILTERS.map((f) => {
           const active = filter === f.key;
           return (
@@ -124,7 +117,7 @@ export function ReservationsScreen() {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       <ScrollView
         contentContainerStyle={[styles.content, contentWidth.column]}
@@ -149,11 +142,10 @@ export function ReservationsScreen() {
       >
         {loadError && <Card><Text>Couldn’t load orders.</Text><Button label="Retry" onPress={() => load(filter)} /></Card>}
         {rows === null ? (loadError ? null :
-          <ActivityIndicator style={styles.loader} color={color.brand[500]} />
-        ) : rows.length === 0 ? (
+          <ListSkeleton label={isMerchant ? "Loading pickups" : "Loading orders"} />
+        ) : rows.length === 0 && !loadError ? (
           <EmptyState
-            emoji="🧾"
-            title="Nothing here"
+            title={isMerchant ? "No pickups in this view" : "No orders in this view"}
             body={
               isMerchant
                 ? "Orders customers reserve at your shop will show up here."
@@ -166,7 +158,6 @@ export function ReservationsScreen() {
             return (
               <Card
                 key={r.id}
-                elevated
                 onPress={() => {
                   // A settled order is history — show the timeline. A live one
                   // still needs its handover screen and collection code.
@@ -221,21 +212,19 @@ export function ReservationsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.neutral.background },
-  filterBar: {
-    ...contentWidth.column,
-    flexGrow: 0,
-    maxHeight: 58,
-  },
   filters: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     paddingHorizontal: spacing.lg,
     gap: spacing.xs,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
   },
   chip: {
     flexShrink: 0,
     paddingHorizontal: spacing.md,
-    minHeight: 44,
-    borderRadius: radius.pill,
+    minHeight: 48,
+    borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: color.neutral.border,
     backgroundColor: color.neutral.surface,
@@ -254,6 +243,8 @@ const styles = StyleSheet.create({
   },
   rowBetween: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: spacing.xs,
     alignItems: "center",
     justifyContent: "space-between",
   },

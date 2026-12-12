@@ -3,10 +3,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { type Coords, useLocation } from "./useLocation";
 import { useAuth } from "./AuthContext";
 import { AreaSheet } from "../components/AreaSheet";
+import { readableAddress, samePoint } from "../lib/placeAddress";
 
 export type Place = Coords & { address: string; label?: string; source?: "gps" | "map" | "search" };
 type Places = { selected: Place | null; saved: Place[] };
 const empty: Places = { selected: null, saved: [] };
+function cleanPlace(place: Place): Place {
+  return { ...place, address: readableAddress(place.address), label: readableAddress(place.label) || undefined };
+}
 const Context = createContext({
   coords: null as Place | null,
   deviceCoords: null as Coords | null,
@@ -33,24 +37,31 @@ function AreaState({ account, children }: { account: string; children: React.Rea
     AsyncStorage.getItem(key).then(raw => {
       if (active && raw) {
         const data = JSON.parse(raw);
-        if (Array.isArray(data.saved)) setPlaces(data);
+        if (Array.isArray(data.saved)) {
+          setPlaces({ selected: data.selected ? cleanPlace(data.selected) : null, saved: data.saved.map(cleanPlace) });
+        }
       }
     }).catch(() => {}).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [key]);
   const open = useCallback(() => setVisible(true), []);
   async function select(place: Place, save: boolean, previousLabel?: string) {
-    const saved = save ? [place, ...places.saved.filter(p => p.label?.toLowerCase() !== place.label?.toLowerCase() && p.label !== previousLabel)] : places.saved;
-    const next = { selected: place, saved };
+    const selected = cleanPlace(place);
+    const saved = save ? [selected, ...places.saved.filter(p =>
+      p.label?.toLowerCase() !== selected.label?.toLowerCase()
+      && (!previousLabel || p.label !== previousLabel)
+    )] : places.saved;
+    const next = { selected, saved };
     await AsyncStorage.setItem(key, JSON.stringify(next));
     setPlaces(next);
     setVisible(false);
   }
   async function remove(place: Place) {
-    const selected = places.selected?.label === place.label
-      ? { ...places.selected, label: undefined } as Place
+    const matches = (candidate: Place | null) => candidate?.label === place.label && samePoint(candidate, place);
+    const selected = places.selected && matches(places.selected)
+      ? { ...places.selected, label: undefined }
       : places.selected;
-    const next = { selected, saved: places.saved.filter(saved => saved.label !== place.label) };
+    const next = { selected, saved: places.saved.filter(saved => !matches(saved)) };
     await AsyncStorage.setItem(key, JSON.stringify(next));
     setPlaces(next);
   }
