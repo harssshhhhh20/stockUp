@@ -46,7 +46,7 @@ public class DiscoveryService {
                     double km = haversineKm(
                             latitude, longitude,
                             store.getLatitude(), store.getLongitude());
-                    int score = engine.scoreFor(store.getMerchant().getId());
+                    int score = store.getMerchant().scoreWithAdjustment(engine.scoreFor(store.getMerchant().getId()));
                     // Without a per-request item list there is nothing to match
                     // against yet, so availability stays neutral rather than
                     // inventing a number that would quietly skew the ranking.

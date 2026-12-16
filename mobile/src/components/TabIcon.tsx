@@ -71,6 +71,7 @@ export function TabIcon({
         <Path d="M12 11v5m0-8h.01" {...common} />
       </>}
       {route === "Share" && <Path d="M12 15V3m-4 4 4-4 4 4M7 10H5v10h14V10h-2" {...common} />}
+      {route === "Delete" && <Path d="M4 6h16m-10 0V4h4v2M6 6l1 14h10l1-14M10 10v6m4-6v6" {...common} />}
       {route === "Log out" && <Path d="M11 5H5v14h6m-1-7h10m-4-4 4 4-4 4" {...common} />}
       {route === "You" ? (
         <>

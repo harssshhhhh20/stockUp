@@ -17,11 +17,13 @@ import { color, font, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
 export function ProfileScreen() {
-  const { email, profile, merchantProfile, store, signOut, updateProfile } = useAuth();
+  const { email, profile, merchantProfile, store, signOut, updateProfile, deleteProfile } = useAuth();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const [panel, setPanel] = useState<"about" | "shop" | "logout" | null>(null);
+  const [panel, setPanel] = useState<"about" | "shop" | "logout" | "delete" | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [showShareText, setShowShareText] = useState(false);
   const isMerchant = !!merchantProfile && !!store;
   const [stats, setStats] = useState<MerchantStats | null>(null);
@@ -88,8 +90,9 @@ export function ProfileScreen() {
     }, [isMerchant])
   );
 
-  function toggle(next: "about" | "shop" | "logout") {
-    if (saving || loggingOut) return;
+  function toggle(next: "about" | "shop" | "logout" | "delete") {
+    if (saving || loggingOut || deleting) return;
+    setDeleteError("");
     setPanel(current => current === next ? null : next);
   }
 
@@ -127,6 +130,20 @@ export function ProfileScreen() {
     } catch {
       toast("Couldn’t log out. Try again.", "urgent");
       setLoggingOut(false);
+    }
+  }
+
+  async function removeAccount() {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await deleteProfile();
+      toast("Your profile was deleted.", "positive");
+    } catch (error) {
+      setDeleteError(error instanceof ApiError ? error.fieldErrors[0]?.message ?? error.message : "Couldn’t delete your profile. Try again.");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -220,7 +237,19 @@ export function ProfileScreen() {
           )}
           <MenuRow label="Share the app" icon="Share" onPress={shareApp} />
           {showShareText && <Text selectable style={styles.detail} variant="bodySm" color={color.neutral.inkMuted}>{shareMessage}</Text>}
-          <MenuRow label="Log out" icon="Log out" onPress={() => toggle("logout")} expanded={panel === "logout"} danger disabled={saving || loggingOut} />
+          <MenuRow label="Delete profile" icon="Delete" onPress={() => toggle("delete")}
+            expanded={panel === "delete"} danger disabled={saving || loggingOut || deleting} />
+          {panel === "delete" && (
+            <View style={{ gap: spacing.sm, padding: spacing.sm }}>
+              <Text variant="bodySm">This permanently removes your profile and sign-in access. Past transaction records are retained.</Text>
+              {isMerchant && <Text variant="bodySm">Your shop will stop receiving requests and disappear from nearby discovery.</Text>}
+              {deleteError ? <Text variant="bodySm" accessibilityLiveRegion="polite"
+                color={color.status.urgent.strong}>{deleteError}</Text> : null}
+              <Button label="Permanently delete profile" variant="danger" loading={deleting} onPress={removeAccount} />
+              <Button label="Keep my profile" variant="ghost" disabled={deleting} onPress={() => setPanel(null)} />
+            </View>
+          )}
+          <MenuRow label="Log out" icon="Log out" onPress={() => toggle("logout")} expanded={panel === "logout"} danger disabled={saving || loggingOut || deleting} />
           {panel === "logout" && (
             <View style={styles.detail}>
               <Text variant="bodySm">Log out of StockUp on this device?</Text>

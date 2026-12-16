@@ -27,6 +27,9 @@ public class User extends AuditableEntity {
     @Column(unique = true)
     private String email;
 
+    @Column(name = "password_hash")
+    private String legacyPasswordHash;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "account_status", nullable = false)
     private AccountStatus accountStatus;
@@ -89,6 +92,16 @@ public class User extends AuditableEntity {
     public boolean isProfileComplete() {
         return firstName != null && !firstName.isBlank()
                 && phone != null && !phone.isBlank();
+    }
+
+    public void deleteProfile() {
+        this.firstName = null;
+        this.lastName = null;
+        this.phone = null;
+        this.email = null;
+        this.legacyPasswordHash = null;
+        this.roles.clear();
+        this.accountStatus = AccountStatus.DEACTIVATED;
     }
 
     public void suspend() {

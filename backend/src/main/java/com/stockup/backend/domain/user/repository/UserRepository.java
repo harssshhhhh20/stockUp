@@ -7,10 +7,26 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findLockedById(UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findLockedByEmail(String email);
+
+    @Query(value = """
+            SELECT id FROM users WHERE id IN (:ids) AND account_status = 'ACTIVE'
+            ORDER BY id FOR SHARE
+            """, nativeQuery = true)
+    List<UUID> lockActiveAccounts(@Param("ids") List<UUID> ids);
 
     Optional<User> findByPhone(String phone);
 

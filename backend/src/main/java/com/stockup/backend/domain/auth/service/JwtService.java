@@ -1,14 +1,16 @@
 package com.stockup.backend.domain.auth.service;
 
+import com.stockup.backend.domain.user.entity.User;
+
 public interface JwtService {
 
-    String generateAccessToken(String email);
+    String generateAccessToken(User user);
 
-    String generateRefreshToken(String email);
+    String generateRefreshToken(User user);
 
-    String extractEmail(String email);
+    String extractEmail(String token);
 
     boolean isTokenValid(String token);
 
-    String refreshAccessToken(String refreshToken);
+    boolean isForAccount(String token, User user);
 }

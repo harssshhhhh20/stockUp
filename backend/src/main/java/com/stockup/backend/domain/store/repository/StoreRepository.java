@@ -18,9 +18,11 @@ public interface StoreRepository extends JpaRepository<Store, UUID> {
     Optional<Store> findByMerchant(Merchant merchant);
 
     @Query(value = """
-        SELECT *
-        FROM stores
-        WHERE (
+        SELECT s.*
+        FROM stores s
+        JOIN merchants m ON m.id = s.merchant_id
+        JOIN users u ON u.id = m.user_id
+        WHERE u.account_status <> 'DEACTIVATED' AND (
             6371000 * acos(LEAST(1.0, GREATEST(-1.0,
                 cos(radians(:latitude))
                 * cos(radians(latitude))

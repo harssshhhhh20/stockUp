@@ -19,6 +19,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reservation> findLockedById(UUID id);
 
+    boolean existsByCustomerAndStatusIn(User customer, List<ReservationStatus> statuses);
+
+    boolean existsByMerchantAndStatusIn(Merchant merchant, List<ReservationStatus> statuses);
+
     List<Reservation> findByStatusAndCreatedAtBefore(ReservationStatus status, Instant createdBefore);
 
     List<Reservation> findAllByStatusAndActiveAtBefore(ReservationStatus status, Instant activeBefore);

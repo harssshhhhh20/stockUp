@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Animated, Easing, Platform, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, radius, spacing, StatusKey } from "../theme/tokens";
 import { Text } from "./Text";
+import { useMotionEnabled } from "../theme/motion";
 
 type ToastState = { message: string; kind: StatusKey } | null;
 
@@ -16,6 +17,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<ToastState>(null);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
+  const motion = useMotionEnabled();
+  const entrance = useRef(new Animated.Value(1)).current;
 
   useEffect(() => () => {
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
@@ -26,24 +29,43 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     dismissTimer.current = setTimeout(() => setToast(null), 2600);
   }, []);
 
+  useEffect(() => {
+    if (!toast || !motion) {
+      entrance.setValue(1);
+      return;
+    }
+    entrance.setValue(0);
+    const animation = Animated.timing(entrance, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [entrance, motion, toast]);
+
   const band = toast ? color.status[toast.kind] : color.status.positive;
 
   return (
     <ToastContext.Provider value={show}>
       {children}
       {toast ? (
-        <View
+        <Animated.View
           pointerEvents="none"
           accessibilityLiveRegion="polite"
           style={[
             styles.wrap,
             { top: insets.top + 68, backgroundColor: band.strong },
+            { opacity: entrance, transform: [
+              { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) },
+            ] },
           ]}
         >
           <Text variant="body" color="#fff" weight="semibold">
             {toast.message}
           </Text>
-        </View>
+        </Animated.View>
       ) : null}
     </ToastContext.Provider>
   );

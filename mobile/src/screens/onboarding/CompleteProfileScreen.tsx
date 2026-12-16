@@ -1,219 +1,93 @@
-import React, { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import React, { useRef, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../../components/Text";
-import { Card } from "../../components/Card";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/TextField";
-import { AuthApi } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../state/AuthContext";
-import { useLocation } from "../../state/useLocation";
-import { color, font, radius, spacing } from "../../theme/tokens";
-import { contentWidth } from "../../theme/layoutStyles";
+import { useShoppingArea } from "../../state/ShoppingArea";
+import { animateLayout, useMotionEnabled } from "../../theme/motion";
+import { color, spacing } from "../../theme/tokens";
+import { SetupScreen } from "./SetupScreen";
 
-/**
- * Two steps in one screen for shoppers: where you are, then who you are.
- *
- * Location is asked first and on its own, with the reason stated before the
- * system dialog appears — a permission prompt with no explanation in front of
- * it is the most common way to get denied permanently.
- *
- * Shopkeepers skip the location step: what matters is where the *shop* is, and
- * the shop setup page that comes next asks for exactly that, optionally.
- */
+const phonePattern = /^[+0-9][0-9 \-()]{6,19}$/;
+
 export function CompleteProfileScreen() {
-  const insets = useSafeAreaInsets();
-  const { profile, refresh } = useAuth();
-  const { coords, status: locationStatus, request: requestLocation } = useLocation(false);
-
+  const { profile, updateProfile } = useAuth();
+  const area = useShoppingArea();
+  const motion = useMotionEnabled();
   const [firstName, setFirstName] = useState(profile?.firstName ?? "");
   const [lastName, setLastName] = useState(profile?.lastName ?? "");
+  const [showLastName, setShowLastName] = useState(!!profile?.lastName);
   const [phone, setPhone] = useState(profile?.phone ?? "");
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  const saving = useRef(false);
   const isMerchant = profile?.role === "MERCHANT";
-  const locationDone = locationStatus === "granted" && !!coords;
-  const detailsValid = firstName.trim().length > 0 && phone.trim().length >= 7;
+  const phoneValid = phonePattern.test(phone.trim()) && phone.replace(/\D/g, "").length >= 7;
+  const valid = !!firstName.trim() && phoneValid;
 
   async function save() {
+    if (!valid || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
-      await AuthApi.updateProfile({
+      await updateProfile({
         firstName: firstName.trim(),
         lastName: lastName.trim() || null,
         phone: phone.trim(),
       });
-      await refresh();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't save that. Try again.");
+      setError(e instanceof ApiError ? e.fieldErrors[0]?.message ?? e.message : "Couldn’t save your profile. Try again.");
+    } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
 
   return (
-    <View style={[styles.flex, { paddingTop: insets.top + spacing.lg }]}>
-      <ScrollView
-        contentContainerStyle={[styles.content, contentWidth.column]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View>
-          <Text variant="h1">{isMerchant ? "Let's set you up" : "Nearly there"}</Text>
-          <Text variant="body" color={color.neutral.inkMuted} style={styles.sub}>
-            {isMerchant ? "One quick thing, then your shop." : "Two quick things, then you're in."}
+    <SetupScreen title={isMerchant ? "Your shop contact" : "Your pickup contact"}
+      description={isMerchant ? "Customers see your name when they reserve with your shop." : "Use a name and number the shop can reach for pickup."}
+      steps={isMerchant ? ["Account", "Profile", "Shop"] : ["Account", "Profile"]} current={1}>
+      <TextField label="First name" placeholder="Enter your first name" value={firstName} onChangeText={setFirstName}
+        autoCapitalize="words" autoComplete="given-name" maxLength={100} editable={!busy} />
+      {showLastName ? (
+        <TextField label="Last name (optional)" value={lastName} onChangeText={setLastName} autoCapitalize="words"
+          autoComplete="family-name" maxLength={100} editable={!busy} />
+      ) : (
+        <Pressable accessibilityRole="button" onPress={() => {
+          animateLayout(motion);
+          setShowLastName(true);
+        }} style={styles.link}>
+          <Text variant="bodySm" weight="bold" color={color.brand[700]}>Add last name</Text>
+        </Pressable>
+      )}
+      <TextField label="Phone number" placeholder="+91 98765 43210" value={phone} onChangeText={setPhone}
+        keyboardType="phone-pad" autoComplete="tel" editable={!busy} onBlur={() => setPhoneTouched(true)}
+        error={phoneTouched && !!phone.trim() && !phoneValid ? "Enter a valid phone number, including the area code if needed." : undefined} />
+      {!isMerchant && (
+        <View style={styles.area}>
+          <Text variant="h3">Pickup area</Text>
+          <Text variant="bodySm" color={color.neutral.inkMuted}>
+            {area.coords ? [area.coords.label, area.coords.address].filter(Boolean).join(" · ") || "Area selected"
+              : "Choose an area now or set it when you browse nearby shops."}
           </Text>
+          <Pressable accessibilityRole="button" style={styles.link} onPress={area.open}>
+            <Text variant="bodySm" weight="bold" color={color.brand[700]}>{area.coords ? "Change area" : "Choose pickup area"}</Text>
+          </Pressable>
         </View>
-
-        {/* Step 1 — location (shoppers only) */}
-        {!isMerchant ? (
-          <View>
-            <Card style={locationDone ? styles.stepDone : undefined}>
-              <View style={styles.stepHead}>
-                <View style={[styles.stepDot, locationDone && styles.stepDotDone]}>
-                  <Text style={styles.stepDotText}>{locationDone ? "✓" : "1"}</Text>
-                </View>
-                <Text variant="h3" style={styles.stepTitle}>
-                  {locationDone ? "Location shared" : "Share your location"}
-                </Text>
-              </View>
-
-              {locationDone ? (
-                <Text variant="bodySm" color={color.neutral.inkMuted}>
-                  We'll show shops near you and how far each one is.
-                </Text>
-              ) : (
-                <>
-                  <Text variant="bodySm" color={color.neutral.inkMuted}>
-                    So we can ask the shops closest to you — nothing is shared with them beyond the
-                    search area.
-                  </Text>
-
-                  {locationStatus === "denied" ? (
-                    <Text variant="bodySm" color={color.status.attention.strong}>
-                      Permission was declined. You can enable it in Settings, then tap again.
-                    </Text>
-                  ) : null}
-
-                  <Button
-                    label={locationStatus === "loading" ? "Finding you…" : "Allow location"}
-                    variant="secondary"
-                    onPress={requestLocation}
-                    loading={locationStatus === "loading"}
-                    style={styles.stepBtn}
-                  />
-                </>
-              )}
-            </Card>
-          </View>
-        ) : null}
-
-        {/* Step 2 — details */}
-        <View>
-          <Card>
-            <View style={styles.stepHead}>
-              <View style={[styles.stepDot, detailsValid && styles.stepDotDone]}>
-                <Text style={styles.stepDotText}>
-                  {detailsValid ? "✓" : isMerchant ? "1" : "2"}
-                </Text>
-              </View>
-              <Text variant="h3" style={styles.stepTitle}>
-                Who are you?
-              </Text>
-            </View>
-            <Text variant="bodySm" color={color.neutral.inkMuted}>
-              {isMerchant
-                ? "Customers see your name when they reserve with you."
-                : "The shop needs a name and number to hand your order to."}
-            </Text>
-
-            <View style={styles.nameRow}>
-              <View style={styles.grow}>
-                <TextField
-                  label="First name"
-                  placeholder="Harsh"
-                  value={firstName}
-                  onChangeText={setFirstName}
-                  autoCapitalize="words"
-                />
-              </View>
-              <View style={styles.grow}>
-                <TextField
-                  label="Last name"
-                  placeholder="optional"
-                  value={lastName}
-                  onChangeText={setLastName}
-                  autoCapitalize="words"
-                />
-              </View>
-            </View>
-
-            <TextField
-              label="Phone"
-              placeholder="+91 98765 43210"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-            />
-          </Card>
-        </View>
-
-        {error ? (
-          <Text variant="bodySm" color={color.status.urgent.strong}>
-            {error}
-          </Text>
-        ) : null}
-
-        <View>
-          <Button
-            label={isMerchant ? "Next: your shop" : "Start shopping"}
-            onPress={save}
-            loading={busy}
-            disabled={!detailsValid}
-          />
-          {!isMerchant && !locationDone ? (
-            <View style={styles.hintWrap}>
-              <Text variant="bodySm" color={color.neutral.inkFaint} style={styles.hint}>
-                You can skip location for now, but "nearby" won't work without it.
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </ScrollView>
-    </View>
+      )}
+      {error ? <Text variant="bodySm" accessibilityLiveRegion="polite" color={color.status.urgent.strong}>{error}</Text> : null}
+      <Button label={isMerchant ? "Continue to shop setup" : "Start shopping"} variant="basket" onPress={save}
+        loading={busy} disabled={!valid} />
+    </SetupScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.neutral.background },
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxxl,
-    gap: spacing.sm,
-  },
-  sub: { marginBottom: spacing.sm },
-  stepHead: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  stepTitle: { flex: 1 },
-  stepDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: color.neutral.surfaceMuted,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepDotDone: { backgroundColor: color.status.positive.base },
-  stepDotText: {
-    fontFamily: font.body.bold,
-    fontSize: 12,
-    color: color.neutral.surface,
-  },
-  stepDone: { borderColor: color.status.positive.base },
-  stepBtn: { marginTop: spacing.xs },
-  nameRow: { flexDirection: "row", gap: spacing.xs, marginTop: spacing.xs },
-  grow: { flex: 1 },
-  hintWrap: { marginTop: spacing.sm },
-  hint: { textAlign: "center" },
+  link: { minHeight: 44, alignSelf: "flex-start", justifyContent: "center" },
+  area: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.neutral.borderStrong,
+    paddingTop: spacing.sm, gap: spacing.xxs },
 });

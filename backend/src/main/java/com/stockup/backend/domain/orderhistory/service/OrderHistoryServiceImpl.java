@@ -152,7 +152,7 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
                 // response reads. The stored column can lag a recompute, and a
                 // merchant seeing two different Bharosa numbers would rightly
                 // stop believing either.
-                bharosaEngine.scoreFor(id)
+                merchant.scoreWithAdjustment(bharosaEngine.scoreFor(id))
         );
     }
 

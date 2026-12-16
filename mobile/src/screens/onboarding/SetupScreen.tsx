@@ -1,0 +1,96 @@
+import React, { useEffect, useRef } from "react";
+import {
+  Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View,
+} from "react-native";
+import { Screen } from "../../components/Screen";
+import { Text } from "../../components/Text";
+import { useMotionEnabled } from "../../theme/motion";
+import { color, font, spacing } from "../../theme/tokens";
+
+type Props = {
+  title: string;
+  description: string;
+  steps: readonly string[];
+  current: number;
+  onBack?: () => void;
+  children: React.ReactNode;
+};
+
+export function SetupScreen({ title, description, steps, current, onBack, children }: Props) {
+  const motion = useMotionEnabled();
+  const slide = useRef(new Animated.Value(1)).current;
+  const previous = useRef(current);
+
+  useEffect(() => {
+    const direction = Math.sign(current - previous.current);
+    previous.current = current;
+    if (!direction || !motion) {
+      slide.setValue(1);
+      return;
+    }
+    slide.setValue(0);
+    const animation = Animated.timing(slide, {
+      toValue: 1,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [current, motion, slide]);
+
+  return (
+    <Screen scroll={false} padded={false}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView key={current} keyboardShouldPersistTaps="handled">
+          <View style={[styles.column, styles.brandBar]}>
+            <Text style={styles.wordmark} color={color.brand[700]}>StockUp</Text>
+            {onBack && <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
+              <Text variant="bodySm" weight="bold" color={color.brand[700]}>Back</Text>
+            </Pressable>}
+          </View>
+          <View style={styles.masthead}>
+            <View style={[styles.column, styles.heading]}>
+              <Text variant="hero" accessibilityRole="header" color={color.neutral.onBrand}>{title}</Text>
+              <Text color={color.brand[100]}>{description}</Text>
+              <View style={styles.steps} accessible
+                accessibilityLabel={`Step ${current + 1} of ${steps.length}, ${steps[current]}`}>
+                {steps.map((label, index) => (
+                  <View key={label} style={styles.step}>
+                    <View style={[styles.line, index <= current && styles.filled]} />
+                    <Text variant="bodySm" weight={index === current ? "bold" : "medium"}
+                      color={index === current ? color.neutral.onBrand : color.brand[100]}>{label}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+          <Animated.View style={[styles.column, styles.body, {
+            opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }),
+            transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }],
+          }]}>
+            {children}
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  column: { alignSelf: "center", width: "100%", maxWidth: 480, paddingHorizontal: spacing.lg },
+  brandBar: {
+    minHeight: 54, flexDirection: "row", justifyContent: "space-between",
+    alignItems: "center", paddingVertical: spacing.xxs,
+  },
+  wordmark: { fontFamily: font.display.extrabold, fontSize: 23, lineHeight: 30, letterSpacing: -0.7 },
+  back: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.xs },
+  masthead: { backgroundColor: color.brand[700] },
+  heading: { paddingVertical: spacing.lg, gap: spacing.xs },
+  steps: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
+  step: { flex: 1, minWidth: 0, gap: spacing.xs },
+  line: { height: 3, backgroundColor: color.brand[300] },
+  filled: { backgroundColor: color.marigold[400] },
+  body: { paddingVertical: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
+});

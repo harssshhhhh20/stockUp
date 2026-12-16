@@ -29,12 +29,11 @@ public class BharosaScoreServiceImpl implements BharosaScoreService {
 
         int recomputed = bharosaEngine.scoreFor(merchant.getId());
 
-        merchant.setBharosaScore(recomputed);
-        merchantRepository.save(merchant);
+        merchantRepository.refreshScore(merchant.getId(), recomputed);
 
         log.info(
                 "Recomputed Bharosa for merchant {} after '{}' -> {}",
-                merchant.getId(), reason, recomputed
+                merchant.getId(), reason, merchant.scoreWithAdjustment(recomputed)
         );
     }
 }

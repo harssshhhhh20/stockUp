@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import java.util.UUID;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "merchants")
 public class Merchant extends AuditableEntity {
 
@@ -20,6 +21,13 @@ public class Merchant extends AuditableEntity {
      */
     @Column(name = "bharosa_score", nullable = false)
     private int bharosaScore = 100;
+
+    @Column(name = "bharosa_adjustment", nullable = false)
+    private int bharosaAdjustment;
+
+    public int scoreWithAdjustment(int baseScore) {
+        return Math.max(0, Math.min(100, baseScore + bharosaAdjustment));
+    }
 
     protected Merchant() {
     }

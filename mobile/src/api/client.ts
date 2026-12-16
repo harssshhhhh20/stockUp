@@ -48,6 +48,7 @@ type RequestOptions = {
   body?: unknown;
   auth?: boolean;
   query?: Record<string, string | number | undefined>;
+  timeoutMs?: number;
 };
 
 /**
@@ -97,7 +98,7 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, auth = true, query } = options;
+  const { method = "GET", body, auth = true, query, timeoutMs = REQUEST_TIMEOUT_MS } = options;
 
   let url = `${API_BASE_URL}${path}`;
   if (query) {
@@ -114,28 +115,26 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     const headers: Record<string, string> = isForm ? {} : { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    // Without a deadline this hangs forever when the backend's address is
-    // simply wrong: an unreachable host on a LAN drops packets rather than
-    // refusing them, so fetch never settles and the button spins indefinitely.
-    // A phone on a slow connection still needs room, hence 20s rather than 5.
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      return await fetch(url, {
+      const response = await fetch(url, {
         method,
         headers,
         body: isForm ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
         signal: controller.signal,
       });
+      let payload: ApiResponse<T> | null = null;
+      try {
+        payload = await response.json();
+      } catch (e) {
+        if (controller.signal.aborted) throw e;
+      }
+      return { response, payload };
     } catch (e) {
-      // "Aborted" tells the user nothing about what to do next; the actual
-      // problem is almost always that the phone can't see this machine.
-      if (e instanceof Error && e.name === "AbortError") {
-        throw new ApiError(
-          `Couldn't reach StockUp at ${API_BASE_URL}. Check that the phone and the server are on the same Wi-Fi.`,
-          0
-        );
+      if (controller.signal.aborted) {
+        throw new ApiError("StockUp took too long to respond. Try again shortly.", 0);
       }
       throw e;
     } finally {
@@ -144,24 +143,17 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   let token = auth ? await getAccessToken() : null;
-  let response = await send(token);
+  let { response, payload } = await send(token);
 
   if (response.status === 401 && auth) {
     const fresh = await refreshAccessToken();
 
     if (fresh) {
-      response = await send(fresh);
+      ({ response, payload } = await send(fresh));
     } else {
       await clearTokens();
       onSessionExpired?.();
     }
-  }
-
-  let payload: ApiResponse<T> | null = null;
-  try {
-    payload = await response.json();
-  } catch {
-    // no body
   }
 
   if (!response.ok || !payload?.success) {
@@ -175,8 +167,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 export const api = {
   get: <T>(path: string, query?: RequestOptions["query"], auth = true) =>
     request<T>(path, { method: "GET", query, auth }),
-  post: <T>(path: string, body?: unknown, auth = true) =>
-    request<T>(path, { method: "POST", body, auth }),
+  post: <T>(path: string, body?: unknown, auth = true, timeoutMs?: number) =>
+    request<T>(path, { method: "POST", body, auth, timeoutMs }),
   patch: <T>(path: string, body?: unknown, auth = true) =>
     request<T>(path, { method: "PATCH", body, auth }),
   delete: <T>(path: string, auth = true) => request<T>(path, { method: "DELETE", auth }),

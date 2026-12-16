@@ -48,6 +48,7 @@ class ReservationWorkflowTest {
     @Autowired PushService pushes;
     @Autowired NotificationService notifications;
     @Autowired JdbcClient jdbc;
+    @Autowired com.stockup.backend.domain.user.service.AccountDeletionService deletion;
     @MockitoBean CurrentUserService currentUser;
     private User shopper;
     private Basket basket;
@@ -65,6 +66,7 @@ class ReservationWorkflowTest {
 
     private User user() {
         User user = new User(UUID.randomUUID() + "@example.test");
+        user.verify();
         db.persist(user);
         return user;
     }
@@ -155,6 +157,16 @@ class ReservationWorkflowTest {
         db.flush();
         assertThat(next.id()).isNotEqualTo(first.id());
         assertThat(db.find(Reservation.class, first.id()).getStatus()).isEqualTo(ReservationStatus.CUSTOMER_CANCELLED);
+    }
+
+    @Test
+    void accountsWithPendingPickupsCannotBeDeleted() {
+        var offer = offer(MerchantOfferItemStatus.AVAILABLE);
+        reservations.reserveMerchantOffer(offer.getId());
+        db.flush();
+        assertThatThrownBy(() -> deletion.delete(shopper.getId()))
+                .isInstanceOf(com.stockup.backend.common.exceptions.model.ConflictException.class)
+                .hasMessageContaining("active or pending pickups");
     }
 
     @Test

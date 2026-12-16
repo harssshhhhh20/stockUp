@@ -38,6 +38,7 @@ type AuthContextValue = {
   updateProfile: (details: Parameters<typeof AuthApi.updateProfile>[0]) => Promise<void>;
   signIn: (email: string, otp: string) => Promise<boolean>;
   signOut: () => Promise<void>;
+  deleteProfile: () => Promise<void>;
 
   // Kept for screens that still read these.
   merchantProfile: { merchantId: string; bharosaScore: number } | null;
@@ -59,7 +60,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const load = useCallback(async () => {
     const me = await AuthApi.me();
-    setProfile(me);
 
     // A merchant's store details are only needed once they have one.
     if (me.hasStore) {
@@ -72,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStore(null);
     }
 
+    setProfile(me);
     return me;
   }, []);
 
@@ -91,16 +92,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [load]);
 
 
-  /**
-   * The fork straight after sign-in. Remembered on the device because the
-   * server has no concept of "intends to be a merchant" until they actually
-   * register one — without this, closing the app mid-setup would drop them
-   * back at the fork with no memory of what they chose.
-   */
   const chooseRole = useCallback(async (role: Mode) => {
-    await AuthApi.chooseRole(role === "merchant" ? "MERCHANT" : "CUSTOMER");
-    await load();
-  }, [load]);
+    const saved = await AuthApi.chooseRole(role === "merchant" ? "MERCHANT" : "CUSTOMER");
+    setProfile(current => current?.id === saved.id ? saved : current);
+  }, []);
 
 
   const signIn = useCallback(
@@ -118,6 +113,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setStore(null);
   }, []);
+
+  const deleteProfile = useCallback(async () => {
+    if (!profile) return;
+    await AuthApi.deleteProfile();
+    const account = profile.id ?? profile.email;
+    try {
+      await Promise.allSettled([
+        clearTokens(),
+        AsyncStorage.multiRemove([
+          "stockup.places." + account,
+          "stockup.basketDraft." + account,
+          "stockup.basketDraft." + account + ".groceries",
+        ]),
+      ]);
+    } finally {
+      setProfile(null);
+      setStore(null);
+    }
+  }, [profile]);
 
   useEffect(() => {
     setSessionExpiredHandler(() => {
@@ -155,6 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const saved = await AuthApi.updateProfile(details);
     setProfile(current => current?.id === saved.id ? {
       ...current, firstName: saved.firstName, lastName: saved.lastName, phone: saved.phone,
+      profileComplete: saved.profileComplete,
     } : current);
   }, []);
 
@@ -172,13 +187,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updateProfile,
       signIn,
       signOut,
+      deleteProfile,
       merchantProfile:
         profile?.merchantId != null
           ? { merchantId: profile.merchantId, bharosaScore: profile.bharosaScore ?? 0 }
           : null,
       refreshMerchantState: refresh,
     }),
-    [booting, profile, store, mode, onboardingStep, chooseRole, refresh, updateProfile, signIn, signOut]
+    [booting, profile, store, mode, onboardingStep, chooseRole, refresh, updateProfile, signIn, signOut, deleteProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

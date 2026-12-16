@@ -26,7 +26,9 @@ class JwtServiceImplTest {
     @Test
     void shouldGenerateValidAccessToken() {
 
-        String token = jwtService.generateAccessToken("abc@gmail.com");
+        var user = new com.stockup.backend.domain.user.entity.User("abc@gmail.com");
+        org.springframework.test.util.ReflectionTestUtils.setField(user, "id", java.util.UUID.randomUUID());
+        String token = jwtService.generateAccessToken(user);
 
         assertNotNull(token);
         assertTrue(jwtService.isTokenValid(token));

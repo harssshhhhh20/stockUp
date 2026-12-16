@@ -1,6 +1,8 @@
 package com.stockup.backend.domain.user.service;
 
+import com.stockup.backend.domain.user.entity.User;
 import com.stockup.backend.domain.user.entity.enums.AccountStatus;
+import com.stockup.backend.domain.auth.service.JwtService;
 import com.stockup.backend.domain.user.repository.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -12,17 +14,32 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
     private final UserRepository userRepository;
 
-    public UserDetailsServiceImpl(UserRepository userRepository) {
+    private final JwtService jwtService;
+
+    public UserDetailsServiceImpl(UserRepository userRepository, JwtService jwtService) {
         this.userRepository = userRepository;
+        this.jwtService = jwtService;
     }
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        var user = userRepository.findByEmail(email)
+        return details(findAccount(email));
+    }
+
+    public UserDetails loadForToken(String email, String token) {
+        User user = findAccount(email);
+        if (!jwtService.isForAccount(token, user)) throw new UsernameNotFoundException("Account has changed.");
+        return details(user);
+    }
+
+    private User findAccount(String email) {
+        return userRepository.findByEmail(email)
                 .orElseThrow(() ->
                         new UsernameNotFoundException("User not found: " + email)
                 );
+    }
 
+    private UserDetails details(User user) {
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getEmail())
                 .password("")

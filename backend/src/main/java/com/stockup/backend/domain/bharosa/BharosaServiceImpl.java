@@ -34,7 +34,7 @@ public class BharosaServiceImpl implements BharosaService {
     @Override
     public BharosaResponse forMerchant(Merchant merchant, Store store) {
         BharosaPillars pillars = engine.computePillars(merchant.getId());
-        int score = engine.score(pillars);
+        int score = merchant.scoreWithAdjustment(engine.score(pillars));
 
         return new BharosaResponse(
                 merchant.getId(),
@@ -61,10 +61,8 @@ public class BharosaServiceImpl implements BharosaService {
                 .orElseThrow(() -> new EntityNotFoundException("Merchant not found."));
 
         int score = engine.scoreFor(merchantId);
-        merchant.setBharosaScore(score);
-        merchantRepository.save(merchant);
-
-        return score;
+        merchantRepository.refreshScore(merchantId, score);
+        return merchant.scoreWithAdjustment(score);
     }
 
     /**

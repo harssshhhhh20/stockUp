@@ -28,11 +28,14 @@ import {
 } from "./types";
 
 // ---- Auth ----
+// An idle Render Free service can take about a minute to wake.
+const OTP_REQUEST_TIMEOUT_MS = 75_000;
 export const AuthApi = {
-  requestOtp: (email: string) => api.post<string>("/api/v1/auth/request-otp", { email }, false),
+  requestOtp: (email: string) => api.post<string>("/api/v1/auth/request-otp", { email }, false, OTP_REQUEST_TIMEOUT_MS),
   verifyOtp: (email: string, otp: string) =>
-    api.post<AuthResponse>("/api/v1/auth/verify-otp", { email, otp }, false),
+    api.post<AuthResponse>("/api/v1/auth/verify-otp", { email, otp }, false, OTP_REQUEST_TIMEOUT_MS),
   me: () => api.get<UserProfile>("/api/v1/users/me"),
+  deleteProfile: () => api.delete<void>("/api/v1/users/me"),
   /** The one-time fork. Rejected by the server if already answered. */
   chooseRole: (role: "CUSTOMER" | "MERCHANT") =>
     api.post<UserProfile>("/api/v1/users/me/role", { role }),

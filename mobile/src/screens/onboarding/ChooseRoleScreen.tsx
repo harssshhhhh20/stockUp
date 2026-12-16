@@ -1,18 +1,18 @@
-import React, { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { AppBar } from "../../components/AppBar";
+import React, { useRef, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../../components/Button";
 import { Text } from "../../components/Text";
+import { TabIcon } from "../../components/TabIcon";
 import { useAuth } from "../../state/AuthContext";
 import { ApiError } from "../../api/client";
-import { color, spacing } from "../../theme/tokens";
-import { contentWidth } from "../../theme/layoutStyles";
+import { color, radius, spacing } from "../../theme/tokens";
+import { SetupScreen } from "./SetupScreen";
 
 type Side = "customer" | "merchant";
 
 const roles = [
-  { side: "customer", title: "I’m shopping", description: "Ask nearby grocery shops what they have and reserve a pickup." },
-  { side: "merchant", title: "I run a shop", description: "Reply to grocery requests and manage pickups at your shop." },
+  { side: "customer", title: "I’m shopping", icon: "Lists", description: "Ask nearby shops what’s in stock and reserve items for pickup." },
+  { side: "merchant", title: "I run a shop", icon: "Shop", description: "Reply to shopping requests and organise customer pickups." },
 ] as const;
 
 export function ChooseRoleScreen() {
@@ -20,38 +20,68 @@ export function ChooseRoleScreen() {
   const [selected, setSelected] = useState<Side | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const saving = useRef(false);
+
   async function confirm() {
-    if (!selected || busy) return;
+    if (!selected || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError("");
     try {
       await chooseRole(selected);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn’t save your account type. Try again.");
+    } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
 
-  return <View style={styles.screen}>
-    <AppBar title="Choose your account type" />
-    <ScrollView contentContainerStyle={[contentWidth.column, styles.content]}>
-      <Text color={color.neutral.inkMuted}>Choose how you’ll use this account. The account type stays with this sign-in.</Text>
-      {roles.map(role => (
-        <View key={role.side} style={styles.option}>
-          <Text variant="bodySm" color={color.neutral.inkMuted}>{role.description}</Text>
-          <Button label={selected === role.side ? `${role.title} · Selected` : role.title}
-            variant={selected === role.side ? "primary" : "secondary"} disabled={busy}
-            onPress={() => { setSelected(role.side); setError(""); }} />
-        </View>
-      ))}
-      {error && <Text color={color.status.urgent.strong} accessibilityLiveRegion="polite">{error}</Text>}
+  return (
+    <SetupScreen title="Choose your account" description="Your choice is saved when you continue and stays with this sign-in."
+      steps={["Account", "Profile"]} current={0}>
+      <View accessibilityRole="radiogroup" style={styles.options}>
+        {roles.map((role) => {
+          const checked = selected === role.side;
+          return (
+            <Pressable key={role.side} accessibilityRole="radio" accessibilityState={{ checked, disabled: busy }}
+              accessibilityLabel={`${role.title}. ${role.description}`} disabled={busy}
+              style={({ pressed }) => [styles.option, checked && styles.checked, pressed && styles.pressed]}
+              onPress={() => { setSelected(role.side); setError(""); }}>
+              <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.icon}>
+                <TabIcon route={role.icon} focused={checked} color={color.brand[700]} />
+              </View>
+              <View style={styles.optionCopy}>
+                <Text variant="h3">{role.title}</Text>
+                <Text variant="bodySm" color={color.neutral.inkMuted}>{role.description}</Text>
+              </View>
+              <View style={[styles.radio, checked && styles.radioChecked]}>{checked && <View style={styles.dot} />}</View>
+            </Pressable>
+          );
+        })}
+      </View>
+      {error ? <Text variant="bodySm" accessibilityLiveRegion="polite" color={color.status.urgent.strong}>{error}</Text> : null}
       <Button label="Continue" variant="basket" onPress={confirm} loading={busy} disabled={!selected} />
-    </ScrollView>
-  </View>;
+    </SetupScreen>
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.neutral.background },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xxl },
-  option: { gap: spacing.xs },
+  options: { gap: spacing.sm },
+  option: {
+    flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm,
+    backgroundColor: color.neutral.surface, borderWidth: 1, borderColor: color.neutral.borderStrong,
+    borderRadius: radius.sm,
+  },
+  checked: { backgroundColor: color.brand[100], borderColor: color.brand[700] },
+  pressed: { opacity: 0.8 },
+  icon: {
+    width: 38, height: 38, borderRadius: radius.sm, backgroundColor: color.neutral.background,
+    alignItems: "center", justifyContent: "center",
+  },
+  optionCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5,
+    borderColor: color.neutral.inkMuted, alignItems: "center", justifyContent: "center" },
+  radioChecked: { borderColor: color.brand[700] },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.brand[700] },
 });

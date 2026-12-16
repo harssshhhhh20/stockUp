@@ -33,9 +33,9 @@
   .who{font-size:13px;color:var(--ink-low)}
 
   .tabs{display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap}
-  .tab{padding:8px 15px;border-radius:99px;border:1px solid var(--rule);
+  .tab{text-decoration:none;padding:8px 15px;border-radius:99px;border:1px solid var(--rule);
        background:var(--surface);cursor:pointer;font:inherit;font-size:14px;font-weight:600;color:var(--ink-mid)}
-  .tab[aria-selected="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+  .tab[aria-current="page"]{background:var(--brand);border-color:var(--brand);color:#fff}
   .tab:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 
   .card{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;margin-bottom:14px}
@@ -74,6 +74,31 @@
        font-size:14px;margin-bottom:14px}
   .hidden{display:none}
   .note{font-size:12.5px;color:var(--ink-low);margin-top:10px}
+  .text-button{border:0;background:none;color:var(--brand-deep);cursor:pointer;padding:0;font:inherit;font-weight:700;text-align:left;text-decoration:underline;overflow-wrap:anywhere}
+  tr[data-user]{cursor:pointer} tr[data-user]:hover{background:var(--brand-wash)}
+  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pager{justify-content:flex-end;margin-top:12px}
+  .pager.hidden,.feed-head.hidden{display:none}
+  .feed-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:0 0 16px}
+  .feed-head p{margin:0}
+  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;border-block:1px solid var(--rule);padding:16px 0}
+  .facts dt{color:var(--ink-low);font-size:13px}.facts dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+  #detail-body h2{margin-top:12px}
+  .data-section{margin-top:22px}.data-section h3,.data-section p{margin:0}
+  .figure{margin:12px 0}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;background:var(--brand)}
+  .legend span+span::before,.chart i+i{background:var(--info)}
+  .chart{display:flex;gap:2px;height:140px;border-bottom:1px solid var(--rule);margin-top:10px}
+  .chart-day{display:flex;flex:1;align-items:flex-end;min-width:0}.chart i{flex:1;background:var(--brand)}
+  .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-mid)}
+  .outcome{display:grid;grid-template-columns:minmax(112px,1fr) minmax(64px,2fr) auto;align-items:center;gap:12px;margin-top:8px}
+  meter{width:100%}
+  dialog{max-width:min(460px,calc(100vw - 32px));border:1px solid var(--rule);border-radius:12px;padding:20px;color:var(--ink)}
+  dialog::backdrop{background:#1C232166}
+  dialog label{margin-top:10px}
+  .field-error{min-height:1.6em;color:var(--bad-ink)}
+  button.primary.danger{background:var(--bad-ink);color:white}
+  @media (max-width:480px){.wrap{padding:18px 12px 42px}.card{padding:14px}.row .grow{min-width:150px}}
 </style>
 </head>
 <body>
@@ -118,33 +143,59 @@
 
   <!-- ---------- console ---------- -->
   <section id="console" class="hidden">
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-view="merchants" aria-selected="true">Merchants</button>
-      <button class="tab" role="tab" data-view="stores" aria-selected="false">Stores</button>
-      <button class="tab" role="tab" data-view="reservations" aria-selected="false">Reservations</button>
-    </div>
-
-    <div id="filters" class="card hidden">
-      <div class="row">
-        <div class="grow">
-          <label for="status">Status</label>
-          <select id="status">
-            <option>ACTIVE</option>
-            <option>PENDING_NOTIFICATION</option>
-            <option>COMPLETED</option>
-            <option>MERCHANT_CANCELLED</option>
-            <option>CUSTOMER_CANCELLED</option>
-            <option>EXPIRED</option>
-          </select>
+    <nav class="tabs" aria-label="Admin pages">
+      <a class="tab" data-view="users" href="#users">Users</a>
+      <a class="tab" data-view="merchants" href="#merchants">Merchants</a>
+      <a class="tab" data-view="stores" href="#stores">Stores</a>
+      <a class="tab" data-view="reservations" href="#reservations">Live reservations</a>
+    </nav>
+    <form id="user-search" class="row">
+      <div class="grow" id="directory-tools">
+        <label for="search">Find a user</label>
+        <div class="row">
+          <input class="grow" id="search" type="search" placeholder="Email, name or shop" maxlength="120" />
+          <button class="primary">Search</button>
         </div>
-        <button class="primary" id="apply">Apply</button>
+        <p class="muted" id="user-count" aria-live="polite"></p>
+      </div>
+    </form>
+    <div id="feed-tools" class="feed-head hidden">
+      <div><h2>Live reservations</h2><p class="muted">Latest 50 activity events. Refreshes every 10 seconds while this page is visible.</p></div>
+      <div class="actions">
+        <div><label for="reservation-mode">View</label><select id="reservation-mode">
+          <option value="live">Live events</option><option value="history">By status</option>
+        </select></div>
+        <div id="status-filter" class="hidden"><label for="status">Status</label><select id="status">
+          <option value="ACTIVE">Active</option><option value="PENDING_NOTIFICATION">Pending</option>
+          <option value="COMPLETED">Completed</option><option value="MERCHANT_CANCELLED">Merchant cancelled</option>
+          <option value="CUSTOMER_CANCELLED">Customer cancelled</option><option value="EXPIRED">Expired</option>
+        </select></div>
+        <span id="feed-state" class="muted"></span><button class="ghost" id="refresh-feed">Refresh</button>
       </div>
     </div>
-
-    <div class="card">
+    <div class="card" id="table-card">
       <div class="tablewrap"><table id="table"></table></div>
-      <div class="empty hidden" id="empty">Nothing here.</div>
+      <div class="empty hidden" id="empty"></div>
+      <div class="actions pager hidden" id="pagination">
+        <button class="ghost" id="prev">Previous</button><span id="page-label"></span><button class="ghost" id="next">Next</button>
+      </div>
     </div>
+    <div class="card hidden" id="detail">
+      <button class="ghost" id="back-users">Back to users</button>
+      <div id="detail-body"></div>
+    </div>
+    <dialog id="action-dialog" aria-labelledby="action-title">
+      <form id="action-form">
+        <h2 id="action-title"></h2><p id="action-copy"></p>
+        <div id="score-fields" class="hidden">
+          <label for="delta">Score change</label><input type="number" id="delta" min="-100" max="100" step="1" />
+          <label for="reason">Reason</label><input id="reason" maxlength="240" />
+        </div>
+        <p id="action-error" class="field-error" role="alert"></p>
+        <div class="actions"><button type="button" class="ghost" id="cancel-action">Cancel</button>
+          <button class="primary" id="confirm-action">Confirm</button></div>
+      </form>
+    </dialog>
   </section>
 </div>
 
@@ -153,7 +204,7 @@ const API = location.pathname === "/admin/index.html" && location.protocol !== "
   ? location.origin
   : localStorage.getItem("stockup.adminApi") || "http://localhost:8080";
 const $ = (id) => document.getElementById(id);
-let view = "merchants";
+let view = "users";
 
 function token() { return localStorage.getItem("stockup.adminToken"); }
 function setToken(t) { t ? localStorage.setItem("stockup.adminToken", t) : localStorage.removeItem("stockup.adminToken"); }
@@ -173,8 +224,10 @@ async function call(path, options = {}) {
   if (!res.ok || !json?.success) {
     // 403 here almost always means "signed in, but not an admin" — worth
     // saying plainly rather than showing a generic failure.
-    if (res.status === 403) throw new Error("That account isn't an admin.");
-    throw new Error(json?.errors?.[0]?.message || json?.message || `Request failed (${res.status})`);
+
+    const error = new Error(res.status === 403 ? "That account isn't an admin." : json?.errors?.[0]?.message || json?.message || `Request failed (${res.status})`);
+    error.status = res.status;
+    throw error;
   }
   return json.data;
 }
@@ -219,106 +272,284 @@ async function enterConsole(email) {
   $("console").classList.remove("hidden");
   $("signout").classList.remove("hidden");
   $("who").textContent = email || "";
+  changeView();
+}
+
+const views = ["users", "merchants", "stores", "reservations"];
+let pageIndex = 0;
+let selectedUser = null;
+let loadVersion = 0;
+let feedTimer;
+const pageSize = 25;
+const liveFeed = () => view === "reservations" && $("reservation-mode").value === "live";
+
+function currentView() {
+  const name = location.hash.slice(1);
+  return views.includes(name) ? name : "users";
+}
+
+function changeView() {
+  view = currentView();
+  pageIndex = 0;
+  selectedUser = null;
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.setAttribute("aria-current", tab.dataset.view === view ? "page" : "false");
+  });
   render();
 }
 
-// ---- views ----
-document.querySelectorAll(".tab").forEach(t => {
-  t.onclick = () => {
-    view = t.dataset.view;
-    document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", String(x === t)));
-    $("filters").classList.toggle("hidden", view !== "reservations");
-    render();
-  };
+window.addEventListener("hashchange", () => {
+  if (!$("console").classList.contains("hidden")) changeView();
 });
-$("apply").onclick = render;
+$("user-search").onsubmit = (event) => { event.preventDefault(); pageIndex = 0; render(); };
+$("prev").onclick = () => { pageIndex = Math.max(0, pageIndex - 1); render(); };
+$("next").onclick = () => { pageIndex++; render(); };
+$("refresh-feed").onclick = () => render();
+$("reservation-mode").onchange = $("status").onchange = () => { pageIndex = 0; render(); };
+$("back-users").onclick = () => { selectedUser = null; render(); };
 
-// Encode dynamic values for both text and quoted attributes in table templates.
 function escapeHtml(value) {
   const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   return String(value ?? "").replace(/[&<>"']/g, character => entities[character]);
 }
 
-function bandPill(score) {
-  if (score >= 75) return `<span class="pill p-good">trusted</span>`;
-  if (score >= 45) return `<span class="pill p-warn">mixed</span>`;
-  return `<span class="pill p-bad">at risk</span>`;
+const date = value => value ? escapeHtml(new Date(value).toLocaleDateString()) : "—";
+const dateTime = value => value ? escapeHtml(new Date(value).toLocaleString()) : "—";
+const readable = value => String(value ?? "").toLowerCase().replaceAll("_", " ");
+const rolesLabel = roles => roles?.length ? roles.map(role => role === "ADMIN" ? "Admin" : role === "MERCHANT" ? "Merchant" : "Shopper").join(" · ") : "Setup pending";
+const userName = user => [user.firstName, user.lastName].filter(Boolean).join(" ") || "Name not set";
+const safeCount = value => Math.max(0, Number(value) || 0);
+
+function statusPill(status) {
+  const tone = status === "COMPLETED" || status === "ACTIVE" ? "p-good"
+    : ["EXPIRED", "MERCHANT_CANCELLED", "CUSTOMER_CANCELLED", "SUSPENDED"].includes(status) ? "p-bad" : "p-info";
+  return `<span class="pill ${tone}">${escapeHtml(readable(status))}</span>`;
 }
 
-function statusPill(s) {
-  const good = ["COMPLETED"], bad = ["MERCHANT_CANCELLED", "EXPIRED"], warn = ["PENDING_NOTIFICATION"];
-  const cls = good.includes(s) ? "p-good" : bad.includes(s) ? "p-bad" : warn.includes(s) ? "p-warn" : "p-info";
-  return `<span class="pill ${cls}">${escapeHtml(s.replace(/_/g, " ").toLowerCase())}</span>`;
+function tableOf(columns, rows) {
+  return `<thead><tr>${columns.map(text => `<th scope="col">${escapeHtml(text)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.join("")}</tbody>`;
 }
 
-async function render() {
-  clearError();
-  const table = $("table");
-  table.innerHTML = "";
-  $("empty").classList.add("hidden");
+function showPage(page) {
+  const pages = page.totalPages || 0;
+  $("pagination").classList.toggle("hidden", pages <= 1);
+  $("prev").disabled = pageIndex === 0;
+  $("next").disabled = pageIndex + 1 >= pages;
+  $("page-label").textContent = `Page ${pageIndex + 1} of ${pages}`;
+}
 
+function drawUsers(page) {
+  const rows = page.content || [];
+  $("user-count").textContent = `${page.totalElements} ${page.totalElements === 1 ? "account" : "accounts"}`;
+  $("table").innerHTML = tableOf(["User", "Role", "Bharosa", "Joined", "Actions"], rows.map(user => `
+    <tr data-user="${escapeHtml(user.id)}">
+      <td><button class="text-button" data-detail="${escapeHtml(user.id)}">${escapeHtml(user.email)}</button>
+        <div class="muted">${escapeHtml(userName(user))} · ${escapeHtml(readable(user.status))}</div></td>
+      <td>${escapeHtml(rolesLabel(user.roles))}</td>
+      <td class="score">${user.bharosaScore == null ? "—" : escapeHtml(user.bharosaScore)}</td>
+      <td>${date(user.joinedAt)}</td>
+      <td><div class="actions">
+        <button class="ghost danger" data-delete="${escapeHtml(user.id)}">Delete</button>
+        ${user.merchantId ? `<button class="ghost" data-adjust="${escapeHtml(user.id)}">Adjust score</button>` : ""}
+      </div></td>
+    </tr>`));
+  const byId = new Map(rows.map(user => [user.id, user]));
+  $("table").querySelectorAll("[data-user]").forEach(row => {
+    row.onclick = (event) => {
+      const action = event.target.closest("button");
+      if (action?.dataset.delete) return openAction("delete", byId.get(row.dataset.user));
+      if (action?.dataset.adjust) return openAction("adjust", byId.get(row.dataset.user));
+      selectedUser = row.dataset.user;
+      render();
+    };
+  });
+  showPage(page);
+  return rows.length;
+}
+
+function drawDetail(detail) {
+  const { user, activity, outcomes, scoreAdjustments } = detail;
+  const activityName = user.roles.includes("MERCHANT") ? "Offers submitted" : "Baskets created";
+  const scale = Math.max(1, ...activity.flatMap(day => [safeCount(day.requests), safeCount(day.reservations)]));
+  const total = activity.reduce((sum, day) => sum + safeCount(day.requests), 0);
+  const reserved = activity.reduce((sum, day) => sum + safeCount(day.reservations), 0);
+  const outcomeTotal = outcomes.reduce((sum, outcome) => sum + safeCount(outcome.total), 0);
+  const maxOutcome = Math.max(1, ...outcomes.map(outcome => safeCount(outcome.total)));
+  const dayLabel = day => new Date(day + "T00:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  $("detail-body").innerHTML = `
+    <h2 tabindex="-1" id="detail-title">${escapeHtml(userName(user))}</h2>
+    <p class="muted">${escapeHtml(user.email)} · ${escapeHtml(rolesLabel(user.roles))}</p>
+    <dl class="facts">
+      <div><dt>Account status</dt><dd>${statusPill(user.status)}</dd></div>
+      <div><dt>Joined</dt><dd>${date(user.joinedAt)}</dd></div>
+      <div><dt>Phone</dt><dd>${escapeHtml(user.phone || "Not set")}</dd></div>
+      ${user.merchantId ? `<div><dt>Shop</dt><dd>${escapeHtml(user.shopName || "Not yet set up")}</dd></div>
+        <div><dt>Bharosa</dt><dd>${escapeHtml(user.bharosaScore)}</dd></div>` : ""}
+    </dl>
+    <section class="data-section">
+      <h3>Activity over the last 30 days</h3>
+      <p class="muted">${total} ${activityName.toLowerCase()} · ${reserved} reservations · UTC</p>
+      ${total || reserved ? `<figure class="figure">
+        <div class="legend"><span>${activityName}</span><span>Reservations</span></div>
+        <div class="chart" aria-hidden="true">${activity.map(day => `
+          <div class="chart-day" title="${escapeHtml(dayLabel(day.date))}: ${safeCount(day.requests)} ${activityName.toLowerCase()}, ${safeCount(day.reservations)} reservations">
+            <i style="height:${100 * safeCount(day.requests) / scale}%"></i>
+            <i style="height:${100 * safeCount(day.reservations) / scale}%"></i></div>`).join("")}</div>
+        <figcaption class="axis"><span>${escapeHtml(dayLabel(activity[0].date))}</span><span>${escapeHtml(dayLabel(activity.at(-1).date))}</span></figcaption>
+      </figure>
+      <details><summary>Daily figures</summary><table>${tableOf(["Date (UTC)", activityName, "Reservations"], activity.map(day => `
+        <tr><td>${escapeHtml(dayLabel(day.date))}</td><td>${safeCount(day.requests)}</td><td>${safeCount(day.reservations)}</td></tr>`))}</table></details>`
+      : '<p class="muted">No activity recorded in this period.</p>'}
+    </section>
+    <section class="data-section"><h3>Reservation outcomes</h3>
+      <p class="muted">${outcomeTotal} lifetime reservations</p>
+      ${outcomes.map(outcome => `<div class="outcome"><span>${escapeHtml(readable(outcome.label))}</span>
+        <meter min="0" max="${maxOutcome}" value="${safeCount(outcome.total)}" aria-label="${escapeHtml(readable(outcome.label))}"></meter>
+        <strong>${safeCount(outcome.total)}</strong></div>`).join("")}
+    </section>
+    ${user.merchantId ? `<section class="data-section"><h3>Recent score adjustments</h3>
+      ${scoreAdjustments.length ? `<div class="tablewrap"><table>${tableOf(["Date", "Previous", "New", "Reason"],
+        scoreAdjustments.map(change => `<tr><td>${dateTime(change.changedAt)}</td><td>${escapeHtml(change.previousScore)}</td>
+          <td>${escapeHtml(change.newScore)}</td><td>${escapeHtml(change.reason)}</td></tr>`))}</table></div>`
+        : '<p class="muted">No manual adjustments.</p>'}</section>` : ""}`;
+  $("detail-title").focus({ preventScroll: true });
+}
+
+async function render({ background = false } = {}) {
+  const request = ++loadVersion;
+  window.clearTimeout(feedTimer);
+  if (!background) clearError();
+  const showDetail = view === "users" && selectedUser !== null;
+  $("directory-tools").classList.toggle("hidden", view !== "users" || showDetail);
+  $("feed-tools").classList.toggle("hidden", view !== "reservations");
+  $("status-filter").classList.toggle("hidden", liveFeed());
+  $("feed-state").classList.toggle("hidden", !liveFeed());
+  $("detail").classList.toggle("hidden", !showDetail);
+  $("table-card").classList.toggle("hidden", showDetail);
+  if (!background) {
+    $("table").innerHTML = "";
+    $("empty").classList.add("hidden");
+    $("pagination").classList.add("hidden");
+    if (showDetail) $("detail-body").textContent = "Loading account…";
+  }
   try {
-    if (view === "merchants") {
-      const page = await call("/api/v1/admin/merchants?size=50");
-      const rows = page.content || [];
-      if (!rows.length) return $("empty").classList.remove("hidden");
-      table.innerHTML = `<thead><tr><th>Merchant</th><th>Bharosa</th><th></th><th>Joined</th><th>Actions</th></tr></thead><tbody>` +
-        rows.map(m => `<tr>
-          <td>${escapeHtml(m.email)}</td>
-          <td class="score">${escapeHtml(m.bharosaScore)}</td>
-          <td>${bandPill(m.bharosaScore)}</td>
-          <td class="muted">${escapeHtml(new Date(m.createdAt).toLocaleDateString())}</td>
-          <td><button class="ghost" data-adjust="${escapeHtml(m.merchantId)}">Adjust score</button></td>
-        </tr>`).join("") + `</tbody>`;
-
-      table.querySelectorAll("[data-adjust]").forEach(b => {
-        b.onclick = () => adjust(b.dataset.adjust);
-      });
-
-    } else if (view === "stores") {
-      const page = await call("/api/v1/admin/stores?size=50");
-      const rows = page.content || [];
-      if (!rows.length) return $("empty").classList.remove("hidden");
-      table.innerHTML = `<thead><tr><th>Store</th><th>Type</th><th>City</th><th>Merchant</th></tr></thead><tbody>` +
-        rows.map(s => `<tr>
-          <td><strong>${escapeHtml(s.name)}</strong></td>
-          <td class="muted">${escapeHtml((s.businessType || "").replace(/_/g, " ").toLowerCase())}</td>
-          <td class="muted">${escapeHtml(s.city || "—")}</td>
-          <td class="muted">${escapeHtml(s.merchantEmail)}</td>
-        </tr>`).join("") + `</tbody>`;
-
+    const params = new URLSearchParams({ page: pageIndex, size: pageSize });
+    if (view === "users") params.set("search", $("search").value.trim());
+    if (view === "reservations" && !liveFeed()) params.set("status", $("status").value);
+    const path = showDetail ? `users/${encodeURIComponent(selectedUser)}`
+      : liveFeed() ? "reservation-feed" : `${view}?${params}`;
+    const data = await call(`/api/v1/admin/${path}`);
+    if (request !== loadVersion) return;
+    if (background) clearError();
+    if (showDetail) return drawDetail(data);
+    let count = 0;
+    if (view === "users") {
+      count = drawUsers(data);
+    } else if (liveFeed()) {
+      count = data.length;
+      $("feed-state").textContent = "Updated " + new Date().toLocaleTimeString();
+      $("table").innerHTML = tableOf(["Time", "Event", "Current status", "Shop", "Shopper", "Reservation"], data.map(event => `
+        <tr><td>${dateTime(event.occurredAt)}</td><td>${escapeHtml(readable(event.eventType))}</td>
+        <td>${statusPill(event.status)}</td><td>${escapeHtml(event.storeName)}</td>
+        <td>${escapeHtml(event.customerEmail || "Deleted account")}</td><td class="mono" title="${escapeHtml(event.reservationId)}">${escapeHtml(event.reservationId.slice(0, 8))}</td></tr>`));
+    } else if (view === "reservations") {
+      const rows = data.content || [];
+      count = rows.length;
+      $("table").innerHTML = tableOf(["Reserved", "Status", "Shop", "Reservation"], rows.map(item => `
+        <tr><td>${dateTime(item.reservedAt)}</td><td>${statusPill(item.status)}</td><td>${escapeHtml(item.storeName)}</td>
+        <td class="mono" title="${escapeHtml(item.id)}">${escapeHtml(item.id.slice(0, 8))}</td></tr>`));
+      showPage(data);
     } else {
-      const status = $("status").value;
-      const page = await call(`/api/v1/admin/reservations?status=${status}&size=50`);
-      const rows = page.content || [];
-      if (!rows.length) return $("empty").classList.remove("hidden");
-      table.innerHTML = `<thead><tr><th>Reserved</th><th>Status</th><th>Store</th><th>Reservation</th></tr></thead><tbody>` +
-        rows.map(r => `<tr>
-          <td class="muted">${escapeHtml(new Date(r.reservedAt).toLocaleString())}</td>
-          <td>${statusPill(r.status)}</td>
-          <td class="mono muted">${escapeHtml((r.storeId || "").slice(0, 8))}…</td>
-          <td class="mono muted">${escapeHtml(r.id.slice(0, 8))}…</td>
-        </tr>`).join("") + `</tbody>`;
+      const rows = data.content || [];
+      count = rows.length;
+      $("table").innerHTML = view === "merchants"
+        ? tableOf(["Merchant", "Bharosa", "Joined", "Actions"], rows.map(merchant => `
+          <tr><td>${escapeHtml(merchant.email || "Deleted account")}</td><td class="score">${escapeHtml(merchant.bharosaScore)}</td><td>${date(merchant.createdAt)}</td>
+          <td>${merchant.email ? `<button class="ghost" data-score-id="${escapeHtml(merchant.merchantId)}">Adjust score</button>` : ""}</td></tr>`))
+        : tableOf(["Store", "Type", "City", "Merchant"], rows.map(store => `
+          <tr><td>${escapeHtml(store.name)}</td><td>${escapeHtml(readable(store.businessType))}</td>
+          <td>${escapeHtml(store.city)}</td><td>${escapeHtml(store.merchantEmail || "Deleted account")}</td></tr>`));
+      $("table").querySelectorAll("[data-score-id]").forEach(button => {
+        button.onclick = () => openAction("adjust", rows.find(row => row.merchantId === button.dataset.scoreId));
+      });
+      showPage(data);
     }
-  } catch (e) { showError(e.message); }
+    $("empty").textContent = liveFeed() ? "No reservation events yet." : "No results found.";
+    $("empty").classList.toggle("hidden", count !== 0);
+  } catch (error) {
+    if (request !== loadVersion) return;
+    if (view === "reservations") $("feed-state").textContent = "Refresh failed";
+    if (error.status === 401 || error.status === 403) {
+      setToken(null);
+      $("console").classList.add("hidden");
+      $("signout").classList.add("hidden");
+      $("auth").classList.remove("hidden");
+    }
+    showError(error.message);
+  } finally {
+    if (liveFeed() && request === loadVersion && !document.hidden && token()) {
+      feedTimer = window.setTimeout(() => render({ background: true }), 10000);
+    }
+  }
 }
 
-async function adjust(merchantId) {
-  const raw = prompt("Adjust Bharosa by how much? (e.g. -10 or 5)");
-  if (raw === null) return;
-  const delta = Number(raw);
-  if (!Number.isFinite(delta) || delta === 0) return showError("Enter a non-zero number.");
+document.addEventListener("visibilitychange", () => {
+  window.clearTimeout(feedTimer);
+  if (!document.hidden && token() && liveFeed()) render({ background: true });
+});
 
-  const reason = prompt("Why? This is recorded against the merchant.");
-  if (!reason || !reason.trim()) return showError("A reason is required.");
+let pendingAction = null;
+function openAction(kind, user) {
+  if (!user) return;
+  pendingAction = { kind, user };
+  $("action-title").textContent = kind === "delete" ? "Delete account" : "Adjust Bharosa score";
+  $("action-copy").textContent = kind === "delete"
+    ? `Delete ${user.email}? Sign-in and profile details will be removed. Past transaction records are retained.`
+    : `Score adjustment for ${user.email}.`;
+  $("score-fields").classList.toggle("hidden", kind !== "adjust");
+  $("delta").required = kind === "adjust";
+  $("reason").required = kind === "adjust";
+  $("delta").value = "";
+  $("reason").value = "";
+  $("action-error").textContent = "";
+  $("confirm-action").textContent = kind === "delete" ? "Delete account" : "Save adjustment";
+  $("confirm-action").classList.toggle("danger", kind === "delete");
+  $("action-dialog").showModal();
+}
 
+$("cancel-action").onclick = () => $("action-dialog").close();
+$("action-dialog").addEventListener("cancel", event => {
+  if ($("confirm-action").disabled) event.preventDefault();
+});
+$("action-form").onsubmit = async event => {
+  event.preventDefault();
+  const { kind, user } = pendingAction;
+  $("action-error").textContent = "";
+  const delta = Number($("delta").value);
+  const reason = $("reason").value.trim();
+  if (kind === "adjust" && (!Number.isInteger(delta) || delta === 0 || !reason)) {
+    $("action-error").textContent = "Enter a non-zero whole number and a reason.";
+    return;
+  }
+  $("confirm-action").disabled = $("cancel-action").disabled = true;
   try {
-    await call(`/api/v1/admin/merchants/${merchantId}/bharosa-score`, {
-      method: "POST", body: { delta, reason: reason.trim() }
-    });
+    if (kind === "delete") {
+      await call(`/api/v1/admin/users/${encodeURIComponent(user.id)}`, { method: "DELETE" });
+    } else {
+      await call(`/api/v1/admin/merchants/${encodeURIComponent(user.merchantId)}/bharosa-score`, {
+        method: "POST", body: { delta, reason }
+      });
+    }
+    $("action-dialog").close();
+    if (kind === "delete") selectedUser = null;
     render();
-  } catch (e) { showError(e.message); }
-}
+  } catch (error) {
+    $("action-error").textContent = error.message;
+  } finally {
+    $("confirm-action").disabled = $("cancel-action").disabled = false;
+  }
+};
 
 // Resume an existing session.
 if (token()) enterConsole(localStorage.getItem("stockup.adminEmail") || "");

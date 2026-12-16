@@ -139,6 +139,5 @@ database. Inspect the outbox and failed queue when alerts are delayed.
 ## Known gaps
 
 - Remote push notifications require an installed build for validation.
-- The admin console shows the first 50 rows per view. User search,
-  reinstatement and reservation investigation need dedicated workflows.
+- Account reinstatement and full reservation investigations need dedicated workflows.
 - End-to-end cellular testing and staging capacity measurements are pending.

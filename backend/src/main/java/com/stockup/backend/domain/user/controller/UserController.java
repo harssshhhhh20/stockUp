@@ -13,9 +13,11 @@ import com.stockup.backend.domain.user.dto.UserProfileResponse;
 import com.stockup.backend.domain.user.dto.ChooseRoleRequest;
 import org.springframework.web.bind.annotation.PostMapping;
 import com.stockup.backend.domain.user.entity.User;
+import com.stockup.backend.domain.user.entity.enums.AccountStatus;
 import com.stockup.backend.domain.user.entity.enums.Role;
 import com.stockup.backend.common.exceptions.model.ConflictException;
 import com.stockup.backend.domain.user.repository.UserRepository;
+import com.stockup.backend.domain.user.service.AccountDeletionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +36,13 @@ public class UserController {
     private final UserRepository userRepository;
     private final MerchantRepository merchantRepository;
     private final StoreRepository storeRepository;
+    private final AccountDeletionService accountDeletionService;
+
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>> deleteMe() {
+        accountDeletionService.delete(currentUserService.getCurrentUser().getId());
+        return ApiResponseFactory.success(ResponseMessage.DELETED, null);
+    }
 
     /**
      * The single call the app makes on open to decide where to send someone:
@@ -62,7 +71,7 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserProfileResponse>> chooseRole(
             @Valid @RequestBody ChooseRoleRequest request
     ) {
-        User user = currentUserService.getCurrentUser();
+        User user = editableAccount();
         user.chooseRole(request.role());
         userRepository.save(user);
 
@@ -74,7 +83,7 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserProfileResponse>> updateMe(
             @Valid @RequestBody UpdateProfileRequest request
     ) {
-        User user = currentUserService.getCurrentUser();
+        User user = editableAccount();
 
         // A number identifies one person per side of the marketplace. Two shops
         // sharing a number, or two shoppers, is the sockpuppet case; a shop and
@@ -92,6 +101,12 @@ public class UserController {
         userRepository.save(user);
 
         return ApiResponseFactory.success(ResponseMessage.UPDATED, profileOf(user));
+    }
+
+    private User editableAccount() {
+        return userRepository.findLockedByEmail(currentUserService.getCurrentUserEmail())
+                .filter(user -> user.getAccountStatus() == AccountStatus.ACTIVE)
+                .orElseThrow(() -> new ConflictException("This account is no longer active."));
     }
 
     private UserProfileResponse profileOf(User user) {

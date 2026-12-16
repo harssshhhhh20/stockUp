@@ -11,6 +11,7 @@ import { api } from "../api/client";
 import { distanceFrom, readableAddress, samePoint } from "../lib/placeAddress";
 import { resolvePickupAddress } from "../lib/resolvePickupAddress";
 import { color, radius, spacing } from "../theme/tokens";
+import { useMotionEnabled } from "../theme/motion";
 
 type Props = {
   places: { selected: Place | null; saved: Place[] };
@@ -22,6 +23,7 @@ type Props = {
 
 export function AreaSheet({ places, select, remove, requestDevice, close }: Props) {
   const insets = useSafeAreaInsets();
+  const motion = useMotionEnabled();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Place[] | null>(null);
   const [managing, setManaging] = useState(false);
@@ -237,7 +239,7 @@ export function AreaSheet({ places, select, remove, requestDevice, close }: Prop
     </Modal>;
   }
 
-  return <Modal visible transparent animationType="slide" onRequestClose={close}>
+  return <Modal visible transparent animationType={motion ? "slide" : "none"} onRequestClose={close}>
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={[styles.overlay, { paddingTop: insets.top + spacing.sm }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss location options" style={styles.dismiss} onPress={close} />

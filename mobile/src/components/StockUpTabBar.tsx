@@ -9,7 +9,7 @@ export function StockUpTabBar({ state, descriptors, navigation, insets }: Bottom
   const routes = customer ? state.routes.filter(route => route.name !== "Updates") : state.routes;
 
   return <View style={[styles.frame, { paddingBottom: insets.bottom }]}>
-    <View style={styles.bar}>
+    <View accessibilityRole="tablist" style={styles.bar}>
       {routes.map(route => {
         const { options } = descriptors[route.key];
         const selected = state.routes[state.index].key === route.key;
@@ -20,6 +20,7 @@ export function StockUpTabBar({ state, descriptors, navigation, insets }: Bottom
           accessibilityRole="tab"
           accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
           accessibilityState={{ selected }}
+          aria-selected={selected}
           onPress={() => {
             const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
             if (!selected && !event.defaultPrevented) navigation.navigate(route.name, route.params);

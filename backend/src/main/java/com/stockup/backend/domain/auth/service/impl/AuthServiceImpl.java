@@ -8,6 +8,8 @@ import com.stockup.backend.domain.auth.service.AuthService;
 import com.stockup.backend.domain.auth.service.JwtService;
 import com.stockup.backend.domain.auth.service.OtpService;
 import com.stockup.backend.domain.user.entity.User;
+import com.stockup.backend.domain.user.entity.enums.AccountStatus;
+import com.stockup.backend.domain.auth.exception.InvalidTokenException;
 import com.stockup.backend.domain.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,14 +63,20 @@ public class AuthServiceImpl implements AuthService {
         }
 
         return new AuthResponse(
-                jwtService.generateAccessToken(request.email()),
-                jwtService.generateRefreshToken(request.email()),
+                jwtService.generateAccessToken(user),
+                jwtService.generateRefreshToken(user),
                 newUser
         );
     }
 
     @Override
-    public String refreshAccessToken(RefreshTokenRequest request){
-        return jwtService.refreshAccessToken(request.refreshToken());
+    public String refreshAccessToken(RefreshTokenRequest request) {
+        String token = request.refreshToken();
+        if (!jwtService.isTokenValid(token)) throw new InvalidTokenException();
+        var user = userRepository.findByEmail(jwtService.extractEmail(token))
+                .filter(account -> account.getAccountStatus() == AccountStatus.ACTIVE)
+                .filter(account -> jwtService.isForAccount(token, account))
+                .orElseThrow(InvalidTokenException::new);
+        return jwtService.generateAccessToken(user);
     }
 }

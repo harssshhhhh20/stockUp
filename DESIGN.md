@@ -96,7 +96,11 @@ Use modest corner radii for controls, image crops, and the single feature panel.
 - **Basket and comparison:** Keep draft recovery, a visible audience summary, and a single send action. Align offered coverage, partial and missing quantities, optional quote, distance and Bharosa across shop replies.
 - **Merchant queue and reply:** Put actionable requests ahead of metrics. Show remaining response time, use **Accept all** to fill available quantities for review before sending, support per-item states and show only the available quantity input for Partial. Keep any existing quote optional. Preserve submitted, expired and conflict outcomes.
 - **Pickup slip:** Group readiness, deadline, code and directions. Merchant verification and cancellation retain their existing authorization and constraints.
+- **Sign-in:** Use a forest header and a two-step Email and Code indicator above a single-column form. The yellow progress line advances when the code step opens and switches instantly with Reduce Motion. Keep sign-in image-free.
 - **Feedback and states:** Use size-matched skeletons, a reachable Retry, plain empty-state copy, accessible inline errors and status cues. Keep previous results visible if a refresh fails. Motion follows platform preferences and never gates the first action.
+- **Onboarding:** Use selectable role rows, collect the contact name and phone, and disclose optional details on demand. Merchant setup separates the shop name from the pickup address and offers location autofill or manual entry.
+- **Merchant home:** Put availability beside the shop name and keep requests and pickups above the expandable performance section. Show unavailable metrics as “Not enough data”.
+- **Motion:** Use native stack transitions, short tab crossfades, and motion for setup steps and expandable sections. Follow the device’s Reduce Motion setting.
 
 ## Do's and Don'ts
 

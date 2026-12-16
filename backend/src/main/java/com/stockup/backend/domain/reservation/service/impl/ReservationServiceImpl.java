@@ -51,6 +51,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final ReservationOtpGenerator reservationOtpGenerator;
     private final CurrentUserService currentUserService;
     private final MerchantRepository merchantRepository;
+    private final com.stockup.backend.domain.user.repository.UserRepository userRepository;
     private final NotificationService notificationService;
     private final BharosaScoreService bharosaScoreService;
     private final ReservationEventRecorder eventRecorder;
@@ -75,6 +76,9 @@ public class ReservationServiceImpl implements ReservationService {
                 .orElseThrow(() -> new MerchantOfferNotFoundException("Merchant offer not found."));
         Store store = merchantOffer.getBroadcastRecipient().getStore();
         Merchant merchant = store.getMerchant();
+        if (userRepository.lockActiveAccounts(java.util.List.of(basket.getCustomer().getId(), merchant.getUser().getId())).size() != 2) {
+            throw new InvalidReservationStateException("This account is no longer available for reservations.");
+        }
         if (!Instant.now().isBefore(basket.getExpiresAt()) || merchantOffer.getStatus() != MerchantOfferStatus.SUBMITTED) {
             throw new InvalidReservationStateException("This offer is no longer open for reservations.");
         }

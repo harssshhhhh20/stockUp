@@ -1,5 +1,5 @@
 import React from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
 import { NavigationContainer, DefaultTheme, useNavigationContainerRef, CommonActions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -29,6 +29,7 @@ import { HomeScreen } from "../screens/customer/HomeScreen";
 import { MerchantHomeScreen } from "../screens/merchant/MerchantHomeScreen";
 import { StockUpTabBar } from "../components/StockUpTabBar";
 import { color } from "../theme/tokens";
+import { useMotionEnabled } from "../theme/motion";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -47,11 +48,16 @@ const navTheme = {
 
 function Tabs() {
   const { mode, merchantProfile, store } = useAuth();
+  const motion = useMotionEnabled();
   const isMerchant = mode === "merchant" && !!merchantProfile && !!store;
 
   return (
     <Tab.Navigator
-      screenOptions={{ headerShown: false }}
+      screenOptions={{
+        headerShown: false,
+        animation: motion ? "fade" : "none",
+        transitionSpec: { animation: "timing", config: { duration: 180 } },
+      }}
       tabBar={props => <StockUpTabBar {...props} />}
     >
       {isMerchant ? (
@@ -77,6 +83,7 @@ function Tabs() {
 
 export function RootNavigator() {
   const { booting, signedIn, onboardingStep, mode, profile } = useAuth();
+  const motion = useMotionEnabled();
   const navigation = useNavigationContainerRef();
   const [ready,setReady] = React.useState(false);
   const tapped = React.useCallback((data: Record<string,unknown>)=>{
@@ -99,7 +106,11 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer ref={navigation} onReady={()=>setReady(true)} theme={navTheme}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator screenOptions={{
+        headerShown: false,
+        animation: motion ? Platform.OS === "android" ? "slide_from_right" : "default" : "none",
+        animationTypeForReplace: "push",
+      }}>
         {!signedIn ? (
           <Stack.Screen name="SignIn" component={SignInScreen} />
         ) : onboardingStep === "choose-role" ? (
