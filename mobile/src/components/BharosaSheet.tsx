@@ -2,7 +2,8 @@ import React, { useEffect, useRef } from "react";
 import { Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BharosaResponse } from "../api/types";
-import { color, font, radius, spacing } from "../theme/tokens";
+import { color, font, frost, radius, spacing } from "../theme/tokens";
+import { FrostedBackdrop } from "./FrostedScreen";
 import { Text } from "./Text";
 import { ReputationBanner } from "./ReputationBanner";
 
@@ -53,6 +54,7 @@ export function BharosaSheet({ visible, onClose, data }: Props) {
           { paddingBottom: insets.bottom + spacing.lg, transform: [{ translateY }] },
         ]}
       >
+        <FrostedBackdrop />
         <View style={styles.grabber} />
 
         <View style={styles.header}>
@@ -107,14 +109,14 @@ export function BharosaSheet({ visible, onClose, data }: Props) {
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(20,25,20,0.35)",
+    backgroundColor: frost.scrim,
   },
   sheet: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: color.neutral.surface,
+    overflow: "hidden",
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingHorizontal: spacing.lg,

@@ -71,7 +71,7 @@ export function BasketsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.neutral.background },
+  screen: { flex: 1 },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xxl },
   group: { gap: spacing.xxs },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },

@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, View, Pressable } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, spacing } from "../theme/tokens";
+import { color, frost, spacing } from "../theme/tokens";
 import { contentWidth } from "../theme/layoutStyles";
 import { Text } from "./Text";
 
@@ -55,7 +55,7 @@ export function AppBar({ title, subtitle, right, onBack }: Props) {
 const styles = StyleSheet.create({
   wrap: {
     flexShrink: 0,
-    backgroundColor: color.neutral.surface,
+    backgroundColor: frost.header,
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.xs,
     borderBottomWidth: 1,

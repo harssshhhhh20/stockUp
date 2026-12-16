@@ -5,7 +5,7 @@ import {
 import { Screen } from "../../components/Screen";
 import { Text } from "../../components/Text";
 import { useMotionEnabled } from "../../theme/motion";
-import { color, font, spacing } from "../../theme/tokens";
+import { color, frost, font, spacing } from "../../theme/tokens";
 
 type Props = {
   title: string;
@@ -51,15 +51,15 @@ export function SetupScreen({ title, description, steps, current, onBack, childr
           </View>
           <View style={styles.masthead}>
             <View style={[styles.column, styles.heading]}>
-              <Text variant="hero" accessibilityRole="header" color={color.neutral.onBrand}>{title}</Text>
-              <Text color={color.brand[100]}>{description}</Text>
+              <Text variant="hero" accessibilityRole="header" color={color.neutral.ink}>{title}</Text>
+              <Text color={color.neutral.inkMuted}>{description}</Text>
               <View style={styles.steps} accessible
                 accessibilityLabel={`Step ${current + 1} of ${steps.length}, ${steps[current]}`}>
                 {steps.map((label, index) => (
                   <View key={label} style={styles.step}>
                     <View style={[styles.line, index <= current && styles.filled]} />
                     <Text variant="bodySm" weight={index === current ? "bold" : "medium"}
-                      color={index === current ? color.neutral.onBrand : color.brand[100]}>{label}</Text>
+                      color={index === current ? color.neutral.ink : color.neutral.inkMuted}>{label}</Text>
                   </View>
                 ))}
               </View>
@@ -86,11 +86,11 @@ const styles = StyleSheet.create({
   },
   wordmark: { fontFamily: font.display.extrabold, fontSize: 23, lineHeight: 30, letterSpacing: -0.7 },
   back: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.xs },
-  masthead: { backgroundColor: color.brand[700] },
+  masthead: { backgroundColor: frost.header, borderBottomWidth: 1, borderBottomColor: frost.edge },
   heading: { paddingVertical: spacing.lg, gap: spacing.xs },
   steps: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   step: { flex: 1, minWidth: 0, gap: spacing.xs },
-  line: { height: 3, backgroundColor: color.brand[300] },
-  filled: { backgroundColor: color.marigold[400] },
+  line: { height: 3, backgroundColor: color.neutral.borderStrong },
+  filled: { backgroundColor: color.brand[500] },
   body: { paddingVertical: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
 });

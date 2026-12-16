@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet } from "react-native";
 import { Logo } from "./Logo";
+import { FrostedBackdrop } from "./FrostedScreen";
 import { Text } from "./Text";
 import { color } from "../theme/tokens";
 
@@ -34,6 +35,7 @@ export function LaunchAnimation({ ready }: { ready: boolean }) {
   return (
     <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[styles.cover, { opacity: progress.interpolate({ inputRange: [0, .7, 1], outputRange: [1, 1, 0] }) }]}>
+      <FrostedBackdrop />
       <Animated.View style={{ transform: [
         { translateY: progress.interpolate({ inputRange: [0, .35, .55, 1], outputRange: [-24, 4, 0, 0] }) },
         { scale: progress.interpolate({ inputRange: [0, .35, .55, 1], outputRange: [.85, 1.08, 1, 1] }) },
@@ -49,7 +51,6 @@ const styles = StyleSheet.create({
   cover: {
     ...StyleSheet.absoluteFill,
     zIndex: 20,
-    backgroundColor: color.brand[50],
     alignItems: "center",
     justifyContent: "center",
   },

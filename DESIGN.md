@@ -2,35 +2,37 @@
 name: StockUp
 description: Design system for neighbourhood availability and pickup.
 colors:
-  forest: "#176B45"
-  canvas: "#F5F8EF"
-  yellow: "#F6C453"
-  ink: "#17251D"
-  muted-ink: "#4C6254"
-  surface: "#FFFFFF"
-  sage: "#E4EEDA"
-  divider: "#D4DFD1"
+  plum: "#654C4F"
+  canvas: "#F4F0E5"
+  gold: "#CEC075"
+  ink: "#362327"
+  muted-ink: "#634F50"
+  surface: "#FFFCF5"
+  sage: "#C0CAAD"
+  grey-sage: "#9DA9A0"
+  clay: "#B26E63"
+  divider: "#D7C9BE"
   error: "#B42318"
   urgency: "#744500"
 typography:
   display:
-    fontFamily: "Plus Jakarta Sans"
+    fontFamily: "Fraunces"
     fontSize: "2rem"
-    fontWeight: 800
+    fontWeight: 700
     lineHeight: 1.15
     letterSpacing: "-0.03em"
   title:
-    fontFamily: "Plus Jakarta Sans"
+    fontFamily: "Fraunces"
     fontSize: "1.25rem"
-    fontWeight: 800
+    fontWeight: 700
     lineHeight: 1.25
   body:
-    fontFamily: "Plus Jakarta Sans"
+    fontFamily: "DM Sans"
     fontSize: "1rem"
     fontWeight: 500
     lineHeight: 1.5
   label:
-    fontFamily: "Plus Jakarta Sans"
+    fontFamily: "DM Sans"
     fontSize: "0.8125rem"
     fontWeight: 700
     lineHeight: 1.4
@@ -47,13 +49,13 @@ spacing:
   section: "32px"
 components:
   basket-primary:
-    backgroundColor: "{colors.yellow}"
+    backgroundColor: "{colors.gold}"
     textColor: "{colors.ink}"
     typography: "{typography.label}"
     rounded: "{rounded.control}"
     height: "48px"
   button-merchant:
-    backgroundColor: "{colors.forest}"
+    backgroundColor: "{colors.plum}"
     textColor: "{colors.surface}"
     typography: "{typography.label}"
     rounded: "{rounded.control}"
@@ -62,19 +64,19 @@ components:
 
 # StockUp design system
 
-Approved on Customer Home and applied to the customer and merchant Expo flows.
+Clay & Golden Sand is shared across StockUp’s customer and merchant Expo flows.
 
 ## Overview
 
-StockUp’s customer home opens with a familiar shopping area and a prominent **Build a basket** action. Grocery photography gives the basket entry a clear visual anchor. The merchant side uses the same typography, colours, and controls with a tighter queue and a clear response deadline. The pickup slip connects the two sides with shop, readiness, deadline, and code.
+StockUp’s customer home opens with a familiar shopping area and a prominent **Build a basket** action. The basket action sits on a frosted hero, with shop discovery directly below. Photography illustrates the secondary groceries shortcut. The merchant side uses the same typography, colours, and controls with a tighter queue and a clear response deadline. The pickup slip connects the two sides with shop, readiness, deadline, and code.
 
 ## Colors
 
-Forest green carries the brand and interactive text. Yellow marks the primary basket action with dark ink. Sage supports categories, empty states, and quiet groupings. Status uses explicit text alongside colour, with a scoped blue used for the location dot and radius. Approximate contrast is 6.06:1 for forest on canvas, 6.51:1 for white on forest, 9.81:1 for ink on yellow, and 6.15:1 for muted ink on canvas.
+Chocolate plum carries the brand, interactive text, and the bottom dock. Golden sand marks the basket action and selected navigation. Sage and clay soften the cream background. Status uses explicit text alongside colour, with blue reserved for the location dot and range.
 
 ## Typography
 
-Plus Jakarta Sans is the primary face throughout. Use sentence case and tabular figures for quantities, distances, time remaining and pickup codes. Keep headings at readable proportions, support system text scaling, and wrap titles before reducing type.
+Fraunces is used for display and section headings. DM Sans carries labels, controls, and body copy. Use sentence case and tabular figures for quantities, distances, time remaining and pickup codes. Keep headings at readable proportions, support system text scaling, and wrap titles before reducing type.
 
 ## Layout
 
@@ -82,7 +84,7 @@ On phones, the pickup area stays at the top and the bottom bar contains four lab
 
 ## Elevation & Depth
 
-Use surface colour and dividers for grouping. Reserve elevation for actual layered surfaces such as a location sheet. Repeated requests, stores, and replies are rows with stable alignment.
+Layer a static sage, clay, and gold gradient beneath translucent cream panels. Carry the same backdrop through launch, all app routes, sheets, and full-screen viewers. Give headers, cards, and data panels a denser cream tint. Keep text fields and action fills opaque. Reserve elevation for actual layered surfaces such as a location sheet. Repeated requests, stores, and replies are rows with stable alignment.
 
 ## Shapes
 
@@ -96,10 +98,11 @@ Use modest corner radii for controls, image crops, and the single feature panel.
 - **Basket and comparison:** Keep draft recovery, a visible audience summary, and a single send action. Align offered coverage, partial and missing quantities, optional quote, distance and Bharosa across shop replies.
 - **Merchant queue and reply:** Put actionable requests ahead of metrics. Show remaining response time, use **Accept all** to fill available quantities for review before sending, support per-item states and show only the available quantity input for Partial. Keep any existing quote optional. Preserve submitted, expired and conflict outcomes.
 - **Pickup slip:** Group readiness, deadline, code and directions. Merchant verification and cancellation retain their existing authorization and constraints.
-- **Sign-in:** Use a forest header and a two-step Email and Code indicator above a single-column form. The yellow progress line advances when the code step opens and switches instantly with Reduce Motion. Keep sign-in image-free.
+- **Sign-in:** Use a frosted header and a two-step Email and Code indicator above a single-column form. The plum progress line advances when the code step opens and switches instantly with Reduce Motion. Keep sign-in image-free.
 - **Feedback and states:** Use size-matched skeletons, a reachable Retry, plain empty-state copy, accessible inline errors and status cues. Keep previous results visible if a refresh fails. Motion follows platform preferences and never gates the first action.
 - **Onboarding:** Use selectable role rows, collect the contact name and phone, and disclose optional details on demand. Merchant setup separates the shop name from the pickup address and offers location autofill or manual entry.
 - **Merchant home:** Put availability beside the shop name and keep requests and pickups above the expandable performance section. Show unavailable metrics as “Not enough data”.
+- **Bottom navigation:** Use a translucent plum dock with fixed tap targets, visible labels, and a moving selection marker. Keep shopper updates in the Home header and merchant updates in the dock.
 - **Motion:** Use native stack transitions, short tab crossfades, and motion for setup steps and expandable sections. Follow the device’s Reduce Motion setting.
 
 ## Do's and Don'ts

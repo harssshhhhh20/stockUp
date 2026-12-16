@@ -10,7 +10,7 @@ import { TextField } from "../../components/TextField";
 import { OtpInput } from "../../components/OtpInput";
 import { AuthApi } from "../../api/endpoints";
 import { useAuth } from "../../state/AuthContext";
-import { color, font, spacing } from "../../theme/tokens";
+import { color, frost, font, spacing } from "../../theme/tokens";
 import { ApiError } from "../../api/client";
 
 const RESEND_DELAY_MS = 60_000;
@@ -190,18 +190,18 @@ export function SignInScreen() {
               styles.column, styles.mastheadInner, compact && styles.narrowColumn,
               keyboardOpen && styles.mastheadKeyboard,
             ]}>
-              <Text variant="hero" accessibilityRole="header" color={color.neutral.onBrand}
+              <Text variant="hero" accessibilityRole="header" color={color.neutral.ink}
                 style={[styles.title, (compact || keyboardOpen) && styles.titleCompact]}>
                 {codeStep ? "Check your email" : "Sign in to StockUp"}
               </Text>
-              <Text color={color.neutral.onBrand}>
+              <Text color={color.neutral.ink}>
                 {codeStep ? "Enter the 6-digit code from your email." : "Use your email to get a one-time sign-in code."}
               </Text>
 
               <View style={styles.steps} accessible accessibilityLabel={codeStep ? "Step 2 of 2, Code" : "Step 1 of 2, Email"}>
                 <View style={styles.step}>
                   <View style={[styles.track, styles.filledTrack]} />
-                  <Text variant="bodySm" weight="bold" color={color.neutral.onBrand}>1. Email</Text>
+                  <Text variant="bodySm" weight="bold" color={color.neutral.ink}>1. Email</Text>
                 </View>
                 <View style={styles.step}>
                   <View style={styles.track}>
@@ -210,7 +210,7 @@ export function SignInScreen() {
                     }]} />
                   </View>
                   <Text variant="bodySm" weight={codeStep ? "bold" : "medium"}
-                    color={codeStep ? color.neutral.onBrand : color.brand[100]}>2. Code</Text>
+                    color={codeStep ? color.neutral.ink : color.neutral.inkMuted}>2. Code</Text>
                 </View>
               </View>
             </View>
@@ -295,15 +295,15 @@ const styles = StyleSheet.create({
   narrowColumn: { paddingHorizontal: spacing.md },
   brandBar: { minHeight: 56, justifyContent: "center", paddingVertical: spacing.xs },
   wordmark: { fontFamily: font.display.extrabold, fontSize: 23, lineHeight: 30, letterSpacing: -0.7 },
-  masthead: { backgroundColor: color.brand[700] },
+  masthead: { backgroundColor: frost.header, borderBottomWidth: 1, borderBottomColor: frost.edge },
   mastheadInner: { paddingTop: spacing.xxl, paddingBottom: spacing.lg, gap: spacing.xs },
   mastheadKeyboard: { paddingTop: spacing.md, paddingBottom: spacing.sm },
   title: { fontSize: 38, lineHeight: 44, letterSpacing: -1.2 },
   titleCompact: { fontSize: 30, lineHeight: 36, letterSpacing: -0.8 },
   steps: { flexDirection: "row", marginTop: spacing.md, gap: spacing.sm },
   step: { flex: 1, minWidth: 0, gap: spacing.xs },
-  track: { height: 3, overflow: "hidden", backgroundColor: color.brand[300] },
-  filledTrack: { backgroundColor: color.marigold[400] },
+  track: { height: 3, overflow: "hidden", backgroundColor: color.neutral.borderStrong },
+  filledTrack: { backgroundColor: color.brand[500] },
   trackFill: { height: "100%", transformOrigin: "left center" },
   form: { paddingTop: spacing.xl, paddingBottom: spacing.xl, gap: spacing.md },
   destination: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },

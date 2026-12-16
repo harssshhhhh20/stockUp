@@ -13,9 +13,9 @@ import type { BharosaResponse, NearbyStore } from "../../api/types";
 import { devicePositionIfAllowed, type Coords } from "../../state/useLocation";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { homeColor as color, homeFont as font } from "../../theme/customerHome";
+import { frost } from "../../theme/tokens";
 
 const groceryPhoto = require("../../../assets/customer-home/groceries.jpg");
-const basketPhoto = require("../../../assets/customer-home/basket.jpg");
 const ranges = [1, 3, 5, 10];
 const paths = {
   arrow: "M4 12h15m-6-6 6 6-6 6",
@@ -27,7 +27,7 @@ const paths = {
 
 function Icon({ name }: { name: keyof typeof paths }) {
   return <Svg accessible={false} width={18} height={18} viewBox="0 0 24 24">
-    <Path d={paths[name]} fill="none" stroke={color.forest} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+    <Path d={paths[name]} fill="none" stroke={color.plum} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>;
 }
 
@@ -157,23 +157,20 @@ export function HomeScreen() {
         automaticallyAdjustContentInsets={false}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl tintColor={color.forest} refreshing={refreshing} onRefresh={async () => {
+        refreshControl={<RefreshControl tintColor={color.plum} refreshing={refreshing} onRefresh={async () => {
           setRefreshing(true);
           try { await load(); } finally { setRefreshing(false); }
         }} />}
       >
         <View style={[styles.layout, wide && styles.wideLayout]}>
           <View style={[styles.shopping, wide && styles.wideShopping]}>
-            <View style={[styles.hero, wide && styles.wideHero]}>
+            <View style={styles.hero}>
               <View style={[styles.heroCopy, compact && styles.compactHeroCopy, wide && styles.wideHeroCopy]}>
                 <Text accessibilityRole="header" style={[styles.heroTitle, compact && styles.compactTitle, wide && styles.wideTitle]}>Check stock nearby.</Text>
                 <Text style={styles.heroBody}>Ask local shops what’s available before you head out.</Text>
                 <Pressable accessibilityRole="button" onPress={() => buildBasket()} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
                   <Text style={styles.primaryLabel}>Build a basket</Text><Icon name="arrow" />
                 </Pressable>
-              </View>
-              <View style={styles.heroArt} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                <Image source={basketPhoto} resizeMode="contain" style={styles.photo} accessible={false} />
               </View>
             </View>
 
@@ -182,17 +179,6 @@ export function HomeScreen() {
               <Text style={styles.strong}>{action.label}</Text><Icon name="arrow" />
             </Pressable>}
 
-            <Pressable accessibilityRole="button" accessibilityLabel="Groceries, build a basket" onPress={buildBasket}
-              style={({ pressed }) => [styles.category, wide && styles.wideCategory, pressed && styles.pressed]}>
-              <View style={styles.categoryCopy}>
-                <Text style={styles.heading}>Groceries</Text>
-                <Text style={styles.detail}>From neighbourhood kiranas</Text>
-                <View style={styles.categoryArrow}><Icon name="diagonal" /></View>
-              </View>
-              <View style={styles.categoryArt} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Image source={groceryPhoto} resizeMode="contain" style={styles.photo} accessible={false} />
-              </View>
-            </Pressable>
           </View>
 
           <View style={[styles.discovery, wide && styles.wideDiscovery]}>
@@ -288,6 +274,17 @@ export function HomeScreen() {
             })}
           </View>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Groceries, build a basket" onPress={buildBasket}
+          style={({ pressed }) => [styles.category, wide && styles.wideCategory, pressed && styles.pressed]}>
+          <View style={styles.categoryCopy}>
+            <Text style={styles.heading}>Groceries</Text>
+            <Text style={styles.detail}>From neighbourhood kiranas</Text>
+            <View style={styles.categoryArrow}><Icon name="diagonal" /></View>
+          </View>
+          <View style={styles.categoryArt} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Image source={groceryPhoto} resizeMode="contain" style={styles.photo} accessible={false} />
+          </View>
+        </Pressable>
       </ScrollView>
       <BharosaSheet visible={!!sheet} data={sheet} onClose={() => setSheet(null)} />
     </View>
@@ -295,51 +292,49 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.canvas },
+  screen: { flex: 1 },
   flex: { flex: 1, minWidth: 0 },
   content: { width: "100%", maxWidth: 1184, alignSelf: "center", paddingHorizontal: 14, paddingTop: 16, paddingBottom: 24 },
   layout: { gap: 20 },
   wideLayout: { flexDirection: "row", alignItems: "flex-start", gap: 28 },
   shopping: { minWidth: 0, gap: 12 },
   wideShopping: { flex: 1.65 },
-  hero: { flexDirection: "row", borderRadius: 16, overflow: "hidden", backgroundColor: color.forest },
-  wideHero: { minHeight: 286 },
-  heroCopy: { flex: 1.5, minWidth: 0, padding: 18, gap: 10, justifyContent: "center" },
-  compactHeroCopy: { flex: 1.75, paddingHorizontal: 13 },
-  wideHeroCopy: { padding: 28 },
-  heroTitle: { color: color.white, fontFamily: font.emphasis, fontSize: 28, letterSpacing: -.8 },
-  compactTitle: { fontSize: 24 },
-  wideTitle: { fontSize: 42, letterSpacing: -1.1 },
-  heroBody: { color: color.canvas, fontFamily: font.body, fontSize: 14, maxWidth: 270 },
-  heroArt: { flex: 1, minWidth: 0, backgroundColor: color.photo },
+  hero: { borderRadius: 16, borderWidth: 1, borderColor: frost.edge, backgroundColor: frost.panel },
+  heroCopy: { minWidth: 0, padding: 22, gap: 10 },
+  compactHeroCopy: { padding: 16 },
+  wideHeroCopy: { padding: 30 },
+  heroTitle: { color: color.ink, fontFamily: font.display, fontSize: 39, letterSpacing: -1, maxWidth: 330 },
+  compactTitle: { fontSize: 33 },
+  wideTitle: { fontSize: 48, maxWidth: 430 },
+  heroBody: { color: color.muted, fontFamily: font.body, fontSize: 15, maxWidth: 285 },
   photo: { position: "absolute", bottom: 0, left: 0, width: "100%", height: "100%" },
-  primary: { alignSelf: "flex-start", minHeight: 48, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 8, backgroundColor: color.yellow },
+  primary: { alignSelf: "flex-start", minHeight: 48, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 8, backgroundColor: color.gold },
   primaryLabel: { color: color.ink, fontFamily: font.emphasis, fontSize: 13, flexShrink: 1 },
-  heading: { color: color.ink, fontFamily: font.emphasis, fontSize: 20, letterSpacing: -.35, flexShrink: 1 },
+  heading: { color: color.ink, fontFamily: font.display, fontSize: 24, letterSpacing: -.35, flexShrink: 1 },
   strong: { color: color.ink, fontFamily: font.emphasis, fontSize: 14 },
   detail: { color: color.muted, fontFamily: font.body, fontSize: 13 },
-  link: { color: color.forest, fontFamily: font.emphasis, fontSize: 13, flexShrink: 1 },
-  continue: { minHeight: 48, flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12, backgroundColor: color.white, borderRadius: 8 },
-  category: { minWidth: 0, minHeight: 104, flexDirection: "row", overflow: "hidden", backgroundColor: color.sage, borderRadius: 12, alignItems: "flex-end" },
-  wideCategory: { minHeight: 138 },
+  link: { color: color.plum, fontFamily: font.emphasis, fontSize: 13, flexShrink: 1 },
+  continue: { minHeight: 48, flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12, backgroundColor: frost.header, borderRadius: 8 },
+  category: { marginTop: 24, minWidth: 0, minHeight: 104, flexDirection: "row", overflow: "hidden", backgroundColor: frost.panel, borderRadius: 12, alignItems: "flex-end" },
+  wideCategory: { minHeight: 138, maxWidth: 500 },
   categoryCopy: { flex: 1, alignSelf: "stretch", paddingVertical: 9, paddingLeft: 10, gap: 2 },
   categoryArrow: { flex: 1, justifyContent: "flex-end", paddingTop: 5 },
   categoryArt: { width: "41%", alignSelf: "stretch" },
-  discovery: { gap: 9, borderTopWidth: 1, borderTopColor: color.divider, paddingTop: 5 },
+  discovery: { gap: 9 },
   wideDiscovery: { flex: 1, minWidth: 0, paddingLeft: 18, borderTopWidth: 0, borderLeftWidth: 1, borderLeftColor: color.divider },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   textButton: { minHeight: 48, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 8 },
   rangeTrigger: { minHeight: 48, minWidth: 80, borderRadius: 8, borderWidth: 1, borderColor: color.divider, backgroundColor: color.white, paddingHorizontal: 8, flexDirection: "row", gap: 5, alignItems: "center", justifyContent: "space-between" },
   rangeChoices: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   rangeChoice: { minHeight: 48, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.divider, borderRadius: 8, backgroundColor: color.white },
-  rangeSelected: { backgroundColor: color.sage, borderColor: color.forest },
-  locationCard: { backgroundColor: color.white, borderWidth: 1, borderColor: color.divider, borderRadius: 12, padding: 12, flexDirection: "row", gap: 10 },
+  rangeSelected: { backgroundColor: color.sage, borderColor: color.plum },
+  locationCard: { backgroundColor: frost.panel, borderWidth: 1, borderColor: frost.edge, borderRadius: 12, padding: 12, flexDirection: "row", gap: 10 },
   locationIcon: { width: 36, height: 36, borderRadius: 8, backgroundColor: color.sage, alignItems: "center", justifyContent: "center" },
-  secondary: { alignSelf: "flex-start", paddingHorizontal: 9, minHeight: 48, marginTop: 8, borderWidth: 1, borderColor: color.forest, borderRadius: 8, flexDirection: "row", gap: 5, alignItems: "center" },
+  secondary: { alignSelf: "flex-start", paddingHorizontal: 9, minHeight: 48, marginTop: 8, borderWidth: 1, borderColor: color.plum, borderRadius: 8, flexDirection: "row", gap: 5, alignItems: "center" },
   skeleton: { height: 54, marginBottom: 8, borderRadius: 8, backgroundColor: color.sage },
-  notice: { paddingHorizontal: 12, paddingVertical: 8, gap: 4, backgroundColor: color.white, borderRadius: 8 },
+  notice: { paddingHorizontal: 12, paddingVertical: 8, gap: 4, backgroundColor: frost.header, borderRadius: 8 },
   error: { color: color.error, fontFamily: font.body, fontSize: 13 },
-  shop: { borderBottomWidth: 1, borderColor: color.divider, paddingBottom: 10, gap: 4 },
+  shop: { backgroundColor: frost.panel, borderWidth: 1, borderColor: frost.edge, borderRadius: 12, paddingHorizontal: 12, paddingBottom: 10, gap: 4 },
   shopAction: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 },
   shopMeta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
   pressed: { opacity: .75 },

@@ -28,6 +28,7 @@ import { CompleteProfileScreen } from "../screens/onboarding/CompleteProfileScre
 import { HomeScreen } from "../screens/customer/HomeScreen";
 import { MerchantHomeScreen } from "../screens/merchant/MerchantHomeScreen";
 import { StockUpTabBar } from "../components/StockUpTabBar";
+import { FrostedBackdrop, FrostedScreen } from "../components/FrostedScreen";
 import { color } from "../theme/tokens";
 import { useMotionEnabled } from "../theme/motion";
 
@@ -55,8 +56,10 @@ function Tabs() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        animation: motion ? "fade" : "none",
-        transitionSpec: { animation: "timing", config: { duration: 180 } },
+        sceneStyle: { backgroundColor: "transparent" },
+        // A zero-duration fade keeps retained web tabs transparent when unfocused.
+        animation: motion || Platform.OS === "web" ? "fade" : "none",
+        transitionSpec: { animation: "timing", config: { duration: motion ? 180 : 0 } },
       }}
       tabBar={props => <StockUpTabBar {...props} />}
     >
@@ -99,6 +102,7 @@ export function RootNavigator() {
   if (booting) {
     return (
       <View style={styles.boot}>
+        <FrostedBackdrop />
         <ActivityIndicator size="large" color={color.brand[500]} />
       </View>
     );
@@ -106,7 +110,7 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer ref={navigation} onReady={()=>setReady(true)} theme={navTheme}>
-      <Stack.Navigator screenOptions={{
+      <Stack.Navigator screenLayout={({ children }) => <FrostedScreen>{children}</FrostedScreen>} screenOptions={{
         headerShown: false,
         animation: motion ? Platform.OS === "android" ? "slide_from_right" : "default" : "none",
         animationTypeForReplace: "push",
@@ -146,6 +150,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.neutral.background,
   },
 });

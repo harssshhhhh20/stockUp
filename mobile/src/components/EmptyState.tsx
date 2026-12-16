@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { color, radius, spacing } from "../theme/tokens";
+import { color, frost, radius, spacing } from "../theme/tokens";
 import { Text } from "./Text";
 
 export function EmptyState({ title, body, action }: {
@@ -24,7 +24,7 @@ export function ListSkeleton({ label }: { label: string }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: color.neutral.surface, borderRadius: radius.md, borderWidth: 1, borderColor: color.neutral.border, padding: spacing.md, gap: spacing.xxs },
+  wrap: { backgroundColor: frost.header, borderRadius: radius.md, borderWidth: 1, borderColor: color.neutral.border, padding: spacing.md, gap: spacing.xxs },
   action: { marginTop: spacing.xs, alignSelf: "flex-start" },
   loading: { gap: spacing.xs },
   placeholder: { minHeight: 58, borderRadius: radius.sm, backgroundColor: color.neutral.surfaceMuted },

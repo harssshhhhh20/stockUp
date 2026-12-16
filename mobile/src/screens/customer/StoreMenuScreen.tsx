@@ -19,7 +19,8 @@ import { PressableScale } from "../../components/Motion";
 import { StoreApi } from "../../api/endpoints";
 import { apiUrl } from "../../api/client";
 import { MenuImage } from "../../api/types";
-import { color, font, radius, spacing } from "../../theme/tokens";
+import { color, font, frost, radius, spacing } from "../../theme/tokens";
+import { FrostedBackdrop } from "../../components/FrostedScreen";
 import { contentWidth } from "../../theme/layoutStyles";
 
 type Params = {
@@ -205,6 +206,7 @@ function FullScreenMenu({
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} supportedOrientations={["portrait", "landscape"]}>
       <View style={styles.viewer}>
+        <FrostedBackdrop />
         <ScrollView
           key={page.imageId}
           style={styles.viewerScroll}
@@ -227,15 +229,15 @@ function FullScreenMenu({
         {state !== "ready" ? (
           <View style={styles.viewerOverlay} pointerEvents="none">
             {state === "loading" ? (
-              <ActivityIndicator color="#fff" size="large" />
+            <ActivityIndicator color={color.brand[500]} size="large" />
             ) : (
-              <Text style={styles.viewerText}>Couldn't load this page.</Text>
+            <Text style={[styles.viewerText, styles.viewerMessage]}>Couldn't load this page.</Text>
             )}
           </View>
         ) : null}
 
         <View style={[styles.viewerBar, { top: insets.top + spacing.sm }]}>
-          <Text style={styles.viewerText}>
+          <Text style={[styles.viewerText, styles.viewerCount]}>
             Page {index + 1} of {pages.length}
           </Text>
           <Pressable
@@ -277,7 +279,7 @@ function FullScreenMenu({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.neutral.background },
+  flex: { flex: 1 },
   content: {
     padding: spacing.lg,
     paddingTop: 0,
@@ -290,7 +292,7 @@ const styles = StyleSheet.create({
   page: {
     borderRadius: radius.lg,
     overflow: "hidden",
-    backgroundColor: color.neutral.surface,
+    backgroundColor: frost.header,
     borderWidth: 1,
     borderColor: color.neutral.border,
   },
@@ -300,7 +302,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: spacing.lg,
-    backgroundColor: color.neutral.surface,
+    backgroundColor: frost.header,
   },
   pageNo: {
     position: "absolute",
@@ -316,7 +318,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     overflow: "hidden",
   },
-  viewer: { flex: 1, backgroundColor: "#111" },
+  viewer: { flex: 1 },
   viewerScroll: { flex: 1 },
   viewerPage: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
   viewerOverlay: {
@@ -332,12 +334,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  viewerText: { fontFamily: font.body.semibold, fontSize: 14, lineHeight: 20, color: "#fff" },
+  viewerText: { fontFamily: font.body.semibold, fontSize: 14, lineHeight: 20, color: color.neutral.onBrand },
+  viewerMessage: { color: color.neutral.ink },
+  viewerCount: {
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
+    backgroundColor: frost.dock, borderRadius: radius.pill, overflow: "hidden",
+  },
   viewerBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.18)",
+    backgroundColor: frost.dock,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -353,7 +360,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     height: 44,
     borderRadius: radius.pill,
-    backgroundColor: "rgba(255,255,255,0.18)",
+    backgroundColor: frost.dock,
     justifyContent: "center",
   },
   viewerPillOff: { opacity: 0.35 },

@@ -4,16 +4,16 @@ export const color = {
   brand: {
     50: homeColor.canvas,
     100: homeColor.sage,
-    300: "#83AC87",
-    500: homeColor.forest,
-    600: "#12583A",
-    700: "#104B32",
+    300: "#9DA9A0",
+    500: homeColor.plum,
+    600: "#533C41",
+    700: "#473236",
   },
 
   marigold: {
-    100: "#FAEDC7",
-    400: homeColor.yellow,
-    600: "#8C570D",
+    100: "#F4EBCB",
+    400: homeColor.gold,
+    600: "#755217",
   },
 
   status: {
@@ -27,14 +27,26 @@ export const color = {
   neutral: {
     background: homeColor.canvas,
     surface: homeColor.white,
-    surfaceMuted: "#EBF0E5",
+    surfaceMuted: "#EEEAE0",
     border: homeColor.divider,
-    borderStrong: "#A6B6A6",
+    borderStrong: "#94827C",
     ink: homeColor.ink,
     inkMuted: homeColor.muted,
-    inkFaint: "#5B6B60",
+    inkFaint: "#655052",
     onBrand: homeColor.white,
   },
+} as const;
+
+export const frost = {
+  sage: "#C0CAAD",
+  clay: "#B26E63",
+  gold: homeColor.gold,
+  panel: "rgba(255,252,245,0.64)",
+  header: "rgba(255,252,245,0.72)",
+  edge: "rgba(255,252,245,0.92)",
+  scrim: "rgba(54,35,39,0.44)",
+  dock: "rgba(71,50,54,0.96)",
+  selection: "rgba(255,252,245,0.08)",
 } as const;
 
 export const spacing = {
@@ -57,10 +69,10 @@ export const radius = {
 
 export const font = {
   display: {
-    regular: homeFont.body,
-    semibold: homeFont.semibold,
-    bold: homeFont.bold,
-    extrabold: homeFont.emphasis,
+    regular: homeFont.display,
+    semibold: homeFont.display,
+    bold: homeFont.display,
+    extrabold: homeFont.display,
   },
   body: {
     regular: homeFont.body,

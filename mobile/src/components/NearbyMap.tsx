@@ -61,7 +61,7 @@ function WebMap({ coords, deviceCoords, center, stores, rangeKm, onShopPress }: 
       label.textContent = store.name;
       const storefront = L.divIcon({
         className: "",
-        html: '<span style="display:grid;place-items:center;width:27px;height:27px;border:2px solid white;border-radius:10px;background:#08665e;color:white"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9l2-4h12l2 4v3H4zm2 3v7h12v-7m-8 7v-4h4v4"/></svg></span>',
+        html: `<span style="display:grid;place-items:center;width:27px;height:27px;border:2px solid white;border-radius:10px;background:${areaTint};color:white"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9l2-4h12l2 4v3H4zm2 3v7h12v-7m-8 7v-4h4v4"/></svg></span>`,
         iconSize: [27, 27], iconAnchor: [13, 13],
       });
       L.marker([store.latitude, store.longitude], { icon: storefront, title: store.name })

@@ -11,7 +11,7 @@ import { LiveTimer } from "../../components/LiveTimer";
 import { useToast } from "../../components/Toast";
 import { BroadcastApi, MerchantOfferApi } from "../../api/endpoints";
 import type { BroadcastRecipientSummary, MerchantOfferItemStatus } from "../../api/types";
-import { color, radius, spacing } from "../../theme/tokens";
+import { color, frost, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { ApiError } from "../../api/client";
 import { unitLabel } from "../../lib/units";
@@ -180,16 +180,16 @@ export function RespondToRequestScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.neutral.background },
+  screen: { flex: 1 },
   content: { padding: spacing.md, gap: spacing.xs, paddingBottom: spacing.xl },
   summary: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.xs, padding: spacing.md },
   summaryCopy: { flexGrow: 1, flexShrink: 1, minWidth: 132, gap: spacing.xxs },
-  item: { gap: spacing.xs, padding: spacing.sm, backgroundColor: color.neutral.surface, borderBottomWidth: 1, borderBottomColor: color.neutral.border },
+  item: { gap: spacing.xs, padding: spacing.sm, backgroundColor: frost.header, borderBottomWidth: 1, borderBottomColor: color.neutral.border },
   itemHeading: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.xs },
   itemName: { flex: 1, minWidth: 0 },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xxs },
   choice: { flexGrow: 1, flexShrink: 1, minWidth: 76, minHeight: 48, paddingHorizontal: spacing.xxs, paddingVertical: spacing.xs, borderWidth: 1, borderColor: color.neutral.borderStrong, borderRadius: radius.sm, justifyContent: "center", alignItems: "center" },
   choiceText: { textAlign: "center" },
-  footer: { backgroundColor: color.neutral.surface, borderTopWidth: 1, borderTopColor: color.neutral.border },
+  footer: { backgroundColor: frost.header, borderTopWidth: 1, borderTopColor: color.neutral.border },
   footerInner: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.xxs },
 });

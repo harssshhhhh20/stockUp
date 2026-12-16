@@ -51,6 +51,6 @@ export function RequestsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.neutral.background },
+  screen: { flex: 1 },
   content: { padding: spacing.md, paddingBottom: spacing.xxl },
 });

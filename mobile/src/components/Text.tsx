@@ -48,7 +48,9 @@ export function Text({ variant = "body", color: c, weight, style, ...rest }: Pro
     <RNText
       style={[
         styles.base,
-        { fontFamily: weight ? weightFont(weight) : variantFont[variant] },
+        { fontFamily: weight && variant !== "hero" && variant !== "h1" && variant !== "h2"
+          ? weightFont(weight)
+          : variantFont[variant] },
         variantSize[variant],
         { color: c ?? color.neutral.ink },
         variant === "caption" && styles.caption,

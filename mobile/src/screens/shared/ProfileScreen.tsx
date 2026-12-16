@@ -13,7 +13,7 @@ import { ApiError } from "../../api/client";
 import { OrderApi } from "../../api/endpoints";
 import { MerchantStats } from "../../api/types";
 import { useAuth } from "../../state/AuthContext";
-import { color, font, radius, spacing } from "../../theme/tokens";
+import { color, frost, font, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
 export function ProfileScreen() {
@@ -308,7 +308,7 @@ function replyTime(seconds: number | null) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.neutral.background },
+  screen: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   pageHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   pageTitle: { fontSize: 31, lineHeight: 40, letterSpacing: -1.25, flex: 1 },
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.brand[100], borderRadius: radius.lg, borderWidth: 1, borderColor: color.neutral.border, padding: spacing.md, gap: spacing.md },
   identityRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   avatar: { width: 52, height: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.pill,
-    backgroundColor: color.neutral.surface, borderColor: color.brand[100], borderWidth: 1 },
+    backgroundColor: frost.header, borderColor: color.brand[100], borderWidth: 1 },
   initials: { color: color.brand[700], fontSize: 19, lineHeight: 26, letterSpacing: -.25 },
   identityCopy: { flex: 1, minWidth: 0, gap: 3 },
   name: { fontFamily: font.body.bold, fontSize: 21, lineHeight: 28, letterSpacing: -.55 },

@@ -1,7 +1,7 @@
 import React from "react";
 import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { color, spacing } from "../theme/tokens";
+import { spacing } from "../theme/tokens";
 
 type Props = {
   children: React.ReactNode;
@@ -35,7 +35,6 @@ export function Screen({ children, scroll = true, padded = true, style }: Props)
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: color.neutral.background,
   },
   scrollContent: {
     flexGrow: 1,

@@ -9,7 +9,7 @@ import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toast";
 import { FeedbackApi } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
-import { color, font, radius, spacing } from "../../theme/tokens";
+import { color, frost, font, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
 type Chip = { key: "repliedFast" | "readyOnTime" | "stockAccurate"; icon: string; label: string };
@@ -190,7 +190,7 @@ export function RateOrderScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.neutral.background },
+  flex: { flex: 1 },
   content: {
     padding: spacing.lg,
     paddingTop: 0,
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: color.neutral.border,
-    backgroundColor: color.neutral.surface,
+    backgroundColor: frost.header,
   },
   chipYes: {
     borderColor: color.status.positive.base,

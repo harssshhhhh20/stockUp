@@ -236,7 +236,7 @@ export function ReservationDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.neutral.background },
+  flex: { flex: 1 },
   content: {
     padding: spacing.lg,
     paddingTop: spacing.md,

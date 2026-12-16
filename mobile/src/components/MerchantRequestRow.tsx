@@ -1,7 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { BroadcastRecipientSummary } from "../api/types";
-import { color, spacing } from "../theme/tokens";
+import { color, frost, spacing } from "../theme/tokens";
 import { LiveTimer } from "./LiveTimer";
 import { Text } from "./Text";
 
@@ -29,7 +29,7 @@ export function MerchantRequestRow({ request, onPress }: {
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 70, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs, padding: spacing.sm, borderBottomWidth: 1, borderBottomColor: color.neutral.border, backgroundColor: color.neutral.surface },
+  row: { minHeight: 70, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs, padding: spacing.sm, borderBottomWidth: 1, borderBottomColor: color.neutral.border, backgroundColor: frost.header },
   summary: { flex: 1, minWidth: 0, gap: spacing.xxs },
   action: { alignItems: "flex-end", flexShrink: 1, gap: spacing.xxs },
   pressed: { backgroundColor: color.brand[100] },

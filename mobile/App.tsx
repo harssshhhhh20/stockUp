@@ -3,11 +3,13 @@ import { StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
-import {
-  JetBrainsMono_500Medium,
-  JetBrainsMono_600SemiBold,
-  JetBrainsMono_700Bold,
-} from "@expo-google-fonts/jetbrains-mono";
+import { DMSans_500Medium } from "@expo-google-fonts/dm-sans/500Medium";
+import { DMSans_600SemiBold } from "@expo-google-fonts/dm-sans/600SemiBold";
+import { DMSans_700Bold } from "@expo-google-fonts/dm-sans/700Bold";
+import { Fraunces_700Bold } from "@expo-google-fonts/fraunces/700Bold";
+import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Medium";
+import { JetBrainsMono_600SemiBold } from "@expo-google-fonts/jetbrains-mono/600SemiBold";
+import { JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono/700Bold";
 import { ShoppingAreaProvider } from "./src/state/ShoppingArea";
 import { AuthProvider } from "./src/state/AuthContext";
 import { ToastProvider } from "./src/components/Toast";
@@ -20,10 +22,10 @@ export default function App() {
     JetBrainsMono_500Medium,
     JetBrainsMono_600SemiBold,
     JetBrainsMono_700Bold,
-    PlusJakartaSans_Medium: require("./assets/customer-home/PlusJakartaSans-Medium.ttf"),
-    PlusJakartaSans_SemiBold: require("./assets/customer-home/PlusJakartaSans-SemiBold.ttf"),
-    PlusJakartaSans_Bold: require("./assets/customer-home/PlusJakartaSans-Bold.ttf"),
-    PlusJakartaSans_ExtraBold: require("./assets/customer-home/PlusJakartaSans-ExtraBold.ttf"),
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+    Fraunces_700Bold,
   });
 
   return (

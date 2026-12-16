@@ -11,7 +11,7 @@ import { ReservationApi } from "../../api/endpoints";
 import { Reservation, ReservationStatus } from "../../api/types";
 import { reservationStatus } from "../../theme/statusMap";
 import { useAuth } from "../../state/AuthContext";
-import { color, radius, spacing } from "../../theme/tokens";
+import { color, frost, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
 const PAGE_SIZE = 20;
@@ -211,7 +211,7 @@ export function ReservationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: color.neutral.background },
+  flex: { flex: 1 },
   filters: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: color.neutral.border,
-    backgroundColor: color.neutral.surface,
+    backgroundColor: frost.header,
     alignItems: "center",
     justifyContent: "center",
   },

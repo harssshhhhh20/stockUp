@@ -5,12 +5,13 @@ import { Button } from "./Button";
 import { Text } from "./Text";
 import { TextField } from "./TextField";
 import { PinMap } from "./PinMap";
+import { FrostedBackdrop } from "./FrostedScreen";
 import { devicePositionIfAllowed, type Coords } from "../state/useLocation";
 import type { Place } from "../state/ShoppingArea";
 import { api } from "../api/client";
 import { distanceFrom, readableAddress, samePoint } from "../lib/placeAddress";
 import { resolvePickupAddress } from "../lib/resolvePickupAddress";
-import { color, radius, spacing } from "../theme/tokens";
+import { color, frost, radius, spacing } from "../theme/tokens";
 import { useMotionEnabled } from "../theme/motion";
 
 type Props = {
@@ -183,6 +184,7 @@ export function AreaSheet({ places, select, remove, requestDevice, close }: Prop
   if (map) {
     return <Modal visible onRequestClose={backToPlaces} transparent>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.mapScreen, { paddingTop: insets.top }]}>
+        <FrostedBackdrop />
         <View style={styles.header}>
           <Text variant="h2" accessibilityRole="header" style={styles.heading}>Choose on map</Text>
           <Button label="Back" variant="ghost" fullWidth={false} onPress={backToPlaces} />
@@ -244,6 +246,7 @@ export function AreaSheet({ places, select, remove, requestDevice, close }: Prop
       style={[styles.overlay, { paddingTop: insets.top + spacing.sm }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss location options" style={styles.dismiss} onPress={close} />
       <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(spacing.sm, insets.bottom) }]}>
+        <FrostedBackdrop />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <View style={styles.headerRow}>
             <Text variant="h2" accessibilityRole="header" style={styles.heading}>Choose pickup area</Text>
@@ -313,10 +316,10 @@ export function AreaSheet({ places, select, remove, requestDevice, close }: Prop
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(12,28,25,0.46)" },
+  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: frost.scrim },
   dismiss: { flex: 1 },
   sheet: { maxHeight: "94%", width: "100%", maxWidth: 580, alignSelf: "center", borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg, backgroundColor: color.neutral.surface },
+    borderTopRightRadius: radius.lg, overflow: "hidden" },
   content: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.xs },
   headerRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   heading: { flex: 1, minWidth: 0 },
@@ -324,7 +327,7 @@ const styles = StyleSheet.create({
   addressRow: { minHeight: 48, paddingVertical: spacing.xs, gap: spacing.xxs },
   active: { backgroundColor: color.brand[100], padding: spacing.sm, borderRadius: radius.sm, gap: spacing.xxs },
   labelChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  mapScreen: { flex: 1, backgroundColor: color.neutral.surface },
+  mapScreen: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.md },
   mapArea: { flex: 1, minHeight: 96 },
   locate: { position: "absolute", right: spacing.sm, bottom: spacing.xl, zIndex: 600 },

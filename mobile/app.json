@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F5F3EA",
+    "backgroundColor": "#F4F0E5",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.stockup.app",
@@ -18,7 +18,7 @@
     "android": {
       "package": "com.stockup.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F5F3EA",
+        "backgroundColor": "#F4F0E5",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -50,7 +50,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0E7C74"
+          "color": "#654C4F"
         }
       ],
       "expo-status-bar",
@@ -59,7 +59,7 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#F5F3EA"
+          "backgroundColor": "#F4F0E5"
         }
       ]
     ]

@@ -5,7 +5,7 @@ import { Text } from "../../components/Text";
 import { TabIcon } from "../../components/TabIcon";
 import { useAuth } from "../../state/AuthContext";
 import { ApiError } from "../../api/client";
-import { color, radius, spacing } from "../../theme/tokens";
+import { color, frost, radius, spacing } from "../../theme/tokens";
 import { SetupScreen } from "./SetupScreen";
 
 type Side = "customer" | "merchant";
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   options: { gap: spacing.sm },
   option: {
     flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm,
-    backgroundColor: color.neutral.surface, borderWidth: 1, borderColor: color.neutral.borderStrong,
+    backgroundColor: frost.header, borderWidth: 1, borderColor: color.neutral.borderStrong,
     borderRadius: radius.sm,
   },
   checked: { backgroundColor: color.brand[100], borderColor: color.brand[700] },

@@ -13,7 +13,7 @@ import { useToast } from "../../components/Toast";
 import { BasketApi } from "../../api/endpoints";
 import { BasketItemUnit } from "../../api/types";
 import { ApiError } from "../../api/client";
-import { color, radius, spacing } from "../../theme/tokens";
+import { color, frost, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { UNITS_FOR, unitLabel } from "../../lib/units";
@@ -249,7 +249,7 @@ export function CreateBasketScreen() {
   );
 }
 const styles = StyleSheet.create({
-  flex:{flex:1,backgroundColor:color.neutral.background},
+  flex:{flex:1},
   content:{paddingHorizontal:spacing.md,paddingVertical:12,gap:12},
   item:{gap:3,paddingVertical:8,borderBottomWidth:1,borderColor:color.neutral.border},
   row:{flexDirection:"row",alignItems:"center",gap:8},
@@ -261,5 +261,5 @@ const styles = StyleSheet.create({
   unit:{paddingHorizontal:10,minHeight:44,justifyContent:"center",borderRadius:radius.md},
   selected:{backgroundColor:color.brand[100]},chip:{minHeight:44,paddingHorizontal:12,justifyContent:"center",borderRadius:radius.md},
   link:{minHeight:44,justifyContent:"center",paddingHorizontal:4},
-  footer:{paddingHorizontal:spacing.md,paddingTop:8,gap:4,borderTopWidth:1,borderColor:color.neutral.border,backgroundColor:color.neutral.surface}
+  footer:{paddingHorizontal:spacing.md,paddingTop:8,gap:4,borderTopWidth:1,borderColor:color.neutral.border,backgroundColor:frost.header}
 });

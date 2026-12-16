@@ -14,7 +14,7 @@ import { MerchantRequestRow } from "../../components/MerchantRequestRow";
 import { StoreApi, BroadcastApi, OrderApi, ReservationApi } from "../../api/endpoints";
 import type { BroadcastRecipientSummary, MerchantStats, Reservation } from "../../api/types";
 import { useAuth } from "../../state/AuthContext";
-import { color, radius, spacing } from "../../theme/tokens";
+import { color, frost, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { animateLayout, useMotionEnabled } from "../../theme/motion";
 
@@ -93,11 +93,11 @@ export function MerchantHomeScreen() {
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}>
         <View style={styles.header}>
           <View style={[contentWidth.column, styles.headerContent]}>
-            <Text variant="hero" accessibilityRole="header" color={color.neutral.onBrand}>{store?.name ?? "Your shop"}</Text>
+            <Text variant="hero" accessibilityRole="header" color={color.neutral.ink}>{store?.name ?? "Your shop"}</Text>
             <View style={styles.statusRow}>
               <View style={styles.status}>
                 <View style={[styles.statusDot, !accepting && styles.paused]} />
-                <Text variant="bodySm" weight="bold" color={color.neutral.onBrand}>
+                <Text variant="bodySm" weight="bold" color={color.neutral.ink}>
                   {accepting ? "Accepting requests" : "Requests paused"}
                 </Text>
               </View>
@@ -112,13 +112,13 @@ export function MerchantHomeScreen() {
                     void availability("OPEN");
                   }
                 }}>
-                <Text variant="bodySm" weight="bold" color={color.neutral.onBrand} style={styles.link}>
+                <Text variant="bodySm" weight="bold" color={color.neutral.ink} style={styles.link}>
                   {saving ? "Updating…" : accepting ? availabilityOpen ? "Keep accepting" : "Pause requests" : "Reopen shop"}
                 </Text>
               </Pressable>
             </View>
             {!accepting && reopensAt !== null && Number.isFinite(reopensAt) && (
-              <Text variant="bodySm" color={color.brand[100]}>
+              <Text variant="bodySm" color={color.neutral.inkMuted}>
                 Reopens at {new Date(reopensAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
               </Text>
             )}
@@ -235,13 +235,13 @@ function Performance({ stats }: { stats: MerchantStats }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.neutral.background },
-  header: { backgroundColor: color.brand[700] },
+  screen: { flex: 1 },
+  header: { backgroundColor: frost.header, borderBottomWidth: 1, borderBottomColor: frost.edge },
   headerContent: { paddingHorizontal: spacing.lg, paddingVertical: spacing.lg, gap: spacing.xs },
   statusRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: spacing.sm },
   status: { flexDirection: "row", alignItems: "center", gap: spacing.xs, maxWidth: "100%" },
-  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand[300] },
-  paused: { backgroundColor: color.marigold[400] },
+  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.status.positive.strong },
+  paused: { backgroundColor: color.status.attention.strong },
   link: { textDecorationLine: "underline" },
   pauseOptions: { gap: spacing.xs, marginTop: spacing.xs },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md },
