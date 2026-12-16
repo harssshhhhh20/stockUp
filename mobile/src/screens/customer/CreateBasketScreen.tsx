@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../state/AuthContext";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
@@ -17,6 +17,7 @@ import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { UNITS_FOR, unitLabel } from "../../lib/units";
+import { grocerySuggestions } from "../../lib/grocerySuggestions";
 
 type Draft = {
   productName: string;
@@ -64,6 +65,8 @@ export function CreateBasketScreen() {
   const [loaded, setLoaded] = useState(false);
   const [unitRow, setUnitRow] = useState<number | null>(null);
   const [notesRow, setNotesRow] = useState<number | null>(null);
+  const [suggestionRow, setSuggestionRow] = useState<number | null>(null);
+  const quantityInputs = useRef(new Map<number, React.ComponentRef<typeof TextInput>>());
   const initialRoute = useRef(route.params);
   const writes = useRef(Promise.resolve());
   const sent = useRef(false);
@@ -103,6 +106,12 @@ export function CreateBasketScreen() {
 
   function update(index: number, patch: Partial<Draft>) {
     setItems((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));
+  }
+
+  function finishName(index: number, suggestion?: string) {
+    if (suggestion) update(index, { productName: suggestion });
+    setSuggestionRow(null);
+    quantityInputs.current.get(index)?.focus();
   }
 
   async function submit() {
@@ -160,6 +169,9 @@ export function CreateBasketScreen() {
 
   const count = items.filter(item => item.productName.trim()).length;
   const audience = targeted ? `${storeIds.length} ${storeIds.length === 1 ? "shop" : "shops"}` : "nearby shops";
+  const suggestions = suggestionRow === null
+    ? []
+    : grocerySuggestions(items[suggestionRow]?.productName ?? "");
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
       <AppBar title="Build a basket" subtitle="Groceries" onBack={() => nav.goBack()} />
@@ -169,24 +181,55 @@ export function CreateBasketScreen() {
         <Card>
           {items.map((item,index)=><View key={index} style={styles.item}>
             <View style={styles.row}>
-              <View style={styles.name}><TextField label="Item name" accessibilityLabel={`Item ${index+1} name`} placeholder="e.g. Amul milk" value={item.productName} onChangeText={productName=>update(index,{productName})}/></View>
-              <View style={styles.quantity}><TextField accessibilityLabel={`Item ${index+1} quantity`} label="Qty" value={item.quantity} keyboardType="decimal-pad"
-                onChangeText={t=>update(index,{quantity:t.replace(/[^0-9.]/g,"")})}/></View>
+              <View style={styles.name}>
+                <TextField label="Item name" accessibilityLabel={`Item ${index + 1} name`}
+                  placeholder="e.g. Amul milk" value={item.productName} returnKeyType="next"
+                  autoCorrect={false} submitBehavior="submit"
+                  onFocus={() => setSuggestionRow(index)}
+                  onChangeText={(productName) => { update(index, { productName }); setSuggestionRow(index); }}
+                  onSubmitEditing={() => finishName(index)} />
+              </View>
+              <View style={styles.quantity}>
+                <TextField ref={(input) => {
+                  if (input) quantityInputs.current.set(index, input);
+                  else quantityInputs.current.delete(index);
+                }} accessibilityLabel={`Item ${index + 1} quantity`} label="Qty"
+                  value={item.quantity} keyboardType="decimal-pad"
+                  onChangeText={(value) => {
+                    setSuggestionRow(null);
+                    update(index, { quantity: value.replace(/[^0-9.]/g, "") });
+                  }} />
+              </View>
             </View>
+            {suggestionRow === index && suggestions.length > 0 && (
+              <View style={styles.suggestions}>
+                <Text variant="bodySm" color={color.neutral.inkMuted} style={styles.suggestionLabel}>Suggestions</Text>
+                {suggestions.map((name) => (
+                  <Pressable accessibilityRole="button" key={name}
+                    style={({ pressed }) => [styles.suggestion, pressed && styles.selected]}
+                    onPress={() => finishName(index, name)}>
+                    <Text variant="bodySm" weight="semibold" color={color.brand[700]}>{name}</Text>
+                  </Pressable>
+                ))}
+                <Pressable accessibilityRole="button" style={styles.suggestion} onPress={() => finishName(index)}>
+                  <Text variant="bodySm">Use “{item.productName.trim()}”</Text>
+                </Pressable>
+              </View>
+            )}
             <Button fullWidth={false} variant="ghost" label={`Unit: ${unitLabel(item.unit)}`}
-              onPress={() => setUnitRow(unitRow === index ? null : index)} />
+              onPress={() => { setSuggestionRow(null); setUnitRow(unitRow === index ? null : index); }} />
             {unitRow === index && <View style={styles.wrap}>
               {units.map(unit => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.unit === unit }}
                 key={unit} onPress={() => { update(index, { unit }); setUnitRow(null); }}
                 style={[styles.unit, item.unit === unit && styles.selected]}><Text variant="bodySm">{unitLabel(unit)}</Text></Pressable>)}
             </View>}
             <View style={styles.row}>
-              <Pressable accessibilityRole="button" onPress={()=>setNotesRow(notesRow===index?null:index)} style={styles.link}><Text variant="bodySm" color={color.brand[600]}>{item.notes ? "Edit note" : "Add note"}</Text></Pressable>
-              {items.length>1 && <Pressable accessibilityRole="button" onPress={()=>{setItems(prev=>prev.filter((_,i)=>i!==index));setNotesRow(null);setUnitRow(null);}} style={styles.link}><Text variant="bodySm">Remove</Text></Pressable>}
+              <Pressable accessibilityRole="button" onPress={()=>{setSuggestionRow(null);setNotesRow(notesRow===index?null:index);}} style={styles.link}><Text variant="bodySm" color={color.brand[600]}>{item.notes ? "Edit note" : "Add note"}</Text></Pressable>
+              {items.length>1 && <Pressable accessibilityRole="button" onPress={()=>{setSuggestionRow(null);setItems(prev=>prev.filter((_,i)=>i!==index));setNotesRow(null);setUnitRow(null);}} style={styles.link}><Text variant="bodySm">Remove</Text></Pressable>}
             </View>
             {notesRow===index && <TextField label="Item notes" value={item.notes} onChangeText={notes=>update(index,{notes})} placeholder="Brand or other instructions"/>}
           </View>)}
-          <Button label="Add another item" variant="secondary" onPress={()=>setItems(prev=>[...prev,emptyDraft()])}/>
+          <Button label="Add another item" variant="secondary" onPress={()=>{setSuggestionRow(null);setItems(prev=>[...prev,emptyDraft()]);}}/>
         </Card>
         <Text variant="h2" accessibilityRole="header">Pickup area</Text>
         <Card>
@@ -212,6 +255,9 @@ const styles = StyleSheet.create({
   row:{flexDirection:"row",alignItems:"center",gap:8},
   wrap:{flexDirection:"row",flexWrap:"wrap",gap:6},
   name:{flex:1,minWidth:0},quantity:{width:72},
+  suggestions:{marginTop:spacing.xxs,backgroundColor:color.neutral.background,borderRadius:radius.sm},
+  suggestionLabel:{paddingHorizontal:spacing.sm,paddingTop:spacing.xs},
+  suggestion:{minHeight:44,justifyContent:"center",paddingHorizontal:spacing.sm,paddingVertical:spacing.xs,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.neutral.border},
   unit:{paddingHorizontal:10,minHeight:44,justifyContent:"center",borderRadius:radius.md},
   selected:{backgroundColor:color.brand[100]},chip:{minHeight:44,paddingHorizontal:12,justifyContent:"center",borderRadius:radius.md},
   link:{minHeight:44,justifyContent:"center",paddingHorizontal:4},

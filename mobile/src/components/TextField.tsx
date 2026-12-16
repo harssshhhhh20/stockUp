@@ -6,9 +6,10 @@ import { Text } from "./Text";
 type Props = TextInputProps & {
   label?: string;
   error?: string;
+  ref?: React.Ref<React.ComponentRef<typeof TextInput>>;
 };
 
-export function TextField({ label, error, style, onFocus, onBlur, ...rest }: Props) {
+export function TextField({ label, error, style, onFocus, onBlur, ref, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
 
   return (
@@ -19,6 +20,7 @@ export function TextField({ label, error, style, onFocus, onBlur, ...rest }: Pro
         </Text>
       ) : null}
       <TextInput
+        ref={ref}
         accessibilityLabel={label}
         placeholderTextColor={color.neutral.inkFaint}
         style={[

@@ -56,23 +56,38 @@ Nothing is required for local development.
 
 ## Backend hosting on an Oracle Cloud VM
 
-1. Build the API image from the repository root with
-   `docker build -f backend/Dockerfile -t stockup-api .`. Supply the production
-   environment variables on the VM. Keep PostgreSQL, Redis and RabbitMQ on a
-   private network, use persistent storage for their data, and publish the API
-   through an HTTPS reverse proxy.
-2. Check `/actuator/health` on the deployed HTTPS URL. Set
+The [Oracle Compose stack](infrastructure/compose/docker-compose.oracle.yml)
+runs the API, PostgreSQL, Redis, RabbitMQ and Caddy on one VM. Caddy publishes
+HTTP and HTTPS. The API and datastores stay on the Compose network, and named
+volumes preserve database, broker, cache and certificate data.
+
+1. Point an API hostname at the VM and allow inbound TCP 80 and 443. Copy
+   [the environment template](infrastructure/compose/.env.oracle.example) to
+   `.env.oracle` at the repository root and set its permissions to `600`.
+   Set `STOCKUP_SITE` to that hostname, fill in the admin email and verified
+   Brevo sender, then generate a different random value for each password and
+   JWT signing secret using `openssl rand -hex 32`.
+2. Build and start from the repository root.
+
+   ```bash
+   docker compose -p stockup --env-file .env.oracle \
+     -f infrastructure/compose/docker-compose.oracle.yml up -d --build --wait
+   ```
+
+3. Check `/actuator/health` on the deployed HTTPS URL. Set
    `EXPO_PUBLIC_API_URL` in `mobile/.env` to that URL and restart Expo. For
    independent phone access to the JavaScript bundle, use an installed build.
-3. Sign in to StockUp with the admin email to create the account in the hosted
+4. Sign in to StockUp with the admin email to create the account in the hosted
    database. Restart the API once, then sign in again at `/admin/index.html` on
    the deployed URL to use the admin console.
 
-Run the image with `SPRING_PROFILES_ACTIVE=prod`, a JDBC
-`DB_URL` (or a PostgreSQL `DATABASE_URL`), `DB_USERNAME`, `DB_PASSWORD`,
-`REDIS_URL`, `RABBITMQ_URL`, `JWT_SECRET`, `BREVO_API_KEY`, and `EMAIL_SENDER`. Set
-`CORS_ALLOWED_ORIGINS` to a comma-separated list if a separate web frontend
-needs cross-origin access.
+The stack initializes a nonsuperuser database owner for the API on a fresh
+PostgreSQL volume. Back up PostgreSQL off the VM. Keep the named volumes when
+restarting or replacing containers. For a disposable local test, use a separate
+Compose project, `STOCKUP_SITE=https://localhost`, `STOCKUP_BIND_ADDRESS=127.0.0.1`,
+alternate port mappings and `STOCKUP_EMAIL_PROVIDER=console`. Console mode
+prints OTPs to the backend log and is for local tests. Leave the production
+provider set to `brevo`.
 
 ## How the domain fits together
 
