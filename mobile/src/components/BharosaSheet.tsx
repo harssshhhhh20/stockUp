@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from "react";
-import { Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
+import React from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BharosaResponse } from "../api/types";
 import { color, font, frost, radius, spacing } from "../theme/tokens";
-import { FrostedBackdrop } from "./FrostedScreen";
+import { useMotionEnabled } from "../theme/motion";
+import { Button } from "./Button";
 import { Text } from "./Text";
 import { ReputationBanner } from "./ReputationBanner";
 
@@ -23,18 +24,8 @@ type Props = {
  */
 export function BharosaSheet({ visible, onClose, data }: Props) {
   const insets = useSafeAreaInsets();
-  const slide = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(slide, {
-      toValue: visible ? 1 : 0,
-      duration: visible ? 260 : 180,
-      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [visible, slide]);
-
-  const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [420, 0] });
+  const { height } = useWindowDimensions();
+  const motion = useMotionEnabled();
 
   if (!data) return null;
 
@@ -46,62 +37,60 @@ export function BharosaSheet({ visible, onClose, data }: Props) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <Animated.View
-        style={[
-          styles.sheet,
-          { paddingBottom: insets.bottom + spacing.lg, transform: [{ translateY }] },
-        ]}
-      >
-        <FrostedBackdrop />
-        <View style={styles.grabber} />
-
+    <Modal visible={visible} transparent animationType={motion ? "slide" : "none"} onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessible={false} focusable={false} />
+      <View accessibilityViewIsModal style={[styles.sheet, {
+        paddingBottom: Math.max(insets.bottom, spacing.sm),
+        maxHeight: height - insets.top - spacing.md,
+      }]}>
         <View style={styles.header}>
           <Text style={styles.score}>{data.score}</Text>
           <View style={styles.headerText}>
-            <Text variant="h2">Bharosa</Text>
+            <Text variant="h2" accessibilityRole="header">Bharosa</Text>
             {data.storeName ? (
               <Text variant="bodySm" color={color.neutral.inkMuted}>
                 {data.storeName}
               </Text>
             ) : null}
           </View>
+          <Button label="Close" variant="ghost" fullWidth={false} onPress={onClose} />
         </View>
 
-        <Text variant="body" color={color.neutral.inkMuted} style={styles.band}>
-          {bandCopy[data.band] ?? ""}
-        </Text>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+          <Text variant="body" color={color.neutral.inkMuted} style={styles.band}>
+            {bandCopy[data.band] ?? ""}
+          </Text>
 
-        {data.tags?.length ? (
-          <View style={styles.bannerWrap}>
-            <ReputationBanner tags={data.tags} />
-          </View>
-        ) : null}
-
-        <Text variant="caption" color={color.neutral.inkMuted} style={styles.whyLabel}>
-          Why this score
-        </Text>
-
-        <View style={styles.reasons}>
-          {data.reasons.map((r, i) => (
-            <View key={i} style={styles.reasonRow}>
-              <Text style={styles.reasonIcon}>{r.slice(0, 2).trim()}</Text>
-              <Text variant="bodySm" color={color.neutral.ink} style={styles.reasonText}>
-                {r.slice(2).trim()}
-              </Text>
+          {data.tags?.length ? (
+            <View style={styles.bannerWrap}>
+              <ReputationBanner tags={data.tags} />
             </View>
-          ))}
-        </View>
+          ) : null}
 
-        <Text variant="bodySm" color={color.neutral.inkFaint} style={styles.footnote}>
-          Based on how this shop has actually behaved
-          {data.distinctCustomers > 0
-            ? ` with ${data.distinctCustomers} shopper${data.distinctCustomers === 1 ? "" : "s"}`
-            : ""}
-          {" "}— not on star ratings alone.
-        </Text>
-      </Animated.View>
+          <Text variant="caption" color={color.neutral.inkMuted} style={styles.whyLabel}>
+            Why this score
+          </Text>
+
+          <View style={styles.reasons}>
+            {data.reasons.map((r, i) => (
+              <View key={i} style={styles.reasonRow}>
+                <Text style={styles.reasonIcon}>{r.slice(0, 2).trim()}</Text>
+                <Text variant="bodySm" color={color.neutral.ink} style={styles.reasonText}>
+                  {r.slice(2).trim()}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <Text variant="bodySm" color={color.neutral.inkFaint} style={styles.footnote}>
+            Based on how this shop has actually behaved
+            {data.distinctCustomers > 0
+              ? ` with ${data.distinctCustomers} shopper${data.distinctCustomers === 1 ? "" : "s"}`
+              : ""}
+            {" "}— not on star ratings alone.
+          </Text>
+        </ScrollView>
+      </View>
     </Modal>
   );
 }
@@ -113,28 +102,23 @@ const styles = StyleSheet.create({
   },
   sheet: {
     position: "absolute",
-    left: 0,
-    right: 0,
     bottom: 0,
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
+    backgroundColor: color.neutral.surface,
     overflow: "hidden",
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    gap: spacing.sm,
   },
-  grabber: {
-    alignSelf: "center",
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: color.neutral.border,
-    marginBottom: spacing.sm,
-  },
+  scroll: { flexShrink: 1 },
+  content: { gap: spacing.sm, paddingVertical: spacing.sm },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
+    gap: spacing.xs,
   },
   score: {
     fontFamily: font.mono.bold,

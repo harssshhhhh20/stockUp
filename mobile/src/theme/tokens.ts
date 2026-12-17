@@ -41,12 +41,13 @@ export const frost = {
   sage: "#C0CAAD",
   clay: "#B26E63",
   gold: homeColor.gold,
-  panel: "rgba(255,252,245,0.64)",
-  header: "rgba(255,252,245,0.72)",
-  edge: "rgba(255,252,245,0.92)",
+  panel: "#FAF6ED",
+  header: homeColor.white,
+  chrome: "rgba(255,252,245,0.92)",
+  edge: "#E3DACF",
   scrim: "rgba(54,35,39,0.44)",
-  dock: "rgba(71,50,54,0.96)",
-  selection: "rgba(255,252,245,0.08)",
+  dock: "#473236",
+  selection: "#E3E8D8",
 } as const;
 
 export const spacing = {
@@ -92,9 +93,9 @@ export const type = {
   h1: { fontSize: 24, lineHeight: 30 },
   h2: { fontSize: 19, lineHeight: 25 },
   h3: { fontSize: 16, lineHeight: 22 },
-  body: { fontSize: 15, lineHeight: 22 },
-  bodySm: { fontSize: 13, lineHeight: 19 },
-  caption: { fontSize: 11.5, lineHeight: 15 },
+  body: { fontSize: 16, lineHeight: 24 },
+  bodySm: { fontSize: 14, lineHeight: 20 },
+  caption: { fontSize: 12, lineHeight: 16 },
 } as const;
 
 /**

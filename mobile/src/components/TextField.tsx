@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Platform, StyleSheet, TextInput, TextInputProps, View } from "react-native";
 import { color, font, radius, spacing } from "../theme/tokens";
 import { Text } from "./Text";
@@ -11,6 +11,10 @@ type Props = TextInputProps & {
 
 export function TextField({ label, error, style, onFocus, onBlur, ref, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
+  const errorId = useId();
+  const webError = error && Platform.OS === "web"
+    ? { "aria-invalid": true as const, "aria-describedby": errorId }
+    : undefined;
 
   return (
     <View style={styles.wrap}>
@@ -23,6 +27,7 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, ...rest }
         ref={ref}
         accessibilityLabel={label}
         placeholderTextColor={color.neutral.inkFaint}
+        selectionColor={color.brand[500]}
         style={[
           styles.input,
           focused && styles.inputFocused,
@@ -37,10 +42,12 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, ...rest }
           setFocused(false);
           onBlur?.(e);
         }}
+        {...webError}
         {...rest}
       />
       {error ? (
-        <Text variant="bodySm" color={color.status.urgent.strong} accessibilityLiveRegion="polite">
+        <Text nativeID={errorId} variant="bodySm" color={color.status.urgent.strong}
+          accessibilityLiveRegion="polite" role={Platform.OS === "web" ? "alert" : undefined}>
           {error}
         </Text>
       ) : null}
@@ -55,17 +62,14 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 48,
     paddingVertical: 10,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: color.neutral.borderStrong,
     backgroundColor: color.neutral.surface,
     paddingHorizontal: spacing.md,
     fontFamily: font.body.medium,
-    fontSize: 15,
+    fontSize: 16,
     color: color.neutral.ink,
-    // The focused border below is the visible focus affordance; suppress the
-    // browser's own ring on web so focus reads in brand teal, not system amber.
-    ...(Platform.OS === "web" ? { outlineStyle: "none" as never } : null),
   },
   inputFocused: {
     borderColor: color.brand[500],

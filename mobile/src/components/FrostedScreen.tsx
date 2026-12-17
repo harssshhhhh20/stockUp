@@ -20,16 +20,16 @@ export function FrostedBackdrop() {
       <Svg width="100%" height="100%">
         <Defs>
           <RadialGradient id={`stockup-sage-${id}`} cx="18%" cy="7%" rx="97%" ry="63%">
-            <Stop offset="0" stopColor={frost.sage} stopOpacity={0.85} />
-            <Stop offset="0.38" stopColor={frost.sage} stopOpacity={0.54} />
+            <Stop offset="0" stopColor={frost.sage} stopOpacity={0.26} />
+            <Stop offset="0.38" stopColor={frost.sage} stopOpacity={0.12} />
             <Stop offset="1" stopColor={frost.sage} stopOpacity={0} />
           </RadialGradient>
           <RadialGradient id={`stockup-clay-${id}`} cx="100%" cy="48%" rx="83%" ry="54%">
-            <Stop offset="0" stopColor={frost.clay} stopOpacity={0.34} />
+            <Stop offset="0" stopColor={frost.clay} stopOpacity={0.09} />
             <Stop offset="1" stopColor={frost.clay} stopOpacity={0} />
           </RadialGradient>
           <RadialGradient id={`stockup-gold-${id}`} cx="8%" cy="102%" rx="110%" ry="54%">
-            <Stop offset="0" stopColor={frost.gold} stopOpacity={0.56} />
+            <Stop offset="0" stopColor={frost.gold} stopOpacity={0.16} />
             <Stop offset="1" stopColor={frost.gold} stopOpacity={0} />
           </RadialGradient>
         </Defs>

@@ -2,8 +2,9 @@ import React from "react";
 import { StyleSheet, View, Pressable } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, frost, spacing } from "../theme/tokens";
+import { color, frost, radius, spacing } from "../theme/tokens";
 import { contentWidth } from "../theme/layoutStyles";
+import { useOpaqueMaterials } from "../theme/materials";
 import { Text } from "./Text";
 
 type Props = {
@@ -15,18 +16,20 @@ type Props = {
 
 export function AppBar({ title, subtitle, right, onBack }: Props) {
   const insets = useSafeAreaInsets();
+  const opaque = useOpaqueMaterials();
 
   return (
-    <View style={[styles.wrap, { paddingTop: insets.top + spacing.xs }]}>
+    <View style={[styles.wrap, { paddingTop: insets.top + spacing.xs,
+      backgroundColor: opaque ? color.neutral.surface : frost.chrome }]}>
       <View style={[styles.row, contentWidth.column]}>
         {onBack ? (
           <Pressable
             onPress={onBack}
-            style={styles.back}
+            style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
-            <Svg width={22} height={22} viewBox="0 0 24 24">
+            <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
               <Path
                 d="M15 5 8 12l7 7"
                 stroke={color.brand[600]}
@@ -55,7 +58,6 @@ export function AppBar({ title, subtitle, right, onBack }: Props) {
 const styles = StyleSheet.create({
   wrap: {
     flexShrink: 0,
-    backgroundColor: frost.header,
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.xs,
     borderBottomWidth: 1,
@@ -72,8 +74,9 @@ const styles = StyleSheet.create({
     height: 48,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: -spacing.xs,
+    borderRadius: radius.pill,
   },
+  backPressed: { backgroundColor: color.brand[100] },
   titleWrap: {
     flex: 1,
     minWidth: 0,

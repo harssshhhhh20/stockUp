@@ -11,8 +11,10 @@ import { ReputationBanner } from "../../components/ReputationBanner";
 import { DiscoveryApi } from "../../api/endpoints";
 import { BasketCategory, NearbyStore } from "../../api/types";
 import { useShoppingArea } from "../../state/ShoppingArea";
+import { formatShopDistance } from "../../lib/placeAddress";
 import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
+import { DEFAULT_SHOP_RANGE_METERS } from "../../lib/shopRange";
 
 /**
  * Choose specific shops instead of broadcasting to everyone nearby.
@@ -24,9 +26,9 @@ import { contentWidth } from "../../theme/layoutStyles";
 export function PickShopsScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
-  const { selected: initial = [], editingBasket = false, rangeKm = 5 } = (route.params ?? {}) as {
+  const { selected: initial = [], editingBasket = false, rangeMeters = DEFAULT_SHOP_RANGE_METERS } = (route.params ?? {}) as {
     editingBasket?: boolean;
-    rangeKm?: number;
+    rangeMeters?: number;
     selected?: string[];
   };
   const category: BasketCategory = "GROCERY";
@@ -41,7 +43,7 @@ export function PickShopsScreen() {
     if (!coords) return;
     setLoadFailed(false);
     try {
-      const nearby = await DiscoveryApi.nearby(coords.latitude, coords.longitude, rangeKm * 1000);
+      const nearby = await DiscoveryApi.nearby(coords.latitude, coords.longitude, rangeMeters);
       // Only shops that can answer this kind of request; the server enforces it too.
       const eligible = nearby.filter((s) => s.acceptingRequests !== false && s.businessType !== "RESTAURANT");
       setStores(eligible);
@@ -49,7 +51,7 @@ export function PickShopsScreen() {
     } catch {
       setLoadFailed(true);
     }
-  }, [coords, rangeKm]);
+  }, [coords, rangeMeters]);
 
   React.useEffect(() => {
     load();
@@ -111,7 +113,7 @@ export function PickShopsScreen() {
                 </View>
 
                 <Text variant="bodySm" color={color.neutral.inkMuted}>
-                  {s.businessType.replace("_", " ").toLowerCase()} · {s.distanceKm} km away
+                  {s.businessType.replace("_", " ").toLowerCase()} · {formatShopDistance(s.distanceKm)}
                 </Text>
 
                 <BharosaBadge score={s.bharosa} band={s.band} />
@@ -128,7 +130,7 @@ export function PickShopsScreen() {
             label={selected.length === 0 ? "Pick at least one shop" : `Ask ${selected.length} ${selected.length === 1 ? "shop" : "shops"}`}
             disabled={selected.length === 0}
             onPress={() => {
-              const params = { storeIds: selected, category, rangeKm };
+              const params = { storeIds: selected, category, rangeMeters };
               if (editingBasket) nav.popTo("CreateBasket", params);
               else nav.navigate("CreateBasket", params);
             }}

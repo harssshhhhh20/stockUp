@@ -4,15 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>StockUp Admin</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
-  /* Same tokens as the app, so admin doesn't feel like a different product. */
   :root {
-    --paper:#F5F3EA; --surface:#fff; --surface-2:#ECE8DB;
-    --rule:#DEDACB; --ink:#1C2321; --ink-mid:#4E5852; --ink-low:#686F66;
-    --brand:#0E7C74; --brand-deep:#0A544F; --brand-wash:#E9F5F3;
+    color-scheme:light dark;
+    --paper:#F4F0E5; --surface:#FFFCF5; --surface-2:#EEEAE0;
+    --rule:#D7C9BE; --outline:#94827C; --ink:#362327; --ink-mid:#634F50; --ink-low:#655052;
+    --brand:#654C4F; --brand-deep:#473236; --brand-wash:#E3E8D8;
+    --accent:#CEC075; --on-accent:#362327; --scrim:#36232770;
     --good:#2E9E5B; --good-ink:#1F7A44; --good-wash:#E3F5EA;
     --warn:#D97706; --warn-ink:#9A5B0C; --warn-wash:#FDF0DD;
     --bad:#D6503F;  --bad-ink:#A83A2C;  --bad-wash:#FBE7E5;
@@ -20,34 +18,38 @@
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);
-       font-family:Manrope,system-ui,sans-serif;font-size:15px;line-height:1.6}
-  h1,h2{font-family:"Baloo 2",sans-serif;margin:0}
-  .mono{font-family:"JetBrains Mono",monospace}
-  .wrap{max-width:1080px;margin:0 auto;padding:28px 22px 80px}
+       font:1rem/1.5 system-ui,sans-serif}
+  h1,h2{margin:0;line-height:1.2}
+  h1{font-size:clamp(1.5rem,4vw,2.25rem);letter-spacing:-.035em}
+  .mono{font-family:ui-monospace,monospace}
+  .wrap{max-width:1120px;margin:0 auto;padding:clamp(16px,4vw,38px) clamp(12px,3vw,26px) 64px}
+  .skip-link{position:absolute;inset:8px auto auto 8px;z-index:1;padding:8px 12px;background:var(--surface);
+             color:var(--ink);transform:translateY(calc(-100% - 12px))}
+  .skip-link:focus{transform:none}
 
   header{display:flex;align-items:center;justify-content:space-between;
          padding-bottom:18px;border-bottom:1px solid var(--rule);margin-bottom:24px;gap:16px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:9px}
-  .mark{width:11px;height:11px;border-radius:3px;background:var(--brand)}
-  h1{font-size:22px}
-  .who{font-size:13px;color:var(--ink-low)}
+  .mark{width:14px;height:14px;border-radius:5px;background:var(--brand);box-shadow:inset 0 0 0 4px var(--brand-wash)}
+  .who{font-size:.875rem;color:var(--ink-low);overflow-wrap:anywhere}
 
-  .tabs{display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap}
-  .tab{text-decoration:none;padding:8px 15px;border-radius:99px;border:1px solid var(--rule);
-       background:var(--surface);cursor:pointer;font:inherit;font-size:14px;font-weight:600;color:var(--ink-mid)}
-  .tab[aria-current="page"]{background:var(--brand);border-color:var(--brand);color:#fff}
-  .tab:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  .tabs{display:flex;gap:4px;margin-bottom:20px;flex-wrap:wrap;padding:4px;border:1px solid var(--rule);
+        border-radius:14px;background:var(--surface-2)}
+  .tab{display:inline-flex;align-items:center;justify-content:center;min-height:44px;flex:1 1 auto;text-align:center;
+       text-decoration:none;padding:8px 12px;border-radius:10px;font-weight:650;color:var(--ink-mid)}
+  .tab[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px var(--scrim)}
+  :where(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+  :where(.tab,button.ghost):hover:not(:disabled){background:var(--brand-wash)}
 
-  .card{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;margin-bottom:14px}
-  label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;
-        color:var(--ink-low);font-weight:700;margin-bottom:6px}
-  input,select{width:100%;height:44px;padding:0 12px;border-radius:9px;border:1.5px solid var(--rule);
+  .card{background:var(--surface);border:1px solid var(--rule);border-radius:16px;padding:18px 20px;margin-bottom:14px}
+  label{display:block;font-size:.875rem;color:var(--ink-mid);font-weight:650;margin-bottom:6px}
+  input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--outline);
         background:var(--surface);font:inherit;color:var(--ink)}
-  input:focus,select:focus{outline:none;border-color:var(--brand)}
-  button.primary{height:44px;padding:0 18px;border:0;border-radius:9px;background:var(--brand);
-        color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  input::placeholder{color:var(--ink-low);opacity:1}
+  button.primary{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--accent);
+        color:var(--on-accent);font:inherit;font-weight:700;cursor:pointer}
   button.primary:disabled{opacity:.5;cursor:default}
-  button.ghost{height:34px;padding:0 12px;border:1px solid var(--rule);border-radius:8px;
+  button.ghost{min-height:36px;padding:6px 12px;border:1px solid var(--outline);border-radius:9px;
         background:var(--surface);font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink-mid)}
   button.danger{border-color:var(--bad);color:var(--bad-ink);background:var(--bad-wash)}
   .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
@@ -58,7 +60,9 @@
      color:var(--ink-low);padding:0 12px 9px;border-bottom:1px solid var(--rule)}
   td{padding:11px 12px;border-bottom:1px solid var(--surface-2);vertical-align:middle}
   tr:last-child td{border-bottom:0}
-  .tablewrap{overflow-x:auto}
+  .tablewrap{overflow-x:auto;overscroll-behavior-inline:contain}
+  .tablewrap table{min-width:34rem}
+  td:first-child{overflow-wrap:anywhere}
 
   .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;
         font-size:11.5px;font-weight:700;white-space:nowrap}
@@ -67,7 +71,7 @@
   .p-bad{background:var(--bad-wash);color:var(--bad-ink)}
   .p-info{background:var(--info-wash);color:var(--info-ink)}
 
-  .score{font-family:"JetBrains Mono",monospace;font-weight:700;font-variant-numeric:tabular-nums}
+  .score{font-family:ui-monospace,monospace;font-weight:700;font-variant-numeric:tabular-nums}
   .muted{color:var(--ink-low);font-size:13px}
   .empty{padding:40px 20px;text-align:center;color:var(--ink-low)}
   .err{background:var(--bad-wash);color:var(--bad-ink);padding:10px 14px;border-radius:9px;
@@ -94,14 +98,30 @@
   .outcome{display:grid;grid-template-columns:minmax(112px,1fr) minmax(64px,2fr) auto;align-items:center;gap:12px;margin-top:8px}
   meter{width:100%}
   dialog{max-width:min(460px,calc(100vw - 32px));border:1px solid var(--rule);border-radius:12px;padding:20px;color:var(--ink)}
-  dialog::backdrop{background:#1C232166}
+  dialog{background:var(--surface)}
+  dialog::backdrop{background:var(--scrim)}
   dialog label{margin-top:10px}
   .field-error{min-height:1.6em;color:var(--bad-ink)}
-  button.primary.danger{background:var(--bad-ink);color:white}
-  @media (max-width:480px){.wrap{padding:18px 12px 42px}.card{padding:14px}.row .grow{min-width:150px}}
+  button.primary.danger{background:var(--bad-wash);color:var(--bad-ink);border:1px solid var(--bad-ink)}
+  @media (pointer:coarse){button.ghost,.text-button{min-height:44px}}
+  @media (max-width:480px){
+    .card{padding:14px}.row .grow{min-width:min(150px,100%)}.outcome{gap:6px;grid-template-columns:minmax(0,1fr) minmax(50px,1fr) auto}
+    .tab{flex-basis:calc(50% - 4px)}
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --paper:#21191B;--surface:#2F2427;--surface-2:#3C2E31;
+      --rule:#544549;--outline:#AB9695;--ink:#FFF8ED;--ink-mid:#E1CFC8;--ink-low:#CFBCB6;
+      --brand:#D9B7BB;--brand-deep:#E9CCCF;--brand-wash:#4A363A;--scrim:#160E11AA;
+      --good-ink:#BCE3C8;--good-wash:#233C31;--warn-ink:#F8D9A7;--warn-wash:#473524;
+      --bad:#EDACA4;--bad-ink:#FFBFB5;--bad-wash:#512C31;
+      --info:#91B5E1;--info-ink:#C2D9F5;--info-wash:#28394D;
+    }
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <div class="wrap">
 
   <header>
@@ -112,7 +132,8 @@
     </div>
   </header>
 
-  <div id="err" class="err hidden"></div>
+  <main id="main" tabindex="-1">
+  <div id="err" class="err hidden" role="alert"></div>
 
   <!-- ---------- sign in ---------- -->
   <section id="auth">
@@ -122,22 +143,22 @@
         Admin access only. Your account must already have the ADMIN role.
       </p>
 
-      <div id="step-email">
+      <form id="step-email">
         <label for="email">Email</label>
         <div class="row">
-          <div class="grow"><input id="email" type="email" placeholder="you@example.com" autocomplete="email" /></div>
+          <div class="grow"><input id="email" type="email" placeholder="you@example.com" autocomplete="email" required /></div>
           <button class="primary" id="send-otp">Send code</button>
         </div>
-      </div>
+      </form>
 
-      <div id="step-otp" class="hidden" style="margin-top:14px">
+      <form id="step-otp" class="hidden" style="margin-top:14px">
         <label for="otp">6-digit code</label>
         <div class="row">
-          <div class="grow"><input id="otp" inputmode="numeric" maxlength="6" placeholder="123456" class="mono" /></div>
+          <div class="grow"><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" class="mono" required /></div>
           <button class="primary" id="verify-otp">Sign in</button>
         </div>
         <p class="note">Sent to your email. In console mode it's printed in the server log.</p>
-      </div>
+      </form>
     </div>
   </section>
 
@@ -174,7 +195,7 @@
       </div>
     </div>
     <div class="card" id="table-card">
-      <div class="tablewrap"><table id="table"></table></div>
+      <div class="tablewrap" role="region" aria-label="Results table" tabindex="0"><table id="table"></table></div>
       <div class="empty hidden" id="empty"></div>
       <div class="actions pager hidden" id="pagination">
         <button class="ghost" id="prev">Previous</button><span id="page-label"></span><button class="ghost" id="next">Next</button>
@@ -197,6 +218,7 @@
       </form>
     </dialog>
   </section>
+  </main>
 </div>
 
 <script>
@@ -233,19 +255,24 @@ async function call(path, options = {}) {
 }
 
 // ---- auth ----
-$("send-otp").onclick = async () => {
+$("step-email").onsubmit = async event => {
+  event.preventDefault();
   clearError();
   const email = $("email").value.trim();
   if (!email) return;
+  $("send-otp").disabled = true;
   try {
     await call("/api/v1/auth/request-otp", { method: "POST", body: { email } });
     $("step-otp").classList.remove("hidden");
     $("otp").focus();
   } catch (e) { showError(e.message); }
+  finally { $("send-otp").disabled = false; }
 };
 
-$("verify-otp").onclick = async () => {
+$("step-otp").onsubmit = async event => {
+  event.preventDefault();
   clearError();
+  $("verify-otp").disabled = true;
   try {
     const data = await call("/api/v1/auth/verify-otp", {
       method: "POST",
@@ -254,9 +281,14 @@ $("verify-otp").onclick = async () => {
     setToken(data.accessToken);
     await enterConsole($("email").value.trim());
   } catch (e) { showError(e.message); }
+  finally { $("verify-otp").disabled = false; }
 };
 
 $("signout").onclick = () => { setToken(null); location.reload(); };
+document.querySelector(".skip-link").onclick = event => {
+  event.preventDefault();
+  $("main").focus();
+};
 
 async function enterConsole(email) {
   // Prove the ADMIN role before showing anything, so a non-admin never sees

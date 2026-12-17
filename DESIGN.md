@@ -68,7 +68,7 @@ Clay & Golden Sand is shared across StockUp’s customer and merchant Expo flows
 
 ## Overview
 
-StockUp’s customer home opens with a familiar shopping area and a prominent **Build a basket** action. The basket action sits on a frosted hero, with shop discovery directly below. Photography illustrates the secondary groceries shortcut. The merchant side uses the same typography, colours, and controls with a tighter queue and a clear response deadline. The pickup slip connects the two sides with shop, readiness, deadline, and code.
+StockUp’s customer home opens with a familiar shopping area and a prominent **Build a basket** action. The basket action and grocery photo share a lightly frosted hero, with shop discovery directly below. The merchant side uses the same typography, colours, and controls with a tighter queue and a clear response deadline. The pickup slip connects the two sides with shop, readiness, deadline, and code.
 
 ## Colors
 
@@ -80,11 +80,11 @@ Fraunces is used for display and section headings. DM Sans carries labels, contr
 
 ## Layout
 
-On phones, the pickup area stays at the top and the bottom bar contains four labeled destinations. Updates are available from the header. Use a one-column reading order on phones and keep the grocery entry accessible at larger text sizes. On larger displays, place browsing and discovery side by side. Wide layouts give discovery its own column. Merchant queues and forms keep a readable maximum width. Keep tap targets at 48 logical units where practical and preserve system gestures, safe areas and keyboard clearance.
+On phones, the pickup area stays at the top and the shopper bottom bar includes Home, Shops, Lists, Orders, and Account. Updates are available from the Home header. Use a one-column reading order for the Home hero and map and keep the grocery entry accessible at larger text sizes. Keep the Shops directory, merchant queues, and forms within a readable maximum width. Keep tap targets at 48 logical units where practical and preserve system gestures, safe areas and keyboard clearance.
 
 ## Elevation & Depth
 
-Layer a static sage, clay, and gold gradient beneath translucent cream panels. Carry the same backdrop through launch, all app routes, sheets, and full-screen viewers. Give headers, cards, and data panels a denser cream tint. Keep text fields and action fills opaque. Reserve elevation for actual layered surfaces such as a location sheet. Repeated requests, stores, and replies are rows with stable alignment.
+Set a quiet sage, clay, and gold gradient beneath solid cream content surfaces. Use translucent navigation chrome where the platform supports it, with solid chrome for reduced transparency. Keep text fields and action fills opaque. Repeated requests, stores, and replies are rows with stable alignment.
 
 ## Shapes
 
@@ -94,16 +94,16 @@ Use modest corner radii for controls, image crops, and the single feature panel.
 
 - **Area switcher:** Show the active pickup area, then saved places, current location, address search and map pinning in a dismissible sheet.
 - **Groceries:** Home opens the existing basket builder in the grocery category. Any suggested item is a basket starter. Show orderable information exclusively from existing endpoints.
-- **Discovery:** Use a labeled List/Map switch, visible range, and place and shop markers where coordinates exist. Provide a recovery action for missing location, no results and failed fetches. A range change affects search, with shop availability communicated by text.
+- **Discovery:** Keep the shop map below the Home hero and the list in the Shops tab. Put range controls first on Shops, followed by name, availability, and sorting. Home and Shops share the 100 m, 300 m, 500 m, and 1 km presets and custom distance in meters. Map pins and shop rows open the Bharosa score and basket shortcut.
 - **Basket and comparison:** Keep draft recovery, a visible audience summary, and a single send action. Align offered coverage, partial and missing quantities, optional quote, distance and Bharosa across shop replies.
 - **Merchant queue and reply:** Put actionable requests ahead of metrics. Show remaining response time, use **Accept all** to fill available quantities for review before sending, support per-item states and show only the available quantity input for Partial. Keep any existing quote optional. Preserve submitted, expired and conflict outcomes.
 - **Pickup slip:** Group readiness, deadline, code and directions. Merchant verification and cancellation retain their existing authorization and constraints.
-- **Sign-in:** Use a frosted header and a two-step Email and Code indicator above a single-column form. The plum progress line advances when the code step opens and switches instantly with Reduce Motion. Keep sign-in image-free.
+- **Sign-in:** Use a cream header and a two-step Email and Code indicator above a single-column form. The plum progress line advances when the code step opens and switches instantly with Reduce Motion. Keep sign-in image-free.
 - **Feedback and states:** Use size-matched skeletons, a reachable Retry, plain empty-state copy, accessible inline errors and status cues. Keep previous results visible if a refresh fails. Motion follows platform preferences and never gates the first action.
 - **Onboarding:** Use selectable role rows, collect the contact name and phone, and disclose optional details on demand. Merchant setup separates the shop name from the pickup address and offers location autofill or manual entry.
 - **Merchant home:** Put availability beside the shop name and keep requests and pickups above the expandable performance section. Show unavailable metrics as “Not enough data”.
-- **Bottom navigation:** Use a translucent plum dock with fixed tap targets, visible labels, and a moving selection marker. Keep shopper updates in the Home header and merchant updates in the dock.
-- **Motion:** Use native stack transitions, short tab crossfades, and motion for setup steps and expandable sections. Follow the device’s Reduce Motion setting.
+- **Navigation:** Use a cream bottom bar with labeled tabs and a moving sage selection marker. At wider window sizes, show the same destinations in a sidebar. Keep shopper updates in the Home header and merchant updates in the tab bar.
+- **Motion:** Use native stack transitions, short tab crossfades, and motion for setup steps and expandable sections. The Home hero types and erases its full single-line heading while Home is active. Follow the device’s Reduce Motion setting.
 
 ## Do's and Don'ts
 

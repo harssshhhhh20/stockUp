@@ -9,6 +9,7 @@ import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/TextField";
+import { ShopRangePicker } from "../../components/ShopRangePicker";
 import { useToast } from "../../components/Toast";
 import { BasketApi } from "../../api/endpoints";
 import { BasketItemUnit } from "../../api/types";
@@ -18,6 +19,7 @@ import { contentWidth } from "../../theme/layoutStyles";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { UNITS_FOR, unitLabel } from "../../lib/units";
 import { grocerySuggestions } from "../../lib/grocerySuggestions";
+import { MAX_SHOP_RANGE_METERS } from "../../lib/shopRange";
 
 type Draft = {
   productName: string;
@@ -47,7 +49,7 @@ export function CreateBasketScreen() {
   const [restoredStores, setRestoredStores] = useState<string[]>(EMPTY_STORES);
   const storeIds: string[] = route.params?.storeIds ?? restoredStores;
   const targeted = !!storeIds?.length;
-  const { coords, open } = useShoppingArea();
+  const { coords, open, rangeMeters: shoppingRange } = useShoppingArea();
   const areaKey = coords ? `${coords.latitude},${coords.longitude}` : null;
   const previousArea = useRef(areaKey);
   useEffect(() => {
@@ -58,7 +60,7 @@ export function CreateBasketScreen() {
     previousArea.current = areaKey;
   }, [areaKey, nav]);
   const [items, setItems] = useState<Draft[]>(() => [emptyDraft()]);
-  const [radiusKm, setRadiusKm] = useState<number>(route.params?.rangeKm ?? 3);
+  const [rangeMeters, setRangeMeters] = useState<number>(route.params?.rangeMeters ?? shoppingRange);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,7 +87,10 @@ export function CreateBasketScreen() {
         const draft = JSON.parse(raw);
         if (!Array.isArray(draft.items) || !draft.items.length || draft.category !== category) return;
         setItems(draft.items);
-        setRadiusKm(params?.rangeKm ?? draft.radiusKm ?? 3);
+        const savedRange = draft.rangeMeters ?? Math.round(draft.radiusKm * 1000);
+        if (Number.isInteger(savedRange) && savedRange > 0 && savedRange <= MAX_SHOP_RANGE_METERS) {
+          setRangeMeters(params?.rangeMeters ?? savedRange);
+        }
         setRestoredStores(draft.storeIds ?? []);
         if (!currentDraft) {
           await AsyncStorage.setItem(storageKey, raw);
@@ -98,9 +103,9 @@ export function CreateBasketScreen() {
   }, [legacyStorageKey, storageKey]);
   useEffect(() => {
     if (!loaded || sent.current) return;
-    const snapshot = JSON.stringify({ items, category, radiusKm, storeIds });
+    const snapshot = JSON.stringify({ items, category, rangeMeters, storeIds });
     writes.current = writes.current.then(()=>AsyncStorage.setItem(storageKey,snapshot)).catch(()=>setError("Couldn’t save the draft on this device."));
-  }, [items, radiusKm, storeIds, loaded, storageKey]);
+  }, [items, rangeMeters, storeIds, loaded, storageKey]);
 
   const valid = loaded && !!coords && items.some((item) => item.productName.trim());
 
@@ -146,7 +151,7 @@ export function CreateBasketScreen() {
           : {
               category,
               targetMode: "NEARBY",
-              searchRadiusMeters: radiusKm * 1000,
+              searchRadiusMeters: rangeMeters,
               basketLatitude: coords.latitude,
               basketLongitude: coords.longitude,
               items: payloadItems,
@@ -168,7 +173,9 @@ export function CreateBasketScreen() {
   }
 
   const count = items.filter(item => item.productName.trim()).length;
-  const audience = targeted ? `${storeIds.length} ${storeIds.length === 1 ? "shop" : "shops"}` : "nearby shops";
+  const targetShop = route.params?.targetShop as { id: string; name: string } | undefined;
+  const namedShop = storeIds.length === 1 && targetShop?.id === storeIds[0] ? targetShop.name : undefined;
+  const audience = namedShop ?? (targeted ? `${storeIds.length} ${storeIds.length === 1 ? "shop" : "shops"}` : "nearby shops");
   const suggestions = suggestionRow === null
     ? []
     : grocerySuggestions(items[suggestionRow]?.productName ?? "");
@@ -236,8 +243,8 @@ export function CreateBasketScreen() {
           {coords && <Text>{[coords.label, coords.address].filter(Boolean).join(" · ") || "Address unavailable"}</Text>}
           <Button variant="secondary" label={coords ? "Change location" : "Choose location"} onPress={open}/>
           <Text variant="caption">{targeted ? "Selected shops" : "Search radius"}</Text>
-          {!targeted && <View style={styles.wrap}>{[1,3,5,10].map(km=><Pressable accessibilityRole="button" accessibilityState={{ selected: km === radiusKm }} key={km} onPress={()=>setRadiusKm(km)} style={[styles.chip,km===radiusKm && styles.selected]}><Text>{km} km</Text></Pressable>)}</View>}
-          <Button variant="ghost" label={targeted ? `Change ${storeIds.length} selected ${storeIds.length === 1 ? "shop" : "shops"}` : "Pick shops instead"} onPress={()=>nav.navigate("PickShops",{selected:storeIds,category,editingBasket:true,rangeKm:radiusKm})}/>
+          {!targeted && <ShopRangePicker meters={rangeMeters} onChange={setRangeMeters} />}
+          <Button variant="ghost" label={targeted ? `Change ${storeIds.length} selected ${storeIds.length === 1 ? "shop" : "shops"}` : "Pick shops instead"} onPress={()=>nav.navigate("PickShops",{selected:storeIds,category,editingBasket:true,rangeMeters})}/>
           {targeted && <Button variant="ghost" label="Use nearby shops instead" onPress={()=>{setRestoredStores([]);nav.setParams({storeIds:[]});}}/>}
         </Card>
       </ScrollView>
@@ -259,7 +266,7 @@ const styles = StyleSheet.create({
   suggestionLabel:{paddingHorizontal:spacing.sm,paddingTop:spacing.xs},
   suggestion:{minHeight:44,justifyContent:"center",paddingHorizontal:spacing.sm,paddingVertical:spacing.xs,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.neutral.border},
   unit:{paddingHorizontal:10,minHeight:44,justifyContent:"center",borderRadius:radius.md},
-  selected:{backgroundColor:color.brand[100]},chip:{minHeight:44,paddingHorizontal:12,justifyContent:"center",borderRadius:radius.md},
+  selected:{backgroundColor:color.brand[100]},
   link:{minHeight:44,justifyContent:"center",paddingHorizontal:4},
   footer:{paddingHorizontal:spacing.md,paddingTop:8,gap:4,borderTopWidth:1,borderColor:color.neutral.border,backgroundColor:frost.header}
 });

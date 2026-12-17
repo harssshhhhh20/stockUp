@@ -4,19 +4,21 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { TabIcon } from "./TabIcon";
 import { color, font, frost, radius, spacing } from "../theme/tokens";
 import { useMotionEnabled } from "../theme/motion";
+import { useOpaqueMaterials } from "../theme/materials";
 
 const markerInset = 4;
 
-export function StockUpTabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
+export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar }: BottomTabBarProps & { sidebar: boolean }) {
   const customer = state.routes.some(route => route.name === "Home");
   const routes = customer ? state.routes.filter(route => route.name !== "Updates") : state.routes;
   const activeKey = state.routes[state.index]?.key;
   const activeIndex = routes.findIndex(route => route.key === activeKey);
   const [barWidth, setBarWidth] = useState(0);
-  const slotWidth = barWidth / routes.length;
+  const slotWidth = sidebar ? 0 : barWidth / routes.length;
   const markerOffset = useRef(new Animated.Value(0)).current;
   const previous = useRef({ slotWidth: 0, activeIndex: -1 });
   const motion = useMotionEnabled();
+  const opaque = useOpaqueMaterials();
 
   useLayoutEffect(() => {
     const last = previous.current;
@@ -39,16 +41,17 @@ export function StockUpTabBar({ state, descriptors, navigation, insets }: Bottom
 
   return (
     <View style={[
-      styles.frame,
-      {
+      sidebar ? styles.sidebarFrame : styles.frame,
+      sidebar ? { paddingTop: insets.top + spacing.md } : {
         paddingLeft: insets.left + spacing.sm,
         paddingRight: insets.right + spacing.sm,
         paddingBottom: Math.max(spacing.xs, insets.bottom),
       },
     ]}>
       <View accessibilityRole="tablist" accessibilityLabel={customer ? "Shopping navigation" : "Shop navigation"}
-        onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
-        style={styles.dock}>
+        onLayout={(event) => setBarWidth(event.nativeEvent.layout.width - 2)}
+        style={[styles.dock, sidebar && styles.sidebar,
+          { backgroundColor: opaque || sidebar ? color.neutral.surface : frost.chrome }]}>
         {activeIndex >= 0 && slotWidth > 0 && (
           <Animated.View pointerEvents="none" testID="stockup-tab-indicator"
             style={[styles.marker, { width: slotWidth - markerInset * 2, transform: [{ translateX: markerOffset }] }]}>
@@ -72,16 +75,17 @@ export function StockUpTabBar({ state, descriptors, navigation, insets }: Bottom
                 if (!selected && !event.defaultPrevented) navigation.navigate(route.name, route.params);
               }}
               onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
-              style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
-              {selected && slotWidth === 0 && (
+              style={({ pressed }) => [styles.item, sidebar && styles.sidebarItem,
+                sidebar && selected && styles.selectedSidebarItem, pressed && styles.pressed]}>
+              {selected && slotWidth === 0 && !sidebar && (
                 <View pointerEvents="none" style={[styles.marker, styles.initialMarker]}>
                   <View style={styles.tick} />
                 </View>
               )}
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <TabIcon route={route.name} focused={selected} color={selected ? color.marigold[400] : color.brand[100]} />
+                <TabIcon route={route.name} focused={selected} color={selected ? color.brand[700] : color.neutral.inkMuted} />
               </View>
-              <Text style={[styles.label, selected && styles.activeLabel]}>{label}</Text>
+              <Text style={[styles.label, sidebar && styles.sidebarLabel, selected && styles.activeLabel]}>{label}</Text>
             </Pressable>
           );
         })}
@@ -92,24 +96,31 @@ export function StockUpTabBar({ state, descriptors, navigation, insets }: Bottom
 
 const styles = StyleSheet.create({
   frame: { paddingTop: spacing.xxs },
+  sidebarFrame: { width: 164, paddingHorizontal: spacing.xs, borderRightWidth: 1,
+    borderRightColor: color.neutral.border, backgroundColor: color.neutral.surface },
   dock: {
     width: "100%", maxWidth: 480, alignSelf: "center", flexDirection: "row",
-    backgroundColor: frost.dock, borderRadius: radius.lg,
+    borderRadius: radius.lg, borderWidth: 1, borderColor: frost.edge,
     paddingVertical: markerInset,
   },
+  sidebar: { flexDirection: "column", gap: spacing.xxs, borderWidth: 0 },
   marker: {
     position: "absolute", left: markerInset, top: markerInset, bottom: markerInset,
     borderRadius: radius.md, backgroundColor: frost.selection,
     alignItems: "center", justifyContent: "flex-end", paddingBottom: 3,
   },
   initialMarker: { right: markerInset, top: 0, bottom: 0 },
-  tick: { width: 14, height: 2, borderRadius: 1, backgroundColor: color.marigold[400] },
+  tick: { width: 14, height: 2, borderRadius: 1, backgroundColor: color.brand[600] },
   item: {
     flex: 1, minWidth: 0, minHeight: 57, alignItems: "center",
     justifyContent: "center", gap: 3, paddingTop: 5, paddingBottom: 9, paddingHorizontal: 2,
     borderRadius: radius.md,
   },
+  sidebarItem: { flex: 0, flexDirection: "row", justifyContent: "flex-start", minHeight: 52,
+    gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  selectedSidebarItem: { backgroundColor: frost.selection },
   pressed: { opacity: 0.75 },
-  label: { fontFamily: font.body.semibold, color: color.brand[100], fontSize: 11, textAlign: "center" },
-  activeLabel: { fontFamily: font.body.bold, color: color.marigold[400] },
+  label: { fontFamily: font.body.semibold, color: color.neutral.inkMuted, fontSize: 11, textAlign: "center" },
+  sidebarLabel: { flexShrink: 1, fontSize: 14, textAlign: "left" },
+  activeLabel: { fontFamily: font.body.bold, color: color.brand[700] },
 });

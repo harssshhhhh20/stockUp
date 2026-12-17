@@ -4,6 +4,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  View,
   ViewStyle,
 } from "react-native";
 import { color, font, radius, spacing } from "../theme/tokens";
@@ -47,10 +48,12 @@ export function Button({
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator color={labelStyles[variant].color} />
-      ) : (
-        <Text style={[styles.label, labelStyles[variant]]}>{label}</Text>
+      <Text style={[styles.label, labelStyles[variant], loading && styles.loadingLabel]}>{label}</Text>
+      {loading && (
+        <View style={styles.spinner} pointerEvents="none" accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants">
+          <ActivityIndicator color={labelStyles[variant].color} />
+        </View>
       )}
     </Pressable>
   );
@@ -60,7 +63,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 50,
     paddingVertical: 10,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.lg,
@@ -69,8 +72,12 @@ const styles = StyleSheet.create({
     textAlign: "center",
     flexShrink: 1,
     fontFamily: font.body.bold,
-    fontSize: 15,
+    fontSize: 16,
+    lineHeight: 21,
+    includeFontPadding: false,
   },
+  loadingLabel: { opacity: 0 },
+  spinner: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   pressed: {
     opacity: 0.85,
   },
@@ -84,8 +91,8 @@ const variantStyles: Record<Variant, ViewStyle> = {
   basket: { backgroundColor: color.marigold[400] },
   secondary: {
     backgroundColor: color.neutral.surface,
-    borderWidth: 1.5,
-    borderColor: color.brand[500],
+    borderWidth: 1,
+    borderColor: color.neutral.borderStrong,
   },
   ghost: { backgroundColor: "transparent" },
   danger: { backgroundColor: color.status.urgent.base },

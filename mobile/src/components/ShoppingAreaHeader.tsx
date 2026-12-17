@@ -5,17 +5,20 @@ import Svg, { Path } from "react-native-svg";
 import { useShoppingArea } from "../state/ShoppingArea";
 import { homeColor as color, homeFont as font } from "../theme/customerHome";
 import { frost } from "../theme/tokens";
+import { useOpaqueMaterials } from "../theme/materials";
 import { Logo } from "./Logo";
 import { TabIcon } from "./TabIcon";
 
 export function ShoppingAreaHeader({ onUpdates }: { onUpdates: () => void }) {
   const { coords, open, loading } = useShoppingArea();
   const insets = useSafeAreaInsets();
+  const opaque = useOpaqueMaterials();
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 360;
   const stacked = fontScale >= 1.35;
   const address = coords?.address || (coords ? "Address unavailable" : loading ? "Loading area…" : "Choose an area");
-  const summary = coords?.label ? [coords.label, coords.address?.split(",")[0]].filter(Boolean).join(" · ") : address;
+  const street = coords?.address?.split(",")[0].trim();
+  const summary = [coords?.label, street].filter(Boolean).join(" · ") || address;
   const updates = (
     <Pressable accessibilityRole="button" accessibilityLabel="Updates" onPress={onUpdates}
       style={({ pressed }) => [styles.updates, pressed && styles.pressed]}>
@@ -24,7 +27,8 @@ export function ShoppingAreaHeader({ onUpdates }: { onUpdates: () => void }) {
   );
   return (
     <View style={[styles.shell, { paddingTop: insets.top }]}>
-      <View style={[styles.row, compact && styles.compactRow, stacked && styles.stacked]}>
+      <View style={[styles.row, { backgroundColor: opaque ? color.white : frost.chrome },
+        compact && styles.compactRow, stacked && styles.stacked]}>
         <View style={styles.brand}>
           <Logo size={compact ? 28 : 32} />
           <Text numberOfLines={1} style={[styles.brandText, compact && styles.compactBrandText]}>StockUp</Text>
@@ -47,8 +51,8 @@ export function ShoppingAreaHeader({ onUpdates }: { onUpdates: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  shell: { flexShrink: 0, paddingHorizontal: 14 },
-  row: { width: "100%", maxWidth: 1156, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: frost.header, borderWidth: 1, borderColor: frost.edge },
+  shell: { flexShrink: 0, paddingHorizontal: 14, paddingBottom: 8 },
+  row: { width: "100%", maxWidth: 1156, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: frost.edge },
   compactRow: { paddingHorizontal: 7, gap: 5 },
   stacked: { flexWrap: "wrap", justifyContent: "space-between", rowGap: 4 },
   brand: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 0 },

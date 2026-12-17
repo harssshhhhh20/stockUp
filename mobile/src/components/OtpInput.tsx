@@ -25,6 +25,7 @@ export function OtpInput({ value, onChange, length = 6, autoFocus = false, edita
       editable={editable}
       placeholder={"–".repeat(length)}
       placeholderTextColor={color.neutral.inkFaint}
+      selectionColor={color.brand[500]}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, length))}
@@ -41,7 +42,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderWidth: 1,
     borderColor: color.neutral.borderStrong,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     backgroundColor: color.neutral.surface,
     color: color.neutral.ink,
     fontFamily: font.mono.bold,

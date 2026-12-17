@@ -4,6 +4,7 @@ import { type Coords, useLocation } from "./useLocation";
 import { useAuth } from "./AuthContext";
 import { AreaSheet } from "../components/AreaSheet";
 import { readableAddress, samePoint } from "../lib/placeAddress";
+import { DEFAULT_SHOP_RANGE_METERS } from "../lib/shopRange";
 
 export type Place = Coords & { address: string; label?: string; source?: "gps" | "map" | "search" };
 type Places = { selected: Place | null; saved: Place[] };
@@ -17,6 +18,8 @@ const Context = createContext({
   requestDevice: async (): Promise<Coords | null> => null,
   open: () => {},
   loading: true,
+  rangeMeters: DEFAULT_SHOP_RANGE_METERS,
+  setRangeMeters: (_meters: number) => {},
 });
 export const useShoppingArea = () => useContext(Context);
 
@@ -31,6 +34,7 @@ function AreaState({ account, children }: { account: string; children: React.Rea
   const [places, setPlaces] = useState<Places>(empty);
   const [loading, setLoading] = useState(true);
   const [visible, setVisible] = useState(false);
+  const [rangeMeters, setRangeMeters] = useState(DEFAULT_SHOP_RANGE_METERS);
   const key = "stockup.places." + account;
   useEffect(() => {
     let active = true;
@@ -65,7 +69,8 @@ function AreaState({ account, children }: { account: string; children: React.Rea
     await AsyncStorage.setItem(key, JSON.stringify(next));
     setPlaces(next);
   }
-  return <Context.Provider value={{ coords: places.selected, deviceCoords: gps.coords, requestDevice: gps.request, open, loading }}>
+  return <Context.Provider value={{ coords: places.selected, deviceCoords: gps.coords, requestDevice: gps.request,
+    open, loading, rangeMeters, setRangeMeters }}>
     {children}
     {visible && !loading && <AreaSheet places={places} select={select} remove={remove} requestDevice={gps.request} close={() => setVisible(false)} />}
   </Context.Provider>;

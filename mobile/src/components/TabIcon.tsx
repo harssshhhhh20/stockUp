@@ -39,6 +39,10 @@ export function TabIcon({
         </>
       ) : null}
 
+      {route === "Shops" && (
+        <Path d="M4 9 6 4.5h12L20 9v2a2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0V9Zm1 4v6.5h14V13m-9 6.5v-4h4v4M4 9h16" {...common} />
+      )}
+
       {route === "Lists" || route === "Requests" ? (
         <>
           <Path d="M4.5 8h15l-1.4 10.2a2 2 0 0 1-2 1.8H7.9a2 2 0 0 1-2-1.8L4.5 8Z" {...common} />

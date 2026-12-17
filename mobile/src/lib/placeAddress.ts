@@ -14,6 +14,10 @@ export function samePoint(a: Coords | null, b: Coords | null) {
     && Math.abs(((a.longitude - b.longitude + 540) % 360) - 180) < 0.00001;
 }
 
+export function formatShopDistance(distanceKm: number) {
+  return distanceKm < 0.1 ? "Within 100 m" : `${distanceKm} km`;
+}
+
 export function distanceFrom(origin: Coords, destination: Coords) {
   const radians = Math.PI / 180;
   const deltaLat = (destination.latitude - origin.latitude) * radians;

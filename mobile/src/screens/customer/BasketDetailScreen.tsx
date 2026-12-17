@@ -18,6 +18,7 @@ import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { ApiError } from "../../api/client";
 import { unitLabel } from "../../lib/units";
+import { formatShopDistance } from "../../lib/placeAddress";
 
 export function BasketDetailScreen() {
   const nav = useNavigation<any>();
@@ -192,7 +193,7 @@ export function BasketDetailScreen() {
                   <Card key={offer.merchantOfferId} style={styles.offerSection}>
                     <View style={styles.rowBetween}>
                       <Text variant="h3" style={{flex:1,minWidth:0}}>{offer.storeName}</Text>
-                      {Number.isFinite(offer.distanceKm) && <Text variant="bodySm">{offer.distanceKm} km</Text>}
+                      {Number.isFinite(offer.distanceKm) && <Text variant="bodySm">{formatShopDistance(offer.distanceKm)}</Text>}
                       {offer.status === "RESERVED" ? (
                         <StatusPill status="positive" label="Reserved" />
                       ) : null}

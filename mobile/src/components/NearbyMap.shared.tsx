@@ -11,7 +11,7 @@ export type MapProps = {
   deviceCoords?: Coords | null;
   center?: Coords | null;
   stores: NearbyStore[];
-  rangeKm: number;
+  rangeMeters: number;
   onShopPress: (store: NearbyStore) => void;
 };
 
@@ -20,10 +20,11 @@ export const hasShopCoordinates = (store: NearbyStore): store is NearbyStore & C
 
 export const deviceTint = color.status.info.strong;
 export const areaTint = color.brand[700];
+const rangeFillOpacity = 0.08;
 export const rangeCircle = {
   stroke: color.status.info.base,
-  fill: "rgba(59, 110, 165, 0.15)",
-  fillOpacity: 0.15,
+  fill: `rgba(59, 110, 165, ${rangeFillOpacity})`,
+  fillOpacity: rangeFillOpacity,
   strokeWidth: 2,
 };
 
@@ -36,7 +37,8 @@ export function ShopPin({ paused }: { paused?: boolean }) {
   </View>;
 }
 
-export function PlaceDot({ current }: { current: boolean }) {
+export function PlaceDot({ current, sharedWithShop = false }: { current: boolean; sharedWithShop?: boolean }) {
+  if (sharedWithShop) return <View style={mapStyles.deviceRing} />;
   return <View style={[mapStyles.pin, { backgroundColor: current ? deviceTint : color.marigold[400] }]}>
     <Svg width={20} height={20} viewBox="0 0 24 24">
       {current ? <>
@@ -59,7 +61,8 @@ export function sameSpot(area: Coords, device?: Coords | null) {
 }
 
 export const mapStyles = StyleSheet.create({
-  wrap: { height: 248, borderRadius: radius.lg, overflow: "hidden", borderWidth: 1, borderColor: color.neutral.border, backgroundColor: color.brand[50] },
+  wrap: { height: 285, overflow: "hidden", backgroundColor: color.brand[50] },
   placeholder: { alignItems: "center", justifyContent: "center", padding: 16 },
   pin: { width: 31, height: 31, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "white" },
+  deviceRing: { width: 45, height: 45, borderRadius: 23, borderWidth: 3, borderColor: deviceTint, backgroundColor: "rgba(255,255,255,0.72)" },
 });

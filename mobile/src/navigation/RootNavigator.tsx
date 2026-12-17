@@ -1,5 +1,5 @@
 import React from "react";
-import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { NavigationContainer, DefaultTheme, useNavigationContainerRef, CommonActions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -26,6 +26,7 @@ import { BecomeMerchantScreen } from "../screens/onboarding/BecomeMerchantScreen
 import { ChooseRoleScreen } from "../screens/onboarding/ChooseRoleScreen";
 import { CompleteProfileScreen } from "../screens/onboarding/CompleteProfileScreen";
 import { HomeScreen } from "../screens/customer/HomeScreen";
+import { ShopsScreen } from "../screens/customer/ShopsScreen";
 import { MerchantHomeScreen } from "../screens/merchant/MerchantHomeScreen";
 import { StockUpTabBar } from "../components/StockUpTabBar";
 import { FrostedBackdrop, FrostedScreen } from "../components/FrostedScreen";
@@ -49,25 +50,29 @@ const navTheme = {
 
 function Tabs() {
   const { mode, merchantProfile, store } = useAuth();
+  const { width } = useWindowDimensions();
   const motion = useMotionEnabled();
   const isMerchant = mode === "merchant" && !!merchantProfile && !!store;
+  const sidebar = width >= 960;
 
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
+        tabBarPosition: sidebar ? "left" : "bottom",
         sceneStyle: { backgroundColor: "transparent" },
         // A zero-duration fade keeps retained web tabs transparent when unfocused.
         animation: motion || Platform.OS === "web" ? "fade" : "none",
         transitionSpec: { animation: "timing", config: { duration: motion ? 180 : 0 } },
       }}
-      tabBar={props => <StockUpTabBar {...props} />}
+      tabBar={props => <StockUpTabBar {...props} sidebar={sidebar} />}
     >
       {isMerchant ? (
         <Tab.Screen name="Shop" component={MerchantHomeScreen} />
       ) : (
         <Tab.Screen name="Home" component={HomeScreen} />
       )}
+      {!isMerchant && <Tab.Screen name="Shops" component={ShopsScreen} />}
       {isMerchant ? (
         <Tab.Screen name="Requests" component={RequestsScreen} />
       ) : (

@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -17,6 +17,13 @@ import { RootNavigator } from "./src/navigation/RootNavigator";
 import { LaunchAnimation } from "./src/components/LaunchAnimation";
 import { color } from "./src/theme/tokens";
 
+const webFocusStyles = `
+  :is(a, button, input, textarea, select, [role="button"], [role="tab"], [tabindex="0"]):focus-visible {
+    outline: 2px solid ${color.brand[600]};
+    outline-offset: 2px;
+  }
+`;
+
 export default function App() {
   const [fontsLoaded] = useFonts({
     JetBrainsMono_500Medium,
@@ -30,6 +37,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      {Platform.OS === "web" && React.createElement("style", null, webFocusStyles)}
       <SafeAreaView edges={["left", "right"]} style={styles.screen}>
         {fontsLoaded && <ToastProvider>
           <AuthProvider>
