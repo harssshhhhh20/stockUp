@@ -25,6 +25,7 @@ import com.stockup.backend.domain.reservation.event.ReservationEventType;
 import com.stockup.backend.domain.reservation.exception.*;
 import com.stockup.backend.domain.reservation.mapper.ReservationMapper;
 import com.stockup.backend.domain.reservation.otp.ReservationOtpGenerator;
+import com.stockup.backend.infrastructure.cache.redis.PickupAttemptLimiter;
 import com.stockup.backend.domain.reservation.repository.ReservationRepository;
 import com.stockup.backend.domain.reservation.service.ReservationService;
 import com.stockup.backend.domain.store.entity.Store;
@@ -49,6 +50,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final MerchantOfferRepository merchantOfferRepository;
     private final ReservationMapper reservationMapper;
     private final ReservationOtpGenerator reservationOtpGenerator;
+    private final PickupAttemptLimiter pickupAttempts;
     private final CurrentUserService currentUserService;
     private final MerchantRepository merchantRepository;
     private final com.stockup.backend.domain.user.repository.UserRepository userRepository;
@@ -155,7 +157,7 @@ public class ReservationServiceImpl implements ReservationService {
                 reservation.getCustomer(),
                 NotificationType.RESERVATION_ACTIVATED,
                 "Your reservation is active",
-                "Your OTP is " + otp + ". Show it to the merchant to collect your order.",
+                "Open your reservation to see the pickup code to show the merchant.",
                 reservation.getId()
         );
     }
@@ -239,7 +241,7 @@ public class ReservationServiceImpl implements ReservationService {
         Merchant merchant = merchantRepository.findByUser(currentUser)
                 .orElseThrow(() -> new MerchantNotFoundException());
         reservation.validateMerchant(merchant);
-
+        if (reservation.getStatus() == ReservationStatus.ACTIVE) pickupAttempts.checkAndRecord(reservationId);
 
         reservation.complete(request.otp());
 

@@ -12,7 +12,6 @@ import org.springframework.http.HttpStatus;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,18 +38,12 @@ class OtpServiceImplTest {
             }
 
             @Override
-            public Optional<String> get(String email) {
-                return Optional.ofNullable(store.get(email));
-            }
-
-            @Override
-            public void delete(String email) {
+            public Verification consume(String email, String otp) {
+                String value = store.get(email);
+                if (value == null) return Verification.EXPIRED;
+                if (!value.equals(otp)) return Verification.INCORRECT;
                 store.remove(email);
-            }
-
-            @Override
-            public boolean exists(String email) {
-                return store.containsKey(email);
+                return Verification.ACCEPTED;
             }
         };
 
@@ -65,15 +58,7 @@ class OtpServiceImplTest {
             }
         };
 
-        OtpRateLimiter noopLimiter = new OtpRateLimiter() {
-            @Override
-            public void checkAndRecord(String email) {
-            }
-
-            @Override
-            public void clear(String email) {
-            }
-        };
+        OtpRateLimiter noopLimiter = email -> {};
 
         otpService = new OtpServiceImpl(otpStore, generator, emailService, noopLimiter);
     }

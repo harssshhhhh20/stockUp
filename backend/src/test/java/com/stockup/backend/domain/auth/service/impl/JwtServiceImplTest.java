@@ -1,6 +1,8 @@
 package com.stockup.backend.domain.auth.service.impl;
 
 import com.stockup.backend.common.config.properties.AppProperties;
+import com.stockup.backend.domain.auth.service.JwtService.Purpose;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -28,11 +30,18 @@ class JwtServiceImplTest {
 
         var user = new com.stockup.backend.domain.user.entity.User("abc@gmail.com");
         org.springframework.test.util.ReflectionTestUtils.setField(user, "id", java.util.UUID.randomUUID());
-        String token = jwtService.generateAccessToken(user);
+        UUID sessionId = UUID.randomUUID();
+        String token = jwtService.issue(user, sessionId, Purpose.ACCESS);
 
         assertNotNull(token);
-        assertTrue(jwtService.isTokenValid(token));
-        assertEquals("abc@gmail.com", jwtService.extractEmail(token));
+        var credential = jwtService.validate(token, Purpose.ACCESS);
+        assertNotNull(credential);
+        assertEquals("abc@gmail.com", credential.email());
+        assertEquals(sessionId, credential.sessionId());
+        assertNull(jwtService.validate(token, Purpose.REFRESH));
+        assertNull(jwtService.validate(token, Purpose.ADMIN_MFA));
+        assertNull(jwtService.validate(jwtService.issue(user, sessionId, Purpose.REFRESH), Purpose.ACCESS));
+        assertNull(jwtService.validate(jwtService.issue(user, sessionId, Purpose.ADMIN_MFA), Purpose.ACCESS));
     }
 
     @Test
@@ -40,6 +49,6 @@ class JwtServiceImplTest {
 
         String invalidToken = "invalid.jwt.token";
 
-        assertFalse(jwtService.isTokenValid(invalidToken));
+        assertNull(jwtService.validate(invalidToken, Purpose.ACCESS));
     }
 }

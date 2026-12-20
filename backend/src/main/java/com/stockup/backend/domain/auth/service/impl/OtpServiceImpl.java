@@ -44,14 +44,10 @@ public class OtpServiceImpl implements OtpService {
     @Override
     public void verifyOtp(String email, String otp) {
 
-        String storedOtp = otpStore.get(email)
-                .orElseThrow(OtpExpiredException::new);
-
-        if (!storedOtp.equals(otp)) {
-            throw new InvalidOtpException();
+        switch (otpStore.consume(email, otp)) {
+            case EXPIRED -> throw new OtpExpiredException();
+            case INCORRECT -> throw new InvalidOtpException();
+            case ACCEPTED -> { }
         }
-
-        otpStore.delete(email);
-        otpRateLimiter.clear(email);
     }
 }

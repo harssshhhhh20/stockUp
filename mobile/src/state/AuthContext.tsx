@@ -5,6 +5,7 @@ import {
   api,
   clearTokens,
   getAccessToken,
+  logout,
   setSessionExpiredHandler,
   setTokens,
 } from "../api/client";
@@ -109,7 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    await clearTokens();
+    await logout();
     setProfile(null);
     setStore(null);
   }, []);

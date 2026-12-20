@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { ApiResponse } from "./types";
 
 // Web preview & iOS Simulator can both reach the Mac's own localhost directly.
@@ -9,26 +11,67 @@ export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost
 /** How long any single request may hang before we call it unreachable. */
 const REQUEST_TIMEOUT_MS = 20_000;
 
-const ACCESS_TOKEN_KEY = "stockup.accessToken";
-const REFRESH_TOKEN_KEY = "stockup.refreshToken";
+const SESSION_KEY = "stockup.session";
+const LEGACY_KEYS = ["stockup.accessToken", "stockup.refreshToken"];
+type Session = { accessToken: string; refreshToken: string };
+
+let webSession: Session | null = null;
+let legacyCleanup: Promise<void> | undefined;
+let revision = 0;
+let writes = Promise.resolve();
+
+function writeSession(action: () => Promise<void>) {
+  const next = writes.then(action);
+  writes = next.catch(() => {});
+  return next;
+}
+
+async function readSession(): Promise<Session | null> {
+  await writes;
+  // Pre-upgrade credentials are intentionally retired on the server.
+  await (legacyCleanup ??= AsyncStorage.multiRemove(LEGACY_KEYS).catch(error => {
+    legacyCleanup = undefined;
+    throw error;
+  }));
+  if (Platform.OS === "web") return webSession;
+  const stored = await SecureStore.getItemAsync(SESSION_KEY);
+  return stored ? JSON.parse(stored) as Session : null;
+}
+
+async function saveSession(session: Session | null) {
+  if (Platform.OS === "web") {
+    webSession = session;
+  } else if (session) {
+    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session), {
+      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+    });
+  } else {
+    await SecureStore.deleteItemAsync(SESSION_KEY);
+  }
+}
 
 export async function getAccessToken() {
-  return AsyncStorage.getItem(ACCESS_TOKEN_KEY);
+  return (await readSession())?.accessToken ?? null;
 }
 
-export async function setTokens(accessToken: string, refreshToken: string) {
-  await AsyncStorage.multiSet([
-    [ACCESS_TOKEN_KEY, accessToken],
-    [REFRESH_TOKEN_KEY, refreshToken],
-  ]);
+export function setTokens(accessToken: string, refreshToken: string) {
+  revision++;
+  return writeSession(() => saveSession({ accessToken, refreshToken }));
 }
 
-export async function getRefreshToken() {
-  return AsyncStorage.getItem(REFRESH_TOKEN_KEY);
+export function clearTokens() {
+  revision++;
+  return writeSession(() => saveSession(null));
 }
 
-export async function clearTokens() {
-  await AsyncStorage.multiRemove([ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY]);
+export async function logout() {
+  const session = await readSession();
+  if (session) {
+    await request<void>("/api/v1/auth/logout", {
+      method: "POST", auth: false, body: { refreshToken: session.refreshToken },
+    });
+  }
+  await clearTokens();
 }
 
 export class ApiError extends Error {
@@ -56,39 +99,33 @@ type RequestOptions = {
  * back 401 mid-session. We refresh once, transparently, and replay the request.
  * Concurrent 401s share a single refresh so we don't stampede the endpoint.
  */
-let refreshInFlight: Promise<string | null> | null = null;
+let refreshInFlight: { revision: number; promise: Promise<string | null> } | undefined;
 
-async function refreshAccessToken(): Promise<string | null> {
-  if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      try {
-        const stored = await getRefreshToken();
-        if (!stored) return null;
+function refreshAccessToken(sessionRevision: number): Promise<string | null> {
+  if (refreshInFlight?.revision === sessionRevision) return refreshInFlight.promise;
+  const promise = (async () => {
+    const stored = await readSession();
+    if (!stored || revision !== sessionRevision) return null;
 
-        const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refreshToken: stored }),
-        });
+    let token: string;
+    try {
+      token = await request<string>("/api/v1/auth/refresh", {
+        method: "POST", auth: false, body: { refreshToken: stored.refreshToken },
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return null;
+      throw error;
+    }
 
-        if (!response.ok) return null;
-
-        const payload: ApiResponse<string> = await response.json();
-        if (!payload?.success || !payload.data) return null;
-
-        await AsyncStorage.setItem(ACCESS_TOKEN_KEY, payload.data);
-        return payload.data;
-      } catch {
-        return null;
-      } finally {
-        // Let the next 401 start a fresh attempt.
-        setTimeout(() => {
-          refreshInFlight = null;
-        }, 0);
-      }
-    })();
-  }
-  return refreshInFlight;
+    await writeSession(async () => {
+      if (revision === sessionRevision) await saveSession({ ...stored, accessToken: token });
+    });
+    return revision === sessionRevision ? token : null;
+  })().finally(() => {
+    if (refreshInFlight?.promise === promise) refreshInFlight = undefined;
+  });
+  refreshInFlight = { revision: sessionRevision, promise };
+  return promise;
 }
 
 /** Notifies the app when the session is truly gone so it can show sign-in. */
@@ -142,19 +179,22 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     }
   }
 
-  let token = auth ? await getAccessToken() : null;
+  const sessionRevision = revision;
+  const token = auth ? await getAccessToken() : null;
   let { response, payload } = await send(token);
 
-  if (response.status === 401 && auth) {
-    const fresh = await refreshAccessToken();
+  if (response.status === 401 && auth && revision === sessionRevision) {
+    const storedAccess = await getAccessToken();
+    const fresh = storedAccess && storedAccess !== token ? storedAccess : await refreshAccessToken(sessionRevision);
+    if (fresh && revision === sessionRevision) ({ response, payload } = await send(fresh));
 
-    if (fresh) {
-      ({ response, payload } = await send(fresh));
-    } else {
+    if (response.status === 401 && revision === sessionRevision) {
       await clearTokens();
-      onSessionExpired?.();
+      if (revision === sessionRevision + 1) onSessionExpired?.();
     }
   }
+
+  if (response.status === 204) return undefined as T;
 
   if (!response.ok || !payload?.success) {
     const message = payload?.message ?? `Request failed (${response.status})`;

@@ -36,7 +36,8 @@ public class RedisOtpRateLimiter implements OtpRateLimiter {
         int maxAttemptsPerHour = appProperties.getOtp().getMaxAttemptsPerHour();
 
         if (resendWaitSeconds > 0
-                && Boolean.TRUE.equals(redisTemplate.hasKey(COOLDOWN_PREFIX + email))) {
+                && !Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(
+                        COOLDOWN_PREFIX + email, "1", Duration.ofSeconds(resendWaitSeconds)))) {
 
             Long ttl = redisTemplate.getExpire(COOLDOWN_PREFIX + email);
             long wait = ttl == null || ttl < 0 ? resendWaitSeconds : ttl;
@@ -61,18 +62,5 @@ public class RedisOtpRateLimiter implements OtpRateLimiter {
             }
         }
 
-        if (resendWaitSeconds > 0) {
-            redisTemplate.opsForValue().set(
-                    COOLDOWN_PREFIX + email,
-                    "1",
-                    Duration.ofSeconds(resendWaitSeconds)
-            );
-        }
-    }
-
-    @Override
-    public void clear(String email) {
-        redisTemplate.delete(COOLDOWN_PREFIX + email);
-        redisTemplate.delete(ATTEMPTS_PREFIX + email);
     }
 }

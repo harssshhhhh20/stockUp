@@ -8,5 +8,4 @@ public interface OtpRateLimiter {
      */
     void checkAndRecord(String email);
 
-    void clear(String email);
 }

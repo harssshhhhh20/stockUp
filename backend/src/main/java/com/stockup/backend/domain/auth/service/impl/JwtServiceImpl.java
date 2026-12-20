@@ -2,7 +2,7 @@ package com.stockup.backend.domain.auth.service.impl;
 
 import com.stockup.backend.common.config.properties.AppProperties;
 import com.stockup.backend.domain.user.entity.User;
-import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import com.stockup.backend.domain.auth.service.JwtService;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -12,6 +12,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtServiceImpl implements JwtService {
@@ -39,82 +40,46 @@ public class JwtServiceImpl implements JwtService {
     }
 
     @Override
-    public String generateAccessToken(User user) {
-
+    public String issue(User user, UUID sessionId, Purpose purpose) {
         Instant now = Instant.now();
-
+        long lifetime = purpose == Purpose.REFRESH
+                ? appProperties.getJwt().getRefreshTokenExpirySeconds()
+                : appProperties.getJwt().getAccessTokenExpirySeconds();
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("account_id", user.getId().toString())
+                .claim("session_id", sessionId.toString())
+                .claim("purpose", purpose.name())
                 .issuer(appProperties.getJwt().getIssuer())
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(
-                        now.plusSeconds(
-                                appProperties.getJwt()
-                                        .getAccessTokenExpirySeconds()
-                        )
-                ))
+                .expiration(Date.from(now.plusSeconds(lifetime)))
                 .signWith(secretKey)
                 .compact();
     }
 
     @Override
-    public String generateRefreshToken(User user) {
-
-        Instant now = Instant.now();
-
-        return Jwts.builder()
-                .subject(user.getEmail())
-                .claim("account_id", user.getId().toString())
-                .issuer(appProperties.getJwt().getIssuer())
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(
-                        now.plusSeconds(
-                                appProperties.getJwt()
-                                        .getRefreshTokenExpirySeconds()
-                        )
-                ))
-                .signWith(secretKey)
-                .compact();
-    }
-
-    @Override
-    public String extractEmail(String token) {
-
-        return Jwts.parser()
-                .verifyWith(secretKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
-    }
-
-    @Override
-    public boolean isTokenValid(String token) {
-
+    public Credential validate(String token, Purpose purpose) {
         try {
-            Jwts.parser()
+            var claims = Jwts.parser()
                     .verifyWith(secretKey)
+                    .requireIssuer(appProperties.getJwt().getIssuer())
+                    .require("purpose", purpose.name())
                     .build()
-                    .parseSignedClaims(token);
-
-            return true;
-
-        } catch (Exception exception) {
-            return false;
+                    .parseSignedClaims(token)
+                    .getPayload();
+            String account = claims.get("account_id", String.class);
+            String session = claims.get("session_id", String.class);
+            if (account == null || session == null || claims.getSubject() == null || claims.getExpiration() == null) {
+                return null;
+            }
+            return new Credential(claims.getSubject(), UUID.fromString(account), UUID.fromString(session));
+        } catch (JwtException | IllegalArgumentException invalid) {
+            return null;
         }
     }
 
     @Override
-    public boolean isForAccount(String token, User user) {
-        Claims claims = Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token).getPayload();
-        String accountId = claims.get("account_id", String.class);
-        if (accountId != null) return accountId.equals(user.getId().toString());
-
-        // Older tokens only carried the email. Reject them for any account
-        // created during or after the token's issue second.
-        return claims.getIssuedAt() != null && user.getCreatedAt() != null
-                && claims.getIssuedAt().toInstant().isAfter(
-                        user.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+    public boolean isForAccount(Credential credential, User user) {
+        return credential.accountId().equals(user.getId());
     }
 }

@@ -52,6 +52,7 @@ Nothing is required for local development.
 | `EMAIL_SENDER` | From-address for outgoing mail |
 | `JWT_SECRET` | Token signing key — **set this in any deployed environment** |
 | `ADMIN_EMAIL` | Grants `ADMIN` to this account on boot (the user must already exist) |
+| `ADMIN_TOTP_SECRET` | Private Base32 authenticator key for the account named by `ADMIN_EMAIL` |
 | `STOCKUP_DB_POOL_SIZE` | Maximum PostgreSQL connections per API instance (default 12) |
 
 ## Backend hosting on an Oracle Cloud VM
@@ -80,6 +81,32 @@ volumes preserve database, broker, cache and certificate data.
 4. Sign in to StockUp with the admin email to create the account in the hosted
    database. Restart the API once, then sign in again at `/admin/index.html` on
    the deployed URL to use the admin console.
+
+The admin console and its API use the same HTTPS origin. After the session
+security upgrade, existing sessions expire and users must sign in again. Ship
+an updated native build to move stored credentials into the OS keychain or
+keystore. Redis now holds active sessions, so authentication fails closed
+while Redis is unavailable. The public `/api/health` is a liveness endpoint.
+
+### Admin authenticator setup
+
+V1 enrolls the account named by `ADMIN_EMAIL`. Generate a different random key
+for each environment in a private terminal:
+
+```sh
+python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode())'
+```
+
+Add the key as a secret named `ADMIN_TOTP_SECRET` in the hosting environment.
+In your authenticator app, add a manual time-based account using the same key,
+six digits, a 30-second period and SHA-1. Store a recovery copy in your password
+manager. If the authenticator is lost, replace the environment key and enroll
+the replacement on a trusted device. Keep the key out of Git and chat.
+
+The console asks for the email code first, then the authenticator code. Only
+the configured account can complete this flow. Existing admin sessions require
+a new sign-in after upgrading. Use separate PostgreSQL, Redis, RabbitMQ and
+authenticator keys for staging so release tests use test accounts and data.
 
 The stack initializes a nonsuperuser database owner for the API on a fresh
 PostgreSQL volume. Back up PostgreSQL off the VM. Keep the named volumes when

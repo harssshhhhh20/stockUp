@@ -28,8 +28,25 @@
 	</scm>
 	<properties>
 		<java.version>23</java.version>
+		<!-- Security updates newer than the versions managed by Boot 3.5.16. -->
+		<commons-lang3.version>3.18.0</commons-lang3.version>
+		<jackson-bom.version>2.21.7</jackson-bom.version>
+		<log4j2.version>2.25.5</log4j2.version>
+		<netty.version>4.1.139.Final</netty.version>
+		<postgresql.version>42.7.12</postgresql.version>
+		<rabbit-amqp-client.version>5.39.0</rabbit-amqp-client.version>
+		<tomcat.version>10.1.63</tomcat.version>
 	</properties>
 	<dependencies>
+		<dependency>
+			<groupId>com.eatthepath</groupId>
+			<artifactId>java-otp</artifactId>
+			<version>1.0.0</version>
+		</dependency>
+		<dependency>
+			<groupId>commons-codec</groupId>
+			<artifactId>commons-codec</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
@@ -94,11 +111,6 @@
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>2.8.16</version>
 		</dependency>
-		<dependency>
-			<groupId>org.springframework.amqp</groupId>
-			<artifactId>spring-rabbit-stream</artifactId>
-		</dependency>
-
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>

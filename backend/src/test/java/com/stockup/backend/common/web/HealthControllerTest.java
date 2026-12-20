@@ -4,7 +4,11 @@ import com.stockup.backend.common.security.CorsConfig;
 import com.stockup.backend.common.security.RestAccessDeniedHandler;
 import com.stockup.backend.common.security.RestAuthenticationEntryPoint;
 import com.stockup.backend.common.security.SecurityConfig;
+import com.stockup.backend.domain.auth.service.AuthSessions;
 import com.stockup.backend.domain.auth.service.JwtService;
+import com.stockup.backend.domain.auth.service.JwtService.Purpose;
+import jakarta.servlet.http.Cookie;
+import java.util.UUID;
 import com.stockup.backend.domain.user.service.UserDetailsServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +33,7 @@ class HealthControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean JwtService jwtService;
+    @MockitoBean AuthSessions sessions;
     @MockitoBean UserDetailsServiceImpl userDetailsService;
 
     @Test
@@ -58,14 +63,45 @@ class HealthControllerTest {
     }
 
     @Test
-    void authenticatedCustomerStillCannotAccessAdminRoutes() throws Exception {
-        String email = "customer@example.test";
-        when(jwtService.isTokenValid("fixture")).thenReturn(true);
-        when(jwtService.extractEmail("fixture")).thenReturn(email);
-        when(userDetailsService.loadForToken(email, "fixture")).thenReturn(
+    void mobileBearerIsIgnoredByAdminRoutes() throws Exception {
+        mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, "Bearer fixture"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(jwtService, sessions, userDetailsService);
+    }
+
+    @Test
+    void anAdminCookieLosesAccessWhenTheAdminRoleIsRemoved() throws Exception {
+        String email = "former-admin@example.test";
+        var credential = new JwtService.Credential(email, UUID.randomUUID(), UUID.randomUUID());
+        when(jwtService.validate("fixture", Purpose.ADMIN_MFA)).thenReturn(credential);
+        when(sessions.active(credential)).thenReturn(true);
+        when(userDetailsService.loadForToken(credential)).thenReturn(
                 User.withUsername(email).password("").authorities("CUSTOMER").build());
 
-        mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, "Bearer fixture"))
+        mvc.perform(get("/api/v1/admin/users").cookie(new Cookie("__Secure-stockup-admin", "fixture")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCookieAloneCannotAuthorizeWrites() throws Exception {
+        String email = "admin@example.test";
+        var credential = new JwtService.Credential(email, UUID.randomUUID(), UUID.randomUUID());
+        when(jwtService.validate("fixture", Purpose.ADMIN_MFA)).thenReturn(credential);
+        when(sessions.active(credential)).thenReturn(true);
+        when(userDetailsService.loadForToken(credential)).thenReturn(
+                User.withUsername(email).password("").authorities("ADMIN").build());
+
+        mvc.perform(post("/api/v1/admin/users/" + UUID.randomUUID() + "/suspend")
+                        .cookie(new Cookie("__Secure-stockup-admin", "fixture")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unauthorizedOriginCannotPreflightAnAdminWrite() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options("/api/v1/admin/session")
+                        .header(HttpHeaders.ORIGIN, "https://other.example.test")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "X-StockUp-Admin"))
                 .andExpect(status().isForbidden());
     }
 }

@@ -50,7 +50,7 @@ app:
     # Brevo's free tier was measured queueing for ~11 minutes, so a 5-minute
     # code expired before it ever landed — every login failed even though the
     # email was delivered. 20 minutes leaves real headroom.
-    # Brute force is bounded by max-attempts-per-hour, not by this window.
+    # Code sends are capped hourly and each code has a separate verification-attempt limit.
     expiry-seconds: ${OTP_EXPIRY_SECONDS:1200}
     resend-wait-seconds: 60
     max-attempts-per-hour: 5
@@ -91,6 +91,7 @@ stockup:
   # Grant ADMIN to this account on boot (the user must have signed in once).
   admin:
     email: ${ADMIN_EMAIL:}
+    totp-secret: ${ADMIN_TOTP_SECRET:}
 
   email:
     base-url: https://api.brevo.com

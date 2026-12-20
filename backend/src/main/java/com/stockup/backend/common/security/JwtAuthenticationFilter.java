@@ -1,6 +1,11 @@
 package com.stockup.backend.common.security;
 
+import com.stockup.backend.domain.auth.service.AuthSessions;
 import com.stockup.backend.domain.auth.service.JwtService;
+import com.stockup.backend.domain.auth.service.JwtService.Purpose;
+import com.stockup.backend.domain.auth.controller.AdminSessionController;
+import jakarta.servlet.http.Cookie;
+import org.springframework.web.util.WebUtils;
 import com.stockup.backend.domain.user.service.UserDetailsServiceImpl;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -19,13 +24,16 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final AuthSessions sessions;
     private final UserDetailsServiceImpl userDetailsService;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
+            AuthSessions sessions,
             UserDetailsServiceImpl userDetailsService
     ) {
         this.jwtService = jwtService;
+        this.sessions = sessions;
         this.userDetailsService = userDetailsService;
     }
 
@@ -40,23 +48,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        String header = request.getHeader("Authorization");
+        boolean admin = SecurityConfig.ADMIN_API.matches(request);
+        String token;
+        if (admin) {
+            Cookie cookie = WebUtils.getCookie(request, AdminSessionController.COOKIE_NAME);
+            token = cookie == null ? null : cookie.getValue();
+        } else {
+            String header = request.getHeader("Authorization");
+            token = header != null && header.startsWith("Bearer ") ? header.substring(7) : null;
+        }
 
-        if (header == null || !header.startsWith("Bearer ")) {
+        var credential = token == null ? null : jwtService.validate(token, admin ? Purpose.ADMIN_MFA : Purpose.ACCESS);
+        if (credential == null || !sessions.active(credential)) {
             filterChain.doFilter(request, response);
             return;
         }
-        String token = header.substring(7);
-
-        if (!jwtService.isTokenValid(token)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-        String email = jwtService.extractEmail(token);
 
         UserDetails userDetails;
         try {
-            userDetails = userDetailsService.loadForToken(email, token);
+            userDetails = userDetailsService.loadForToken(credential);
         } catch (UsernameNotFoundException e) {
             filterChain.doFilter(request, response);
             return;

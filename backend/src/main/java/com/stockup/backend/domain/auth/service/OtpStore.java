@@ -1,14 +1,10 @@
 package com.stockup.backend.domain.auth.service;
 
-import java.util.Optional;
-
 public interface OtpStore {
+
+    enum Verification { ACCEPTED, INCORRECT, EXPIRED }
 
     void save(String email, String otp);
 
-    Optional<String> get(String email);
-
-    void delete(String email);
-
-    boolean exists(String email);
+    Verification consume(String email, String otp);
 }

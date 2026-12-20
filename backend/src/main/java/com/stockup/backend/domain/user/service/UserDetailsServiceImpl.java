@@ -26,9 +26,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         return details(findAccount(email));
     }
 
-    public UserDetails loadForToken(String email, String token) {
-        User user = findAccount(email);
-        if (!jwtService.isForAccount(token, user)) throw new UsernameNotFoundException("Account has changed.");
+    public UserDetails loadForToken(JwtService.Credential credential) {
+        User user = findAccount(credential.email());
+        if (!jwtService.isForAccount(credential, user)) throw new UsernameNotFoundException("Account has changed.");
         return details(user);
     }
 

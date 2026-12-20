@@ -18,6 +18,9 @@ public class SecurityConfig {
     static final RequestMatcher LIVENESS_GET =
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, HealthController.PATH);
 
+    private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
+    static final RequestMatcher ADMIN_API = PATHS.matcher("/api/v1/admin/**");
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RestAccessDeniedHandler restAccessDeniedHandler;
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
@@ -49,17 +52,26 @@ public class SecurityConfig {
                         .requestMatchers(LIVENESS_GET).permitAll()
 
                         .requestMatchers(
-                                "/swagger-ui/**",
-                                "/v3/api-docs/**",
-                                "/actuator/**",
+                                "/actuator/health",
                                 "/admin/index.html",
-                                "/api/v1/auth/**"
+                                "/admin/console.js",
+                                "/api/v1/auth/request-otp",
+                                "/api/v1/auth/verify-otp",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout"
                         ).permitAll()
 
                         // Menu card photos, so <Image> can load them without a token.
                         .requestMatchers(HttpMethod.GET, "/api/v1/stores/*/menu-images/*").permitAll()
 
-                        .requestMatchers("/api/v1/admin/**").hasAuthority("ADMIN")
+                        // Cookie-authenticated writes require a non-simple header. Admin CORS allows only same-origin traffic.
+                        .requestMatchers(request -> ADMIN_API.matches(request)
+                                && !HttpMethod.GET.matches(request.getMethod())
+                                && !HttpMethod.HEAD.matches(request.getMethod())
+                                && !"1".equals(request.getHeader("X-StockUp-Admin"))).denyAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/session", "/api/v1/admin/session/challenge",
+                                "/api/v1/admin/session/logout").permitAll()
+                        .requestMatchers(ADMIN_API).hasAuthority("ADMIN")
 
                         .anyRequest().authenticated()
                 )

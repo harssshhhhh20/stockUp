@@ -1,16 +1,17 @@
 package com.stockup.backend.domain.auth.service;
 
 import com.stockup.backend.domain.user.entity.User;
+import java.util.UUID;
 
 public interface JwtService {
 
-    String generateAccessToken(User user);
+    enum Purpose { ACCESS, REFRESH, ADMIN_MFA }
 
-    String generateRefreshToken(User user);
+    record Credential(String email, UUID accountId, UUID sessionId) {}
 
-    String extractEmail(String token);
+    String issue(User user, UUID sessionId, Purpose purpose);
 
-    boolean isTokenValid(String token);
+    Credential validate(String token, Purpose purpose);
 
-    boolean isForAccount(String token, User user);
+    boolean isForAccount(Credential credential, User user);
 }

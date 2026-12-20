@@ -23,6 +23,8 @@ public class CorsConfig {
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        // The browser console and its cookie-authenticated API must share an origin.
+        source.registerCorsConfiguration("/api/v1/admin/**", new CorsConfiguration());
         source.registerCorsConfiguration("/**", configuration);
 
         return source;

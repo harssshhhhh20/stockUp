@@ -10,6 +10,7 @@ backend/*
 !admin/
 admin/*
 !admin/index.html
+!admin/console.js
 **/.env
 **/.env.*
 **/.DS_Store

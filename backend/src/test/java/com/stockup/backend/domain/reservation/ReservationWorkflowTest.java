@@ -186,6 +186,42 @@ class ReservationWorkflowTest {
     }
 
     @Test
+    void pickupCodeIsVisibleOnlyToTheReservationShopper() {
+        UUID id = reservations.reserveMerchantOffer(offer(MerchantOfferItemStatus.AVAILABLE).getId()).id();
+        reservations.activateReservation(id);
+        Reservation reservation = db.find(Reservation.class, id);
+        assertThat(reservations.getReservation(id).otp()).isEqualTo(reservation.getOtp());
+
+        when(currentUser.getCurrentUser()).thenReturn(reservation.getMerchant().getUser());
+        assertThat(reservations.getReservation(id).otp()).isNull();
+
+        when(currentUser.getCurrentUser()).thenReturn(user());
+        assertThatThrownBy(() -> reservations.getReservation(id))
+                .isInstanceOf(com.stockup.backend.domain.reservation.exception.ReservationAccessDeniedException.class);
+
+        when(currentUser.getCurrentUser()).thenReturn(store().getMerchant().getUser());
+        assertThatThrownBy(() -> reservations.getReservation(id))
+                .isInstanceOf(com.stockup.backend.domain.reservation.exception.ReservationAccessDeniedException.class);
+    }
+
+    @Test
+    void repeatedWrongPickupCodesTemporarilyLimitVerification() {
+        UUID id = reservations.reserveMerchantOffer(offer(MerchantOfferItemStatus.AVAILABLE).getId()).id();
+        reservations.activateReservation(id);
+        Reservation reservation = db.find(Reservation.class, id);
+        when(currentUser.getCurrentUser()).thenReturn(reservation.getMerchant().getUser());
+        String wrongCode = reservation.getOtp().equals("999999") ? "000000" : "999999";
+
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertThatThrownBy(() -> reservations.completeReservation(id, new CompleteReservationRequest(wrongCode)))
+                    .isInstanceOf(com.stockup.backend.domain.reservation.exception.InvalidOtpException.class);
+        }
+        assertThatThrownBy(() -> reservations.completeReservation(id, new CompleteReservationRequest(reservation.getOtp())))
+                .isInstanceOf(com.stockup.backend.domain.auth.exception.OtpRateLimitedException.class);
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.ACTIVE);
+    }
+
+    @Test
     void aPausedShopReceivesNoBroadcastUntilItReopens() {
         Store target = store();
         target.setAvailability(Store.Availability.PAUSE_UNTIL_REOPENED);
