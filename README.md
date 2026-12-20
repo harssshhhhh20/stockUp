@@ -105,8 +105,7 @@ the replacement on a trusted device. Keep the key out of Git and chat.
 
 The console asks for the email code first, then the authenticator code. Only
 the configured account can complete this flow. Existing admin sessions require
-a new sign-in after upgrading. Use separate PostgreSQL, Redis, RabbitMQ and
-authenticator keys for staging so release tests use test accounts and data.
+a new sign-in after upgrading.
 
 The stack initializes a nonsuperuser database owner for the API on a fresh
 PostgreSQL volume. Back up PostgreSQL off the VM. Keep the named volumes when
@@ -148,6 +147,10 @@ expiring, so a shopper isn't stranded with no time to react.
 
 ## Tests
 
+The session and admin MFA changes went through a separate staging deployment
+and smoke checks before they were merged into `main`. End-to-end email code
+delivery and admin sign-in still need verification before release.
+
 Start the PostgreSQL, Redis and RabbitMQ Compose services before running the
 backend suite. The RabbitMQ integration test publishes a disposable alert and
 verifies that the consumer acknowledges it after the referenced request is gone.
@@ -167,4 +170,4 @@ database. Inspect the outbox and failed queue when alerts are delayed.
 
 - Remote push notifications require an installed build for validation.
 - Account reinstatement and full reservation investigations need dedicated workflows.
-- End-to-end cellular testing and staging capacity measurements are pending.
+- End-to-end cellular testing and capacity measurements are pending.
