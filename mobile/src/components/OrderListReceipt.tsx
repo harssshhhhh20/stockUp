@@ -21,7 +21,7 @@ export function OrderListReceipt({ order, merchant, onPress }: {
   const paper = completed ? freshMarket.paper : color.neutral.surface;
   return <Pressable accessibilityRole="button"
     accessibilityLabel={`${order.storeName}, ${status.label}, reserved ${dateLabel} at ${timeLabel}`}
-    accessibilityHint={merchant ? "Opens pickup details" : "Opens receipt"}
+    accessibilityHint={completed && !merchant ? "Opens receipt" : "Opens order details"}
     onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
     <View style={[styles.paper, { backgroundColor: paper }, completed && styles.tear]}>
       <View style={styles.row}>
@@ -35,7 +35,7 @@ export function OrderListReceipt({ order, merchant, onPress }: {
       <Text variant="bodySm" color={color.neutral.inkMuted}>Reserved {timeLabel}</Text>
       {!merchant && <View style={[styles.row, styles.action]}>
         <CustomerIcon name="receipt" size={17} />
-        <Text variant="bodySm" weight="bold" style={styles.grow}>View receipt</Text>
+        <Text variant="bodySm" weight="bold" style={styles.grow}>{completed ? "View receipt" : "View details"}</Text>
         <CustomerIcon name="arrow" size={16} />
       </View>}
     </View>

@@ -1,10 +1,10 @@
 import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
 import { FadeIn } from "../../components/Motion";
 import { animateLayout, useMotionEnabled } from "../../theme/motion";
-import { confirmationFeedback } from "../../lib/interactionFeedback";
 import { Receipt } from "../../components/Receipt";
 import { ReservationSignalHost } from "../../components/ReservationSignal";
 import { useReceiptOverlay } from "../../components/ReceiptOverlay";
+import { usePickupCompletion } from "../../components/PickupCompletionReceipts";
 import React, { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
@@ -16,8 +16,8 @@ import { StatusPill } from "../../components/StatusPill";
 import { LiveTimer } from "../../components/LiveTimer";
 import { EmptyState } from "../../components/EmptyState";
 import { useToast } from "../../components/Toast";
-import { BasketApi, BharosaApi, MerchantOfferApi, OrderApi, ReservationApi } from "../../api/endpoints";
-import { BasketDetails, BharosaResponse, MerchantOfferSummary, OrderDetail, Reservation } from "../../api/types";
+import { BasketApi, BharosaApi, MerchantOfferApi, ReservationApi } from "../../api/endpoints";
+import { BasketDetails, BharosaResponse, MerchantOfferSummary, Reservation } from "../../api/types";
 import { BharosaBadge } from "../../components/BharosaBadge";
 import { BharosaSheet } from "../../components/BharosaSheet";
 import { basketStatus, offerItemStatus } from "../../theme/statusMap";
@@ -32,7 +32,8 @@ export function BasketDetailScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const motion = useMotionEnabled();
-  const { open, openNow } = useReceiptOverlay();
+  const { openNow } = useReceiptOverlay();
+  const observeCompletion = usePickupCompletion();
   const focused = useIsFocused();
   const { basketId } = route.params as { basketId: string };
   const toast = useToast();
@@ -42,7 +43,6 @@ export function BasketDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [reservingId, setReservingId] = useState<string | null>(null);
   const [reservation, setReservation] = useState<Reservation>();
-  const [receiptDetail, setReceiptDetail] = useState<OrderDetail>();
   const [watchConfirmation, setWatchConfirmation] = useState(false);
   const [signalDismissed, setSignalDismissed] = useState(false);
   // Trust, keyed by store, so each reply can carry its own reputation.
@@ -53,7 +53,6 @@ export function BasketDetailScreen() {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const requestId = React.useRef(0);
   const reserving = React.useRef(false);
-  const shownConfirmation = React.useRef<string | null>(null);
 
   const load = useCallback(async () => {
     const id = ++requestId.current;
@@ -110,26 +109,9 @@ export function BasketDetailScreen() {
     nav.navigate("ReservationDetail", { reservationId: result.id, initialReservation: result, promptCancel });
   }, [nav]);
 
-  const viewReceipt = useCallback((pickup: Reservation, confirmed = false) => open({
-    rows: [pickup], index: 0, confirmed,
-    detail: receiptDetail && pickup.status === "ACTIVE"
-      ? { ...receiptDetail, status: "ACTIVE", canRate: false }
-      : undefined,
-    onPickup: manage,
-    onRate: (order) => nav.navigate("RateOrder", { reservationId: order.reservationId, storeName: order.storeName }),
-  }), [open, receiptDetail, manage, nav]);
-
   const pending = reservation?.status === "PENDING_NOTIFICATION";
   const timeLeft = useCountdown(watchConfirmation && pending ? reservation?.cancellableUntil : null);
   const cancellationOpen = timeLeft != null && timeLeft > 0;
-  const id = reservation?.id;
-  useEffect(() => {
-    if (!watchConfirmation || !id) return;
-    let live = true;
-    OrderApi.detail(id).then((detail) => { if (live) setReceiptDetail(detail); }).catch(() => {});
-    return () => { live = false; };
-  }, [id, watchConfirmation]);
-
   useEffect(() => {
     if (!focused || !watchConfirmation || !reservation || !pending) return;
     let disposed = false;
@@ -141,6 +123,7 @@ export function BasketDetailScreen() {
         const current = await ReservationApi.detail(reservation.id);
         if (disposed) return;
         if (current.status !== "PENDING_NOTIFICATION") {
+          if (current.status === "COMPLETED") observeCompletion(current.id);
           setReservation(current);
           return;
         }
@@ -157,20 +140,13 @@ export function BasketDetailScreen() {
     const due = Date.parse(reservation.cancellableUntil ?? "");
     timer = setTimeout(refresh, Number.isFinite(due) ? Math.max(0, due - Date.now()) : 0);
     return () => { disposed = true; clearTimeout(timer); };
-  }, [focused, watchConfirmation, reservation, pending, load, toast]);
+  }, [focused, watchConfirmation, reservation, pending, load, observeCompletion, toast]);
 
   useEffect(() => {
     if (!focused || !watchConfirmation || !reservation || pending) return;
     setWatchConfirmation(false);
-    if (reservation.status !== "ACTIVE" && reservation.status !== "COMPLETED") {
-      void load();
-      return;
-    }
-    if (shownConfirmation.current === reservation.id) return;
-    shownConfirmation.current = reservation.id;
-    confirmationFeedback();
-    viewReceipt(reservation, true);
-  }, [focused, watchConfirmation, reservation, pending, load, viewReceipt]);
+    void load();
+  }, [focused, watchConfirmation, reservation, pending, load]);
 
   async function reserve(offerId: string) {
     if (reserving.current) return;
@@ -178,7 +154,6 @@ export function BasketDetailScreen() {
     setReservingId(offerId);
     try {
       const res = await ReservationApi.reserve(offerId);
-      setReceiptDetail(undefined);
       setReservation(res);
       setSignalDismissed(false);
       setWatchConfirmation(true);
@@ -350,8 +325,8 @@ export function BasketDetailScreen() {
                           style={styles.reserveBtn}
                         />
                       ) : offer.status === "RESERVED" && reservation?.merchantOfferId === offer.merchantOfferId ? (
-                        <Button label={reservation.status === "ACTIVE" ? "View receipt" : "View pickup"} variant="secondary"
-                          onPress={() => reservation.status === "ACTIVE" ? viewReceipt(reservation) : manage(reservation)} />
+                        <Button label="View pickup" variant="secondary"
+                          onPress={() => manage(reservation)} />
                       ) : offer.status === "RESERVED" ? (
                         <Text variant="bodySm" color={color.status.positive.strong}>
                           Reserved here. Your pickup code appears under Orders once

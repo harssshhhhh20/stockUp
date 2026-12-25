@@ -9,7 +9,7 @@ export const motionTokens = {
   navigation: 250,
   shared: 430,
   camera: 440,
-  print: 2500,
+  print: 1500,
   printEase: Easing.bezier(0.35, 0, 0.65, 1),
   score: 820,
   loader: 2700,

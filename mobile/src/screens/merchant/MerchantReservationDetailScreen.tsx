@@ -62,17 +62,19 @@ export function MerchantReservationDetailScreen() {
     setBusy(true);
     setError(null);
     try {
-      await ReservationApi.complete(reservationId, otp);
+      const result = await ReservationApi.complete(reservationId, otp);
+      if (result.id !== reservationId || result.status !== "COMPLETED") {
+        setError("Pickup completion is still pending. Refresh to check its status.");
+        await load();
+        return;
+      }
       confirmationFeedback();
       toast("Pickup completed", "positive");
       await Promise.all([load(), refreshMerchantState()]);
       setOtp("");
     } catch (e) {
-      setError(
-        e instanceof ApiError
-          ? "That code doesn't match. Ask the customer to check again."
-          : "Something went wrong."
-      );
+      const message = e instanceof ApiError ? e.fieldErrors[0]?.message ?? e.message : "Couldn’t verify this pickup.";
+      setError(/^invalid otp\.?$/i.test(message) ? "That code doesn't match. Ask the customer to check again." : message);
     } finally {
       setBusy(false);
     }

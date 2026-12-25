@@ -13,6 +13,7 @@ import { useToast } from "../../components/Toast";
 import { OrderReceipt, OrderReceiptActions, ReceiptField, ReceiptItems } from "../../components/OrderReceipt";
 import { ReservationSignalHost } from "../../components/ReservationSignal";
 import { useReceiptOverlay } from "../../components/ReceiptOverlay";
+import { usePickupCompletion } from "../../components/PickupCompletionReceipts";
 import { OrderApi, ReservationApi } from "../../api/endpoints";
 import { OrderDetail, Reservation } from "../../api/types";
 import { reservationStatus } from "../../theme/statusMap";
@@ -28,6 +29,7 @@ export function ReservationDetailScreen() {
   const route = useRoute<any>();
   const focused = useIsFocused();
   const { open, openNow } = useReceiptOverlay();
+  const observeCompletion = usePickupCompletion();
   const { reservationId, initialReservation, showConfirmation, promptCancel } = route.params as {
     reservationId: string;
     initialReservation?: Reservation;
@@ -45,20 +47,25 @@ export function ReservationDetailScreen() {
   const [reason, setReason] = useState("");
   const [showCancel, setShowCancel] = useState(Boolean(promptCancel));
   const [showSignal, setShowSignal] = useState(Boolean(showConfirmation));
-  const wasPending = useRef(initialReservation?.status === "PENDING_NOTIFICATION");
-  const printedStatus = useRef<Reservation["status"] | null>(null);
+  const lastRead = useRef({ id: reservationId, status: initialReservation?.status });
 
   const load = useCallback(async () => {
     const read = ++latestRead.current;
     try {
       const result = await ReservationApi.detail(reservationId);
       if (read !== latestRead.current) return;
+      const previous = lastRead.current;
+      if (result.status === "COMPLETED" && previous.id === reservationId
+        && (previous.status === "ACTIVE" || previous.status === "PENDING_NOTIFICATION")) {
+        observeCompletion(reservationId);
+      }
+      lastRead.current = { id: reservationId, status: result.status };
       setReservation(result);
       setLoadFailed(false);
     } catch {
       if (read === latestRead.current) setLoadFailed(true);
     }
-  }, [reservationId]);
+  }, [observeCompletion, reservationId]);
 
   useFocusEffect(useCallback(() => {
     let focusActive = true;
@@ -79,29 +86,19 @@ export function ReservationDetailScreen() {
   const windowClosed = cancelWindow != null && cancelWindow <= 0;
   const canCancel = pending && Boolean(reservation?.cancellableUntil) && !windowClosed;
   const terminal = Boolean(status && !pending && !active);
-  const viewReceipt = useCallback((pickup: Reservation, confirmed = false) => {
+  const viewReceipt = useCallback((pickup: Reservation) => {
     open({
-      rows: [pickup], index: 0, confirmed,
-      detail: order?.status === pickup.status && pickup.status === "ACTIVE" ? order : undefined,
+      rows: [pickup], index: 0,
+      detail: order?.status === "COMPLETED" ? order : undefined,
       onRate: (result) => nav.navigate("RateOrder", { reservationId: result.reservationId, storeName: result.storeName }),
     });
   }, [open, order, nav]);
 
   useEffect(() => {
-    if (!focused || !reservation || openNow) return;
-    if (pending) {
-      wasPending.current = true;
-      return;
-    }
-    if (terminal && reservation.status !== "COMPLETED") {
+    if (focused && terminal && reservation?.status !== "COMPLETED" && !openNow) {
       nav.replace("OrderDetail", { reservationId });
-      return;
     }
-    const shouldPrint = reservation.status === "COMPLETED" || (active && wasPending.current);
-    if (!shouldPrint || printedStatus.current === reservation.status) return;
-    printedStatus.current = reservation.status;
-    viewReceipt(reservation, true);
-  }, [active, pending, terminal, focused, nav, reservationId, reservation, openNow, viewReceipt]);
+  }, [terminal, focused, nav, reservationId, reservation, openNow]);
 
   useEffect(() => {
     if (!focused || (!active && !(pending && windowClosed))) return;
@@ -181,8 +178,8 @@ export function ReservationDetailScreen() {
                 </Card>
               )}
               <OrderReceipt title={reservation.storeName} print={false}>
-                <StatusPill status={pill.status} label={reservation.readyAt ? "Ready for pickup" : pill.label} />
-                {reservation.otp && <View>
+                <StatusPill status={pill.status} label={active && reservation.readyAt ? "Ready for pickup" : pill.label} />
+                {active && reservation.otp && <View>
                   <Text variant="caption">Pickup code</Text>
                   <Text selectable adjustsFontSizeToFit numberOfLines={1} style={styles.otp}>{reservation.otp}</Text>
                 </View>}
@@ -195,7 +192,7 @@ export function ReservationDetailScreen() {
                 {reservation.expiresAt && <ReceiptField label="Collect by" value={new Date(reservation.expiresAt).toLocaleString()} />}
                 {order && <ReceiptItems order={order} />}
               </OrderReceipt>
-              {!pending && <Button label="View receipt" variant="secondary" onPress={() => viewReceipt(reservation)} />}
+              {status === "COMPLETED" && <Button label="View receipt" variant="secondary" onPress={() => viewReceipt(reservation)} />}
               <OrderReceiptActions onBack={goBack} />
               {!terminal && <Button label="Directions" variant="secondary" onPress={async () => {
                 const opened = await openDirections({

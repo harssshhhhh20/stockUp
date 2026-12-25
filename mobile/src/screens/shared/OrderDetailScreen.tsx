@@ -15,6 +15,7 @@ import { reservationStatus } from "../../theme/statusMap";
 import { color, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { useAuth } from "../../state/AuthContext";
+import { useReceiptOverlay } from "../../components/ReceiptOverlay";
 
 function duration(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -27,6 +28,7 @@ export function OrderDetailScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const { mode } = useAuth();
+  const { openNow } = useReceiptOverlay();
   const { reservationId } = route.params as { reservationId: string };
   const [{ order, failed }, setResult] = useState<{ order?: OrderDetail; failed?: boolean }>({});
   const [attempt, setAttempt] = useState(0);
@@ -49,14 +51,14 @@ export function OrderDetailScreen() {
 
   return (
     <View style={styles.screen}>
-      <AppBar title="Order receipt" onBack={goBack} />
-      <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false}>
+      <AppBar title={order?.status === "COMPLETED" ? "Order receipt" : "Order details"} onBack={goBack} />
+      <ScrollView scrollEnabled={!openNow} contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false}>
         {failed && <EmptyState title="Couldn’t refresh this receipt" action={
           <Button label="Retry" variant="secondary" onPress={() => setAttempt((value) => value + 1)} />
         } />}
         {order && status ? (
           <>
-            <OrderReceipt key={order.reservationId} title={order.storeName} print={mode !== "merchant"}>
+            <OrderReceipt key={order.reservationId} title={order.storeName} print={false}>
               <StatusPill status={status.status} label={status.label} />
               <ReceiptField label="Reservation" value={order.reservationId} />
               <ReceiptField label="Reserved at" value={new Date(order.reservedAt).toLocaleString()} />

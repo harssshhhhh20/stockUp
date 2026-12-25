@@ -5,7 +5,7 @@ import { BlurTargetView, BlurView } from "expo-blur";
 import Svg, { Path, Pattern, Defs, Rect, Circle } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { OrderDetail, Reservation } from "../api/types";
-import { OrderApi, ReservationApi } from "../api/endpoints";
+import { OrderApi } from "../api/endpoints";
 import { color, radius, spacing } from "../theme/tokens";
 import { useOpaqueMaterials } from "../theme/materials";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
@@ -28,17 +28,15 @@ type ReceiptRequest = {
   index: number;
   origin?: Bounds;
   total?: number;
-  nextPage?: (page: number) => Promise<Reservation[]>;
-  nextPageNumber?: number;
+  nextPage?: () => Promise<Reservation[]>;
   detail?: OrderDetail;
   confirmed?: boolean;
   onRate?: (order: OrderDetail) => void;
-  onPickup?: (reservation: Reservation) => void;
 };
 type Surface = React.ComponentRef<typeof View>;
 type Entry = { order?: OrderDetail; failed?: boolean };
-const Context = createContext<{ open: (request: ReceiptRequest) => void; openNow: boolean }>({
-  open: () => {}, openNow: false,
+const Context = createContext<{ open: (request: ReceiptRequest, beforeDisplay?: () => Promise<void>) => boolean; openNow: boolean }>({
+  open: () => false, openNow: false,
 });
 
 export function useReceiptOverlay() {
@@ -46,21 +44,35 @@ export function useReceiptOverlay() {
 }
 
 export function ReceiptOverlayHost({ children }: React.PropsWithChildren) {
+  const motion = useMotionEnabled();
   const [request, setRequest] = useState<ReceiptRequest>();
   const target = useRef<Surface>(null);
   const trigger = useRef<HTMLElement | null>(null);
+  const opening = useRef<symbol | null>(null);
   const openNow = !!request;
-  const open = useCallback((next: ReceiptRequest) => {
+  useEffect(() => () => { opening.current = null; }, []);
+  const open = useCallback((next: ReceiptRequest, beforeDisplay?: () => Promise<void>) => {
+    if (opening.current) return false;
+    const ticket = Symbol();
+    opening.current = ticket;
     if (Platform.OS === "web") trigger.current = document.activeElement as HTMLElement | null;
-    setRequest((current) => current ?? next);
+    const display = () => { if (opening.current === ticket) setRequest(next); };
+    if (beforeDisplay) {
+      void beforeDisplay().then(display, () => {
+        if (opening.current === ticket) opening.current = null;
+      });
+    } else display();
+    return true;
   }, []);
   const close = useCallback((after?: () => void) => {
-    setRequest(undefined);
+    const opener = trigger.current;
+    trigger.current = null;
     requestAnimationFrame(() => {
       if (after) after();
-      else trigger.current?.focus();
-      trigger.current = null;
+      else opener?.focus();
+      opening.current = null;
     });
+    setRequest(undefined);
   }, []);
   useLayoutEffect(() => {
     if (Platform.OS !== "web") return;
@@ -75,18 +87,18 @@ export function ReceiptOverlayHost({ children }: React.PropsWithChildren) {
           accessibilityElementsHidden={openNow} importantForAccessibility={openNow ? "no-hide-descendants" : "auto"}>
           {children}
         </BlurTargetView>
-        {request && <ReceiptOverlay request={request} target={target} close={close} />}
+        {request && <ReceiptOverlay request={request} target={target} close={close} motion={motion} />}
       </View>
     </Context.Provider>
   );
 }
 
-function ReceiptOverlay({ request, target, close }: {
+function ReceiptOverlay({ request, target, close, motion }: {
   request: ReceiptRequest;
   target: React.RefObject<Surface | null>;
   close: (after?: () => void) => void;
+  motion: boolean;
 }) {
-  const motion = useMotionEnabled();
   const opaque = useOpaqueMaterials() && Platform.OS !== "android";
   const insets = useSafeAreaInsets();
   const frame = useRef<Surface>(null);
@@ -101,17 +113,14 @@ function ReceiptOverlay({ request, target, close }: {
     request.detail ? { [request.detail.reservationId]: { order: request.detail } } : {});
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [scrolledToEnd, setScrolledToEnd] = useState<Record<string, boolean>>({});
-  const [liveReservations, setLiveReservations] = useState<Record<string, Reservation>>({});
   const [controlsHeight, setControlsHeight] = useState(116);
   const inFlight = useRef(new Set<string>());
-  const nextPage = useRef(request.nextPageNumber ?? 0);
   const paging = useRef(false);
   const [canLoadMore, setCanLoadMore] = useState(!!request.nextPage);
   const [pageFailed, setPageFailed] = useState(false);
   const row = rows[index];
-  const current = liveReservations[row.id] ?? row;
   const order = entries[row.id]?.order;
-  const total = request.total ?? rows.length;
+  const total = request.total ?? (canLoadMore ? undefined : rows.length);
   const pageWidth = Math.min(448, (bounds?.width ?? 320) - 32);
   const safeTop = Math.max(insets.top, 16);
   const safeBottom = Math.max(insets.bottom, 16);
@@ -135,22 +144,12 @@ function ReceiptOverlay({ request, target, close }: {
       if (!entries[id]) load(id);
     });
   }, [entries, index, load, rows]);
-  useEffect(() => {
-    if (!request.onPickup || (row.status !== "ACTIVE" && row.status !== "PENDING_NOTIFICATION")) return;
-    let active = true;
-    ReservationApi.detail(row.id).then((result) => {
-      if (active) setLiveReservations((old) => ({ ...old, [row.id]: result }));
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [request.onPickup, row.id, row.status]);
-
   const loadMore = useCallback(async () => {
     if (!request.nextPage || !canLoadMore || paging.current) return;
     paging.current = true;
     setPageFailed(false);
     try {
-      const result = await request.nextPage(nextPage.current);
-      nextPage.current++;
+      const result = await request.nextPage();
       setRows((old) => {
         const known = new Set(old.map((item) => item.id));
         return [...old, ...result.filter((item) => !known.has(item.id))];
@@ -162,15 +161,18 @@ function ReceiptOverlay({ request, target, close }: {
       paging.current = false;
     }
   }, [canLoadMore, request]);
+  const hasMorePages = canLoadMore && (total === undefined || rows.length < total);
   useEffect(() => {
-    if (index >= rows.length - 2 && rows.length < total && !pageFailed) void loadMore();
-  }, [index, rows.length, total, pageFailed, loadMore]);
+    if (index >= rows.length - 2 && hasMorePages && !pageFailed) void loadMore();
+  }, [index, rows.length, hasMorePages, pageFailed, loadMore]);
 
   useLayoutEffect(() => {
     if (!motion || !measured || hasOpened.current || closing.current) return;
     hasOpened.current = true;
     reveal.setValue(0);
-    const print = Animated.timing(reveal, { toValue: 1, duration: motionTokens.print, easing: motionTokens.printEase,
+    const print = Animated.timing(reveal, { toValue: 1,
+      duration: motionTokens.print,
+      easing: motionTokens.printEase,
       useNativeDriver: motionTokens.native, isInteraction: false });
     print.start();
     return () => { print.stop(); if (!closing.current) reveal.setValue(1); };
@@ -224,9 +226,11 @@ function ReceiptOverlay({ request, target, close }: {
   const dy = origin && bounds ? origin.y + origin.height / 2 - (bounds.y + bounds.height / 2) : 5;
   const scale = origin ? Math.max(0.9, Math.min(0.99, origin.width / pageWidth)) : 0.99;
   // Settle the overlay early while the paper continues feeding through the window.
-  const overlayProgress = reveal.interpolate({ inputRange: [0, 0.12], outputRange: [0, 1], extrapolate: "clamp" });
-  const canPickup = current.status === "ACTIVE" || current.status === "PENDING_NOTIFICATION";
-  const showPaging = total > 1;
+  const overlayProgress = reveal.interpolate({
+    inputRange: [0, 0.12], outputRange: [0, 1], extrapolate: "clamp",
+  });
+  const paperTravel = visiblePaper * 0.92;
+  const showPaging = rows.length > 1 || hasMorePages;
   const directRate = order?.canRate && request.onRate ? () => dismiss(() => request.onRate?.(order)) : undefined;
 
   return (
@@ -235,13 +239,13 @@ function ReceiptOverlay({ request, target, close }: {
     }} style={styles.overlay} accessibilityViewIsModal testID="receipt-overlay">
       {!opaque && <BlurView style={StyleSheet.absoluteFill} blurTarget={target} intensity={26}
         blurMethod="dimezisBlurViewSdk31Plus" tint="light" pointerEvents="none" />}
-      <Animated.View style={[StyleSheet.absoluteFill, opaque ? styles.opaque : styles.dimmer, { opacity: overlayProgress }]}
+      <Animated.View style={[StyleSheet.absoluteFill, opaque ? styles.opaque : styles.dimmer, { opacity: measured ? overlayProgress : 0 }]}
         pointerEvents="none" />
       <View style={[styles.stage, { paddingTop: safeTop, paddingBottom: safeBottom }]}>
         <Animated.View ref={dialog} role={Platform.OS === "web" ? "dialog" : undefined}
           aria-modal={Platform.OS === "web" ? true : undefined} tabIndex={Platform.OS === "web" ? -1 : undefined}
           accessibilityLabel="Order receipt" style={[styles.dialog, {
-            opacity: overlayProgress,
+            opacity: measured ? overlayProgress : 0,
             transform: [
               { translateX: overlayProgress.interpolate({ inputRange: [0, 1], outputRange: [dx, 0] }) },
               { translateY: overlayProgress.interpolate({ inputRange: [0, 1], outputRange: [dy, 0] }) },
@@ -250,7 +254,7 @@ function ReceiptOverlay({ request, target, close }: {
           }]}>
           <View style={styles.printWindow}>
             <Animated.View style={{ transform: [{
-              translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [-(visiblePaper * 0.92), 0] }),
+              translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [-paperTravel, 0] }),
             }] }} pointerEvents="box-none">
               <ReceiptPager rows={rows} index={index} onChange={change} height={visiblePaper} motion={motion}>
                 {(item, active) => (
@@ -263,7 +267,7 @@ function ReceiptOverlay({ request, target, close }: {
                     keyboardShouldPersistTaps="handled">
                     <View onLayout={({ nativeEvent: { layout: { height } } }) => setHeights((old) =>
                       old[item.id] === height ? old : { ...old, [item.id]: height })}>
-                      <ReceiptPaper confirmed={request.confirmed && item.id === request.rows[request.index].id} reservation={liveReservations[item.id] ?? item} entry={entries[item.id]} retry={() => load(item.id)} />
+                      <ReceiptPaper confirmed={request.confirmed && item.id === request.rows[request.index].id} reservation={item} entry={entries[item.id]} retry={() => load(item.id)} />
                     </View>
                   </ScrollView>
                 )}
@@ -282,17 +286,13 @@ function ReceiptOverlay({ request, target, close }: {
             <ReceiptModalActions onDone={() => dismiss()} onRate={directRate} rated={Boolean(order?.feedback)} opaque={opaque} />
             {showPaging && <View style={styles.paging}>
               <PageButton previous disabled={index === 0} onPress={() => { selectionFeedback(); change(index - 1); }} />
-              <Text variant="caption" color="#FFFFFF" accessibilityLiveRegion="polite">{index + 1} of {total}</Text>
-              <PageButton disabled={index + 1 >= rows.length && (!pageFailed || rows.length >= total)}
+              <Text variant="caption" color="#FFFFFF" accessibilityLiveRegion="polite">{total == null ? index + 1 : `${index + 1} of ${total}`}</Text>
+              <PageButton disabled={index + 1 >= rows.length && !hasMorePages}
                 onPress={() => {
                   if (index + 1 < rows.length) { selectionFeedback(); change(index + 1); }
                   else void loadMore();
                 }} />
             </View>}
-            {canPickup && request.onPickup && <Pressable accessibilityRole="button" onPress={() => dismiss(() => request.onPickup?.(current))}
-              style={styles.pickupLink}>
-              <Text variant="bodySm" weight="bold" color="#FFFFFF">{current.status === "ACTIVE" ? "Manage pickup" : "Manage reservation"}</Text>
-            </Pressable>}
           </Animated.View>
         </Animated.View>
       </View>
@@ -431,5 +431,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.md, borderWidth: 1, borderColor: "rgba(255,255,255,0.78)", backgroundColor: "rgba(244,251,247,0.86)" },
   opaqueAction: { backgroundColor: color.neutral.surface },
   pressed: { backgroundColor: color.neutral.surface },
-  pickupLink: { minHeight: 48, alignItems: "center", justifyContent: "center" },
 });

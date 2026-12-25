@@ -163,7 +163,7 @@ export function ReservationsScreen() {
             }
           />
         ) : (
-          rows.map((r, index) => {
+          rows.map((r) => {
             return (
               <View
                 key={r.id}
@@ -176,12 +176,33 @@ export function ReservationsScreen() {
               <OrderListReceipt order={r} merchant={isMerchant}
                 onPress={() => {
                   if (!isMerchant) {
+                    if (r.status === "ACTIVE" || r.status === "PENDING_NOTIFICATION") {
+                      nav.navigate("ReservationDetail", { reservationId: r.id, initialReservation: r });
+                      return;
+                    }
+                    if (r.status !== "COMPLETED") {
+                      nav.navigate("OrderDetail", { reservationId: r.id });
+                      return;
+                    }
+                    const completed = rows.filter(item => item.status === "COMPLETED");
+                    let next = page + 1;
+                    let more = hasMore;
+                    const nextCompletedPage = async () => {
+                      while (more) {
+                        const result = await ReservationApi.list(filter, next, PAGE_SIZE);
+                        next++;
+                        more = next < result.totalPages;
+                        const matches = result.content.filter(item => item.status === "COMPLETED");
+                        if (matches.length) return matches;
+                      }
+                      return [];
+                    };
                     const open = (origin?: { x: number; y: number; width: number; height: number }) =>
                       receipt.open({
-                        rows, index, origin, total, nextPageNumber: page + 1,
-                        nextPage: async (number) => (await ReservationApi.list(filter, number, PAGE_SIZE)).content,
+                        rows: completed, index: completed.findIndex(item => item.id === r.id), origin,
+                        total: filter === "COMPLETED" ? total : undefined,
+                        nextPage: hasMore ? nextCompletedPage : undefined,
                         onRate: (order) => nav.navigate("RateOrder", { reservationId: order.reservationId, storeName: order.storeName }),
-                        onPickup: (reservation) => nav.navigate("ReservationDetail", { reservationId: reservation.id, initialReservation: reservation }),
                       });
                     const anchor = orderRows.current.get(r.id);
                     if (!anchor) { open(); return; }

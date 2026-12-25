@@ -5,7 +5,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useAuth } from "../state/AuthContext";
 import { notificationTarget } from "./notificationTarget";
-import type { NotificationType } from "../api/types";
+import type { NotificationType, OrderDetail } from "../api/types";
 import { useNotificationTaps, usePushNotifications } from "../state/usePushNotifications";
 import { SignInScreen } from "../screens/auth/SignInScreen";
 import { BasketsScreen } from "../screens/customer/BasketsScreen";
@@ -33,6 +33,7 @@ import { FrostedBackdrop, FrostedScreen } from "../components/FrostedScreen";
 import { color } from "../theme/tokens";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { ReceiptOverlayHost } from "../components/ReceiptOverlay";
+import { PickupCompletionReceipts } from "../components/PickupCompletionReceipts";
 import { StockUpBasketLoader } from "../components/StockUpBasketLoader";
 
 const Stack = createNativeStackNavigator();
@@ -96,6 +97,11 @@ export function RootNavigator() {
   const motion = useMotionEnabled();
   const navigation = useNavigationContainerRef();
   const [ready,setReady] = React.useState(false);
+  const rateReceipt = React.useCallback((order: OrderDetail) => {
+    if (navigation.isReady()) navigation.dispatch(CommonActions.navigate("RateOrder", {
+      reservationId: order.reservationId, storeName: order.storeName,
+    }));
+  }, [navigation]);
   const tapped = React.useCallback((data: Record<string,unknown>)=>{
     if (data.recipientId && data.recipientId !== profile?.id) return;
     if (typeof data.referenceId !== "string" || typeof data.type !== "string") return;
@@ -117,8 +123,11 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer ref={navigation} onReady={()=>setReady(true)} theme={navTheme}>
+      <ReceiptOverlayHost key={profile?.id ?? "signed-out"}>
+      <PickupCompletionReceipts account={ready && signedIn && onboardingStep === "done" && mode !== "merchant" ? profile?.id : undefined}
+        onRate={rateReceipt}>
       <Stack.Navigator screenLayout={({ children }) => (
-        <FrostedScreen><ReceiptOverlayHost>{children}</ReceiptOverlayHost></FrostedScreen>
+        <FrostedScreen>{children}</FrostedScreen>
       )} screenOptions={{
         headerShown: false,
         animation: motion ? "fade" : "none",
@@ -151,6 +160,8 @@ export function RootNavigator() {
           </>
         )}
       </Stack.Navigator>
+      </PickupCompletionReceipts>
+      </ReceiptOverlayHost>
     </NavigationContainer>
   );
 }

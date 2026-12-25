@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
     gap: spacing.xxs, borderWidth: 1, borderColor: freshMarket.border, borderRadius: radius.md },
   stackedLine: { alignItems: "stretch", flexDirection: "column" },
   lineCopy: { flex: 1, minWidth: 0 },
-  stackedCopy: { flex: 0, paddingTop: spacing.xxs },
+  stackedCopy: { flexGrow: 0, flexShrink: 0, flexBasis: "auto", paddingTop: spacing.xxs },
   lineControls: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.xxs },
   edit: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
   addAnother: { minHeight: 46, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.xs,

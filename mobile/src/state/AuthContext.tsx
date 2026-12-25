@@ -126,6 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "stockup.places." + account,
           "stockup.basketDraft." + account,
           "stockup.basketDraft." + account + ".groceries",
+          "stockup.pickupReceipts." + account,
         ]),
       ]);
     } finally {
