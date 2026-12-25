@@ -1,16 +1,20 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { color, font, radius, spacing } from "../theme/tokens";
 import { Text } from "./Text";
+import { CustomerIcon } from "./CustomerUI";
 
 type Band = "new" | "trusted" | "mixed" | "risky";
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 type Props = {
   score: number;
   band: Band;
   onPress?: () => void;
   size?: "sm" | "md";
+  detailed?: boolean;
 };
 
 /**
@@ -22,33 +26,35 @@ type Props = {
  * carries without a legend. A new shop is deliberately *info* blue, never
  * amber: being new is a fact, not a warning.
  */
-export function BharosaBadge({ score, band, onPress, size = "sm" }: Props) {
+export function BharosaBadge({ score, band, onPress, size = "sm", detailed = false }: Props) {
   const tone = toneFor(band);
   const dim = size === "md" ? 30 : 22;
   const stroke = size === "md" ? 3 : 2.5;
   const r = (dim - stroke) / 2;
   const circumference = 2 * Math.PI * r;
-
+  const motion = useMotionEnabled();
+  const fraction = Math.max(0, Math.min(100, score)) / 100;
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // A short sweep on appear: the badge draws itself, which makes the number
-    // feel earned rather than stamped on.
-    Animated.timing(progress, {
-      toValue: Math.max(0, Math.min(100, score)) / 100,
-      duration: 650,
-      easing: Easing.out(Easing.cubic),
+    if (!motion) {
+      progress.setValue(fraction);
+      return;
+    }
+    const animation = Animated.timing(progress, {
+      toValue: fraction,
+      duration: motionTokens.score,
+      easing: motionTokens.ease,
       useNativeDriver: false,
-    }).start();
-  }, [score, progress]);
-
-  const [offset, setOffset] = React.useState(circumference);
-  useEffect(() => {
-    const id = progress.addListener(({ value }) => {
-      setOffset(circumference * (1 - value));
+      isInteraction: false,
     });
-    return () => progress.removeListener(id);
-  }, [progress, circumference]);
+    animation.start();
+    return () => animation.stop();
+  }, [fraction, motion, progress]);
+  const offset = motion ? progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [circumference, 0],
+  }) : circumference * (1 - fraction);
 
   const body = (
     <View style={[styles.chip, { backgroundColor: tone.soft, borderColor: tone.border }]}>
@@ -62,7 +68,7 @@ export function BharosaBadge({ score, band, onPress, size = "sm" }: Props) {
             strokeWidth={stroke}
             fill="none"
           />
-          <Circle
+          <AnimatedCircle
             cx={dim / 2}
             cy={dim / 2}
             r={r}
@@ -78,9 +84,10 @@ export function BharosaBadge({ score, band, onPress, size = "sm" }: Props) {
         </Svg>
       </View>
       <View style={styles.labelWrap}>
-        <Text style={[styles.word, { color: tone.strong }]}>Bharosa</Text>
+        <Text style={[styles.word, { color: tone.strong }]}>{detailed ? "Bharosa score" : "Bharosa"}</Text>
         <Text style={[styles.score, { color: tone.strong }]}>{score}</Text>
       </View>
+      {detailed && onPress && <CustomerIcon name="info" size={16} tint={tone.strong} />}
     </View>
   );
 
@@ -91,7 +98,7 @@ export function BharosaBadge({ score, band, onPress, size = "sm" }: Props) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Bharosa score ${score} out of 100. Tap to see why.`}
-      style={({ pressed }) => [pressed && styles.pressed]}
+      style={({ pressed }) => [styles.hitArea, pressed && styles.pressed]}
     >
       {body}
     </Pressable>
@@ -136,6 +143,7 @@ function toneFor(band: Band) {
 }
 
 const styles = StyleSheet.create({
+  hitArea: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   chip: {
     flexDirection: "row",
     alignItems: "center",

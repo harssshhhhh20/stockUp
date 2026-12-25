@@ -3,6 +3,7 @@ package com.stockup.backend.domain.orderhistory.dto;
 import com.stockup.backend.domain.feedback.dto.FeedbackResponse;
 import com.stockup.backend.domain.reservation.entity.enums.ReservationStatus;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +24,10 @@ public record OrderDetailResponse(
         String cancellationReason,
         List<OrderTimelineEntry> timeline,
         FeedbackResponse feedback,
-        boolean canRate
+        boolean canRate,
+        List<String> reservedItems,
+        BigDecimal quotedTotal,
+        List<ReceiptLine> receiptLines
 ) {
+    public record ReceiptLine(String itemName, BigDecimal quantity, String unit, BigDecimal quotedUnitPrice) {}
 }

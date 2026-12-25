@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, StyleSheet } from "react-native";
+import { Animated, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, radius, spacing, StatusKey } from "../theme/tokens";
 import { Text } from "./Text";
-import { useMotionEnabled } from "../theme/motion";
+import { motionTokens, useMotionEnabled } from "../theme/motion";
 
 type ToastState = { message: string; kind: StatusKey } | null;
 
@@ -37,9 +37,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     entrance.setValue(0);
     const animation = Animated.timing(entrance, {
       toValue: 1,
-      duration: 180,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== "web",
+      duration: motionTokens.enter,
+      easing: motionTokens.ease,
+      useNativeDriver: motionTokens.native,
+      isInteraction: false,
     });
     animation.start();
     return () => animation.stop();
@@ -56,9 +57,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           accessibilityLiveRegion="polite"
           style={[
             styles.wrap,
-            { top: insets.top + 68, backgroundColor: band.strong },
+            { bottom: Math.max(insets.bottom, spacing.xs) + 68, backgroundColor: band.strong },
             { opacity: entrance, transform: [
-              { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) },
+              { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [3, 0] }) },
             ] },
           ]}
         >

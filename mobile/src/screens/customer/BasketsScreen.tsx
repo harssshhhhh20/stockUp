@@ -1,3 +1,4 @@
+import { CustomerIcon, DiscoverySkeleton } from "../../components/CustomerUI";
 import React, { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -7,7 +8,7 @@ import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
 import { StatusPill } from "../../components/StatusPill";
 import { LiveTimer } from "../../components/LiveTimer";
-import { EmptyState, ListSkeleton } from "../../components/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { BasketApi } from "../../api/endpoints";
 import type { BasketHistoryItem } from "../../api/types";
 import { basketStatus } from "../../theme/statusMap";
@@ -40,12 +41,12 @@ export function BasketsScreen() {
   ];
 
   return <View style={styles.screen}>
-    <AppBar title="Your lists" subtitle="Track what you’ve asked shops for" />
+    <AppBar title="Your lists" subtitle="Track what you’ve asked shops for" plain />
     <ScrollView contentContainerStyle={[contentWidth.column, styles.content]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}>
-      <Button label="Build a basket" variant="basket" onPress={() => nav.navigate("CreateBasket")} />
+      <Button label="Build a basket" icon={<CustomerIcon name="basket" />} onPress={() => nav.navigate("CreateBasket")} />
       {failed && <EmptyState title="Couldn’t refresh lists" action={<Button label="Retry" variant="secondary" onPress={load} />} />}
-      {baskets == null ? (!failed && <ListSkeleton label="Loading lists" />)
+      {baskets == null ? (!failed && <DiscoverySkeleton label="Loading lists" />)
         : !failed && baskets.length === 0 && <EmptyState title="No lists yet" body="Build a grocery basket to ask shops what they have." />}
       {groups.filter(group => group.rows.length > 0).map(group => (
         <View key={group.title} style={styles.group}>
@@ -55,13 +56,16 @@ export function BasketsScreen() {
             const item = basket.category === "FOOD" ? "dish" : "item";
             return <Card key={basket.basketId} onPress={() => nav.navigate("BasketDetail", { basketId: basket.basketId })}>
               <View style={styles.row}>
-                <Text variant="h3">{basket.totalItems} {item}{basket.totalItems === 1 ? "" : item === "dish" ? "es" : "s"}</Text>
-                <StatusPill status={status.status} label={status.label} />
-              </View>
-              {live(basket) ? <LiveTimer expiresAt={basket.expiresAt} />
-                : <Text variant="bodySm" color={color.neutral.inkMuted}>
+                <View style={styles.summary}>
+                  <Text variant="h3">{basket.totalItems} {item}{basket.totalItems === 1 ? "" : item === "dish" ? "es" : "s"}</Text>
+                  <Text variant="bodySm" color={color.neutral.inkMuted}>
                     {new Date(basket.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-                  </Text>}
+                  </Text>
+                  {live(basket) && <LiveTimer expiresAt={basket.expiresAt} />}
+                </View>
+                <StatusPill status={status.status} label={status.label} />
+                <CustomerIcon name="arrow" size={16} />
+              </View>
             </Card>;
           })}
         </View>
@@ -72,7 +76,8 @@ export function BasketsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xxl },
+  content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.xl, paddingBottom: spacing.xxl },
   group: { gap: spacing.xxs },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
+  summary: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
 });

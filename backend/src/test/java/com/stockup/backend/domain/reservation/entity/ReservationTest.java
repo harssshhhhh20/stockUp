@@ -17,7 +17,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ReservationTest {
 
     private Reservation pending() {
-        return Reservation.create(null, null, null, null, null);
+        Reservation reservation = Reservation.create(null, null, null, null, null);
+        ReflectionTestUtils.setField(reservation, "createdAt", Instant.now());
+        return reservation;
     }
 
     private Reservation active() {
@@ -76,6 +78,18 @@ class ReservationTest {
 
         assertThatThrownBy(() -> active().cancelByCustomer("Too late"))
                 .isInstanceOf(InvalidReservationStateException.class);
+    }
+
+    @Test
+    void cancellationClosesAfterFifteenSecondsEvenBeforeActivation() {
+        Reservation reservation = pending();
+        Instant createdAt = Instant.now().minusSeconds(15);
+        ReflectionTestUtils.setField(reservation, "createdAt", createdAt);
+
+        assertThat(reservation.cancellableUntil()).isEqualTo(createdAt.plusSeconds(15));
+        assertThatThrownBy(() -> reservation.cancelByCustomer("Too late"))
+                .isInstanceOf(InvalidReservationStateException.class);
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.PENDING_NOTIFICATION);
     }
 
     @Test

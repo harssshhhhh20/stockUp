@@ -103,9 +103,7 @@ public class ReservationServiceImpl implements ReservationService {
         // These transitions existed on the entities but were never invoked,
         // which is why the button stayed live after a successful reservation.
         //
-        // The other shops are deliberately left alone until activation: for the
-        // next two minutes nothing is settled, and marking them as passed over
-        // would be recording a decision the customer can still take back.
+        // Leave the other offers available while the customer can still cancel.
         merchantOffer.markReserved();
         basket.reserve();
 

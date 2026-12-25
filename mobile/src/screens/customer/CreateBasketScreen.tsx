@@ -1,57 +1,84 @@
 import React, { useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAuth } from "../../state/AuthContext";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { AnimatedQuantity } from "../../components/AnimatedQuantity";
 import { AppBar } from "../../components/AppBar";
-import { Card } from "../../components/Card";
-import { Text } from "../../components/Text";
+import { BasketItemFields, BasketUnitButton, BasketUnitOptions, basketUnits, type BasketItemDraft } from "../../components/BasketItemFields";
 import { Button } from "../../components/Button";
-import { TextField } from "../../components/TextField";
+import { CustomerIcon } from "../../components/CustomerUI";
+import { ShopperSheet } from "../../components/DiscoveryFilters";
+import { QuantityStepper } from "../../components/QuantityStepper";
 import { ShopRangePicker } from "../../components/ShopRangePicker";
+import { TabIcon } from "../../components/TabIcon";
+import { Text } from "../../components/Text";
 import { useToast } from "../../components/Toast";
 import { BasketApi } from "../../api/endpoints";
-import { BasketItemUnit } from "../../api/types";
 import { ApiError } from "../../api/client";
-import { color, frost, radius, spacing } from "../../theme/tokens";
-import { contentWidth } from "../../theme/layoutStyles";
-import { useShoppingArea } from "../../state/ShoppingArea";
-import { UNITS_FOR, unitLabel } from "../../lib/units";
-import { grocerySuggestions } from "../../lib/grocerySuggestions";
 import { MAX_SHOP_RANGE_METERS } from "../../lib/shopRange";
+import { useAuth } from "../../state/AuthContext";
+import { useShoppingArea } from "../../state/ShoppingArea";
+import { freshMarket } from "../../theme/customerHome";
+import { contentWidth } from "../../theme/layoutStyles";
+import { animateLayout, useMotionEnabled } from "../../theme/motion";
+import { color, radius, spacing } from "../../theme/tokens";
 
-type Draft = {
-  productName: string;
-  quantity: string;
-  unit: BasketItemUnit;
-  brand: string;
-  notes: string;
-};
-
+type Draft = BasketItemDraft;
+type Line = { id: number; item: Draft };
+type ItemEditor = { id?: number; item: Draft };
 const category = "GROCERY";
-const units = UNITS_FOR[category];
 const EMPTY_STORES: string[] = [];
+const emptyDraft = (): Draft => ({ productName: "", quantity: "1", unit: basketUnits[0], brand: "", notes: "" });
 
-function emptyDraft(): Draft {
-  return { productName: "", quantity: "1", unit: units[0], brand: "", notes: "" };
+function normalize(item: Partial<Draft>): Draft {
+  return {
+    productName: item.productName ?? "",
+    quantity: String(item.quantity ?? "1"),
+    unit: item.unit && basketUnits.includes(item.unit) ? item.unit : basketUnits[0],
+    brand: item.brand ?? "",
+    notes: item.notes ?? "",
+  };
+}
+
+function isValid(item: Draft) {
+  const quantity = Number(item.quantity);
+  return !!item.productName.trim() && Number.isFinite(quantity) && quantity > 0;
 }
 
 export function CreateBasketScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const toast = useToast();
-  // Set when the shopper came back from picking specific shops.
   const { profile } = useAuth();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const motion = useMotionEnabled();
+  const compactRows = width < 370 || fontScale > 1.25;
   const legacyStorageKey = "stockup.basketDraft." + (profile?.id ?? profile?.email);
   const storageKey = legacyStorageKey + ".groceries";
   const [restoredStores, setRestoredStores] = useState<string[]>(EMPTY_STORES);
   const storeIds: string[] = route.params?.storeIds ?? restoredStores;
-  const targeted = !!storeIds?.length;
+  const targeted = storeIds.length > 0;
   const { coords, open, rangeMeters: shoppingRange } = useShoppingArea();
   const areaKey = coords ? `${coords.latitude},${coords.longitude}` : null;
   const previousArea = useRef(areaKey);
+
+  const [lines, setLines] = useState<Line[]>([]);
+  const [firstItem, setFirstItem] = useState(emptyDraft);
+  const [editor, setEditor] = useState<ItemEditor | null>(null);
+  const [unitId, setUnitId] = useState<number | null>(null);
+  const [itemInvalid, setItemInvalid] = useState(false);
+  const [rangeMeters, setRangeMeters] = useState<number>(route.params?.rangeMeters ?? shoppingRange);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const nextId = useRef(0);
+  const initialRoute = useRef(route.params);
+  const writes = useRef(Promise.resolve());
+  const sent = useRef(false);
+  const requestInProgress = useRef(false);
+
   useEffect(() => {
     if (previousArea.current && areaKey && previousArea.current !== areaKey) {
       setRestoredStores([]);
@@ -59,34 +86,28 @@ export function CreateBasketScreen() {
     }
     previousArea.current = areaKey;
   }, [areaKey, nav]);
-  const [items, setItems] = useState<Draft[]>(() => [emptyDraft()]);
-  const [rangeMeters, setRangeMeters] = useState<number>(route.params?.rangeMeters ?? shoppingRange);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const [loaded, setLoaded] = useState(false);
-  const [unitRow, setUnitRow] = useState<number | null>(null);
-  const [notesRow, setNotesRow] = useState<number | null>(null);
-  const [suggestionRow, setSuggestionRow] = useState<number | null>(null);
-  const quantityInputs = useRef(new Map<number, React.ComponentRef<typeof TextInput>>());
-  const initialRoute = useRef(route.params);
-  const writes = useRef(Promise.resolve());
-  const sent = useRef(false);
   useEffect(() => {
     let mounted = true;
     const params = initialRoute.current;
+    function restoreLines(items: Draft[]) {
+      setLines(items.filter(item => !!item.productName.trim()).map(item => ({ id: nextId.current++, item })));
+    }
     async function restore() {
       try {
-        if (params?.category !== "FOOD" && params?.repeatItems) {
-          setItems(params.repeatItems.map((i: Draft) => ({ ...i, quantity: String(i.quantity), unit: units.includes(i.unit) ? i.unit : units[0], notes:i.notes ?? "", brand:i.brand ?? "" })));
+        if (params?.category !== "FOOD" && Array.isArray(params?.repeatItems)) {
+          restoreLines(params.repeatItems.map(normalize));
           return;
         }
         const currentDraft = await AsyncStorage.getItem(storageKey);
         const raw = currentDraft ?? await AsyncStorage.getItem(legacyStorageKey);
         if (!raw || !mounted) return;
         const draft = JSON.parse(raw);
-        if (!Array.isArray(draft.items) || !draft.items.length || draft.category !== category) return;
-        setItems(draft.items);
+        if (!Array.isArray(draft.items) || draft.category !== category) return;
+        const items: Draft[] = draft.items.map(normalize);
+        restoreLines(items);
+        const incomplete = draft.pendingItem ?? items.find(item => !item.productName.trim());
+        if (incomplete) setFirstItem(normalize(incomplete));
         const savedRange = draft.rangeMeters ?? Math.round(draft.radiusKm * 1000);
         if (Number.isInteger(savedRange) && savedRange > 0 && savedRange <= MAX_SHOP_RANGE_METERS) {
           setRangeMeters(params?.rangeMeters ?? savedRange);
@@ -96,177 +117,250 @@ export function CreateBasketScreen() {
           await AsyncStorage.setItem(storageKey, raw);
           await AsyncStorage.removeItem(legacyStorageKey);
         }
-      } finally { if (mounted) setLoaded(true); }
+      } finally {
+        if (mounted) setLoaded(true);
+      }
     }
-    restore().catch(()=>{ if(mounted) setError("Couldn’t restore your saved list."); });
+    void restore().catch(() => { if (mounted) setError("Couldn’t restore your saved list."); });
     return () => { mounted = false; };
   }, [legacyStorageKey, storageKey]);
+
   useEffect(() => {
     if (!loaded || sent.current) return;
-    const snapshot = JSON.stringify({ items, category, rangeMeters, storeIds });
-    writes.current = writes.current.then(()=>AsyncStorage.setItem(storageKey,snapshot)).catch(()=>setError("Couldn’t save the draft on this device."));
-  }, [items, rangeMeters, storeIds, loaded, storageKey]);
+    const snapshot = JSON.stringify({ items: lines.map(line => line.item), pendingItem: firstItem, category, rangeMeters, storeIds });
+    writes.current = writes.current.then(() => AsyncStorage.setItem(storageKey, snapshot))
+      .catch(() => setError("Couldn’t save the draft on this device."));
+  }, [firstItem, lines, rangeMeters, storeIds, loaded, storageKey]);
 
-  const valid = loaded && !!coords && items.some((item) => item.productName.trim());
-
-  function update(index: number, patch: Partial<Draft>) {
-    setItems((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));
+  function updateItem(id: number, patch: Partial<Draft>) {
+    setLines(previous => previous.map(line => line.id === id ? { ...line, item: { ...line.item, ...patch } } : line));
   }
 
-  function finishName(index: number, suggestion?: string) {
-    if (suggestion) update(index, { productName: suggestion });
-    setSuggestionRow(null);
-    quantityInputs.current.get(index)?.focus();
+  function showEditor(value: ItemEditor) {
+    Keyboard.dismiss();
+    setItemInvalid(false);
+    setEditor(value);
+  }
+
+  function closeEditor() {
+    Keyboard.dismiss();
+    setItemInvalid(false);
+    setEditor(null);
+  }
+
+  function commitItem(value: ItemEditor) {
+    if (!loaded || submitting) return;
+    if (!isValid(value.item)) {
+      setItemInvalid(true);
+      return;
+    }
+    const item = { ...value.item, productName: value.item.productName.trim() };
+    animateLayout(motion);
+    if (value.id === undefined) {
+      const id = nextId.current++;
+      setLines(previous => [...previous, { id, item }]);
+      setFirstItem(emptyDraft());
+    } else {
+      updateItem(value.id, item);
+    }
+    closeEditor();
+  }
+
+  function removeItem(id: number) {
+    animateLayout(motion);
+    setLines(previous => previous.filter(line => line.id !== id));
+    closeEditor();
+  }
+
+  function pickShops() {
+    Keyboard.dismiss();
+    nav.navigate("PickShops", { selected: storeIds, category, editingBasket: true, rangeMeters });
   }
 
   async function submit() {
-    if (!coords) return;
-    const invalid = items.findIndex((item) => !item.productName.trim() ||
-      !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0);
+    if (!coords || !loaded || !lines.length || requestInProgress.current) return;
+    const invalid = lines.findIndex(({ item }) => !isValid(item));
     if (invalid !== -1) {
       setError(`Enter a name and a positive quantity for item ${invalid + 1}, or remove it.`);
       return;
     }
+    Keyboard.dismiss();
+    requestInProgress.current = true;
     setSubmitting(true);
     setError(null);
-    const payloadItems = items.map((i) => ({
-        productName: i.productName.trim(),
-        quantity: Number(i.quantity),
-        unit: i.unit,
-        brand: i.brand.trim() || null,
-        notes: i.notes.trim() || null,
-      }));
+    const items = lines.map(({ item }) => ({
+      productName: item.productName.trim(),
+      quantity: Number(item.quantity),
+      unit: item.unit,
+      brand: item.brand.trim() || null,
+      notes: item.notes.trim() || null,
+    }));
+    const basket = { category, basketLatitude: coords.latitude, basketLongitude: coords.longitude, items } as const;
 
     try {
-      const res = await BasketApi.create(
-        targeted
-          ? {
-              category,
-              targetMode: "SELECTED_STORES",
-              basketLatitude: coords.latitude,
-              basketLongitude: coords.longitude,
-              items: payloadItems,
-              storeIds,
-            }
-          : {
-              category,
-              targetMode: "NEARBY",
-              searchRadiusMeters: rangeMeters,
-              basketLatitude: coords.latitude,
-              basketLongitude: coords.longitude,
-              items: payloadItems,
-            }
-      );
+      const res = await BasketApi.create(targeted
+        ? { ...basket, targetMode: "SELECTED_STORES", storeIds }
+        : { ...basket, targetMode: "NEARBY", searchRadiusMeters: rangeMeters });
       sent.current = true;
       await writes.current;
-      await AsyncStorage.removeItem(storageKey).catch(()=>{});
+      await AsyncStorage.removeItem(storageKey).catch(() => {});
       toast(targeted ? "Sent to your selected shops" : "Sent to nearby shops", "positive");
       nav.replace("BasketDetail", { basketId: res.basketId });
     } catch (e) {
-      setError(
-        e instanceof ApiError
-          ? e.fieldErrors[0]?.message ?? e.message
-          : "Couldn't send your list. Try again."
-      );
+      setError(e instanceof ApiError ? e.fieldErrors[0]?.message ?? e.message : "Couldn't send your list. Try again.");
+      requestInProgress.current = false;
       setSubmitting(false);
     }
   }
 
-  const count = items.filter(item => item.productName.trim()).length;
+  const count = lines.length;
+  const itemCountLabel = count === 1 ? "item" : "items";
+  const valid = loaded && !!coords && count > 0;
   const targetShop = route.params?.targetShop as { id: string; name: string } | undefined;
   const namedShop = storeIds.length === 1 && targetShop?.id === storeIds[0] ? targetShop.name : undefined;
-  const audience = namedShop ?? (targeted ? `${storeIds.length} ${storeIds.length === 1 ? "shop" : "shops"}` : "nearby shops");
-  const suggestions = suggestionRow === null
-    ? []
-    : grocerySuggestions(items[suggestionRow]?.productName ?? "");
+  const audience = namedShop ?? (targeted ? `${storeIds.length} selected ${storeIds.length === 1 ? "shop" : "shops"}` : "nearby shops");
+  const pickupLabel = coords?.label && !coords.address.toLowerCase().includes(coords.label.toLowerCase()) ? coords.label : undefined;
+  const activeUnit = lines.find(line => line.id === unitId);
+  const editorNumber = editor?.id == null ? count + 1 : lines.findIndex(line => line.id === editor.id) + 1;
+
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
-      <AppBar title="Build a basket" subtitle="Groceries" onBack={() => nav.goBack()} />
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.screen}>
+      <AppBar title="Build a basket" subtitle="Groceries" plain onBack={() => nav.goBack()} />
       <ScrollView automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
         keyboardShouldPersistTaps="handled" contentContainerStyle={[contentWidth.column, styles.content]}>
-        <Text variant="h2" accessibilityRole="header">Items</Text>
-        <Card>
-          {items.map((item,index)=><View key={index} style={styles.item}>
-            <View style={styles.row}>
-              <View style={styles.name}>
-                <TextField label="Item name" accessibilityLabel={`Item ${index + 1} name`}
-                  placeholder="e.g. Amul milk" value={item.productName} returnKeyType="next"
-                  autoCorrect={false} submitBehavior="submit"
-                  onFocus={() => setSuggestionRow(index)}
-                  onChangeText={(productName) => { update(index, { productName }); setSuggestionRow(index); }}
-                  onSubmitEditing={() => finishName(index)} />
-              </View>
-              <View style={styles.quantity}>
-                <TextField ref={(input) => {
-                  if (input) quantityInputs.current.set(index, input);
-                  else quantityInputs.current.delete(index);
-                }} accessibilityLabel={`Item ${index + 1} quantity`} label="Qty"
-                  value={item.quantity} keyboardType="decimal-pad"
-                  onChangeText={(value) => {
-                    setSuggestionRow(null);
-                    update(index, { quantity: value.replace(/[^0-9.]/g, "") });
-                  }} />
-              </View>
+        <View style={styles.section}>
+          <Text variant="h2" accessibilityRole="header">{count ? `Basket items · ${count}` : "Basket items"}</Text>
+          {count === 0 ? <>
+            <BasketItemFields item={firstItem} itemNumber={1} invalid={itemInvalid} disabled={!loaded}
+              onChange={patch => setFirstItem(previous => ({ ...previous, ...patch }))} />
+            <Button label="Add item" disabled={!loaded} onPress={() => commitItem({ item: firstItem })} />
+          </> : <>
+            <View style={styles.lines}>
+              {lines.map(({ id, item }, index) => {
+                const details = [item.brand, item.notes].filter(Boolean).join(" · ");
+                return <View key={id} style={[styles.line, compactRows && styles.stackedLine]}>
+                  <View style={[styles.lineCopy, compactRows && styles.stackedCopy]}>
+                    <Text variant="h3">{item.productName}</Text>
+                    {!!details && <Text variant="bodySm" color={color.neutral.inkMuted} numberOfLines={2}>{details}</Text>}
+                  </View>
+                  <View style={styles.lineControls}>
+                    <QuantityStepper itemNumber={index + 1} value={item.quantity} compact hideLabel disabled={submitting}
+                      onChange={quantity => updateItem(id, { quantity: quantity.replace(/[^0-9.]/g, "") })} />
+                    <BasketUnitButton unit={item.unit} disabled={submitting} compact onPress={() => { Keyboard.dismiss(); setUnitId(id); }} />
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.productName}`}
+                      disabled={submitting} onPress={() => showEditor({ id, item })} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+                      <CustomerIcon name="edit" size={19} />
+                    </Pressable>
+                  </View>
+                </View>;
+              })}
             </View>
-            {suggestionRow === index && suggestions.length > 0 && (
-              <View style={styles.suggestions}>
-                <Text variant="bodySm" color={color.neutral.inkMuted} style={styles.suggestionLabel}>Suggestions</Text>
-                {suggestions.map((name) => (
-                  <Pressable accessibilityRole="button" key={name}
-                    style={({ pressed }) => [styles.suggestion, pressed && styles.selected]}
-                    onPress={() => finishName(index, name)}>
-                    <Text variant="bodySm" weight="semibold" color={color.brand[700]}>{name}</Text>
-                  </Pressable>
-                ))}
-                <Pressable accessibilityRole="button" style={styles.suggestion} onPress={() => finishName(index)}>
-                  <Text variant="bodySm">Use “{item.productName.trim()}”</Text>
-                </Pressable>
-              </View>
-            )}
-            <Button fullWidth={false} variant="ghost" label={`Unit: ${unitLabel(item.unit)}`}
-              onPress={() => { setSuggestionRow(null); setUnitRow(unitRow === index ? null : index); }} />
-            {unitRow === index && <View style={styles.wrap}>
-              {units.map(unit => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.unit === unit }}
-                key={unit} onPress={() => { update(index, { unit }); setUnitRow(null); }}
-                style={[styles.unit, item.unit === unit && styles.selected]}><Text variant="bodySm">{unitLabel(unit)}</Text></Pressable>)}
-            </View>}
-            <View style={styles.row}>
-              <Pressable accessibilityRole="button" onPress={()=>{setSuggestionRow(null);setNotesRow(notesRow===index?null:index);}} style={styles.link}><Text variant="bodySm" color={color.brand[600]}>{item.notes ? "Edit note" : "Add note"}</Text></Pressable>
-              {items.length>1 && <Pressable accessibilityRole="button" onPress={()=>{setSuggestionRow(null);setItems(prev=>prev.filter((_,i)=>i!==index));setNotesRow(null);setUnitRow(null);}} style={styles.link}><Text variant="bodySm">Remove</Text></Pressable>}
-            </View>
-            {notesRow===index && <TextField label="Item notes" value={item.notes} onChangeText={notes=>update(index,{notes})} placeholder="Brand or other instructions"/>}
-          </View>)}
-          <Button label="Add another item" variant="secondary" onPress={()=>{setSuggestionRow(null);setItems(prev=>[...prev,emptyDraft()]);}}/>
-        </Card>
-        <Text variant="h2" accessibilityRole="header">Pickup area</Text>
-        <Card>
-          {coords && <Text>{[coords.label, coords.address].filter(Boolean).join(" · ") || "Address unavailable"}</Text>}
-          <Button variant="secondary" label={coords ? "Change location" : "Choose location"} onPress={open}/>
-          <Text variant="caption">{targeted ? "Selected shops" : "Search radius"}</Text>
-          {!targeted && <ShopRangePicker meters={rangeMeters} onChange={setRangeMeters} />}
-          <Button variant="ghost" label={targeted ? `Change ${storeIds.length} selected ${storeIds.length === 1 ? "shop" : "shops"}` : "Pick shops instead"} onPress={()=>nav.navigate("PickShops",{selected:storeIds,category,editingBasket:true,rangeMeters})}/>
-          {targeted && <Button variant="ghost" label="Use nearby shops instead" onPress={()=>{setRestoredStores([]);nav.setParams({storeIds:[]});}}/>}
-        </Card>
+            <Pressable accessibilityRole="button" disabled={submitting} onPress={() => showEditor({ item: firstItem })}
+              style={({ pressed }) => [styles.addAnother, pressed && styles.pressed]}>
+              <CustomerIcon name="plus" size={20} /><Text weight="bold">Add item</Text>
+            </Pressable>
+          </>}
+        </View>
+
+        <View style={styles.section}>
+          <Text variant="h2" accessibilityRole="header">Send to</Text>
+          <View style={styles.methods} accessibilityRole="radiogroup" accessibilityLabel="Send to">
+            <Pressable accessibilityRole="radio" accessibilityState={{ checked: !targeted, disabled: submitting }} aria-checked={!targeted}
+              disabled={submitting} onPress={() => { setRestoredStores([]); nav.setParams({ storeIds: [] }); }}
+              style={({ pressed }) => [styles.method, !targeted && styles.methodActive, pressed && styles.pressed]}>
+              <CustomerIcon name="pin" tint={freshMarket.flame} size={19} />
+              <Text variant="bodySm" weight={!targeted ? "bold" : "semibold"} style={styles.methodText}>Nearby shops</Text>
+            </Pressable>
+            <Pressable accessibilityRole="radio" accessibilityState={{ checked: targeted, disabled: submitting }} aria-checked={targeted}
+              disabled={submitting} onPress={pickShops} style={({ pressed }) => [styles.method, targeted && styles.methodActive, pressed && styles.pressed]}>
+              <TabIcon route="Shops" focused={false} color={freshMarket.ink} />
+              <Text variant="bodySm" weight={targeted ? "bold" : "semibold"} style={styles.methodText}>Pick shops</Text>
+            </Pressable>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={coords ? "Change location" : "Choose location"}
+            disabled={submitting} onPress={() => { Keyboard.dismiss(); open(); }} style={({ pressed }) => [styles.location, pressed && styles.pressed]}>
+            <CustomerIcon name="pin" tint={freshMarket.flame} size={19} />
+            <Text variant="bodySm" numberOfLines={2} style={styles.locationText}>
+              {coords ? [pickupLabel, coords.address].filter(Boolean).join(" · ") || "Pinned pickup area" : "Choose pickup area"}
+            </Text>
+            <CustomerIcon name="arrow" size={16} />
+          </Pressable>
+          {targeted ? <Text variant="bodySm" color={color.neutral.inkMuted}>{audience}</Text> : <>
+            <Text variant="bodySm" weight="semibold">Pickup radius</Text>
+            <ShopRangePicker meters={rangeMeters} onChange={setRangeMeters} customInSheet />
+          </>}
+        </View>
       </ScrollView>
-      <View style={[styles.footer,contentWidth.column,{paddingBottom:Math.max(insets.bottom,10)}]}>
+
+      <View style={[styles.footer, contentWidth.column, { paddingBottom: Math.max(insets.bottom, spacing.xs) }]}>
         {error && <Text variant="bodySm" accessibilityLiveRegion="polite" color={color.status.urgent.strong}>{error}</Text>}
-        <Button variant="basket" label={`Send ${count} ${count===1?"item":"items"} to ${audience}`} onPress={submit} loading={submitting} disabled={!valid}/>
+        <View style={[styles.footerRow, fontScale > 1.3 && styles.footerStack]}>
+          <View style={styles.count} accessible accessibilityRole="text" accessibilityLabel={`${count} ${itemCountLabel}`}
+            accessibilityLiveRegion="polite">
+            <AnimatedQuantity value={count} size="body" />
+            <Text variant="h3">{itemCountLabel}</Text>
+          </View>
+          <Button fullWidth={false} style={{ ...(fontScale > 1.3 ? styles.sendStacked : styles.send),
+            ...(valid ? undefined : styles.sendDisabled) }}
+            label={count ? `Send to ${audience}` : "Send request"} onPress={submit} loading={submitting} disabled={!valid} />
+        </View>
       </View>
+
+      {editor && <ShopperSheet title={editor.id === undefined ? "Add item" : "Edit item"} closeIcon onClose={closeEditor}
+        footer={<View style={styles.editorFooter}>
+          <Button label={editor.id === undefined ? "Add to basket" : "Save changes"} onPress={() => commitItem(editor)} />
+        </View>}>
+        <BasketItemFields item={editor.item} itemNumber={editorNumber} invalid={itemInvalid} inSheet
+          onChange={patch => setEditor(previous => previous ? { ...previous, item: { ...previous.item, ...patch } } : null)} />
+        {editor.id !== undefined && <Pressable accessibilityRole="button" style={styles.remove}
+          onPress={() => { if (editor.id !== undefined) removeItem(editor.id); }}>
+          <CustomerIcon name="trash" size={18} tint={color.status.urgent.strong} />
+          <Text variant="bodySm" color={color.status.urgent.strong} weight="semibold">Remove item</Text>
+        </Pressable>}
+      </ShopperSheet>}
+      {activeUnit && <ShopperSheet title="Choose unit" closeIcon onClose={() => setUnitId(null)}>
+        <BasketUnitOptions unit={activeUnit.item.unit} onSelect={unit => {
+          updateItem(activeUnit.id, { unit });
+          setUnitId(null);
+        }} />
+      </ShopperSheet>}
     </KeyboardAvoidingView>
   );
 }
+
 const styles = StyleSheet.create({
-  flex:{flex:1},
-  content:{paddingHorizontal:spacing.md,paddingVertical:12,gap:12},
-  item:{gap:3,paddingVertical:8,borderBottomWidth:1,borderColor:color.neutral.border},
-  row:{flexDirection:"row",alignItems:"center",gap:8},
-  wrap:{flexDirection:"row",flexWrap:"wrap",gap:6},
-  name:{flex:1,minWidth:0},quantity:{width:72},
-  suggestions:{marginTop:spacing.xxs,backgroundColor:color.neutral.background,borderRadius:radius.sm},
-  suggestionLabel:{paddingHorizontal:spacing.sm,paddingTop:spacing.xs},
-  suggestion:{minHeight:44,justifyContent:"center",paddingHorizontal:spacing.sm,paddingVertical:spacing.xs,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.neutral.border},
-  unit:{paddingHorizontal:10,minHeight:44,justifyContent:"center",borderRadius:radius.md},
-  selected:{backgroundColor:color.brand[100]},
-  link:{minHeight:44,justifyContent:"center",paddingHorizontal:4},
-  footer:{paddingHorizontal:spacing.md,paddingTop:8,gap:4,borderTopWidth:1,borderColor:color.neutral.border,backgroundColor:frost.header}
+  screen: { flex: 1, backgroundColor: freshMarket.background },
+  content: { paddingHorizontal: spacing.sm, paddingTop: spacing.xxs, paddingBottom: spacing.md, gap: spacing.xs },
+  section: { backgroundColor: freshMarket.surface, borderWidth: 1, borderColor: freshMarket.border,
+    borderRadius: radius.lg, padding: spacing.sm, gap: spacing.sm },
+  lines: { gap: spacing.xxs },
+  line: { flexDirection: "row", alignItems: "center", paddingLeft: spacing.xs, paddingRight: spacing.xxs, paddingVertical: spacing.xxs,
+    gap: spacing.xxs, borderWidth: 1, borderColor: freshMarket.border, borderRadius: radius.md },
+  stackedLine: { alignItems: "stretch", flexDirection: "column" },
+  lineCopy: { flex: 1, minWidth: 0 },
+  stackedCopy: { flex: 0, paddingTop: spacing.xxs },
+  lineControls: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.xxs },
+  edit: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
+  addAnother: { minHeight: 46, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.xs,
+    borderWidth: 1, borderStyle: "dashed", borderColor: color.neutral.borderStrong, borderRadius: radius.md },
+  methods: { flexDirection: "row", padding: 3, borderRadius: radius.md, backgroundColor: color.neutral.background },
+  method: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: spacing.xxs, padding: spacing.xxs, borderRadius: radius.sm },
+  methodActive: { backgroundColor: freshMarket.tint },
+  methodText: { flexShrink: 1, textAlign: "center" },
+  location: { minHeight: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.xs, gap: spacing.xs,
+    borderWidth: 1, borderColor: freshMarket.border, borderRadius: radius.md },
+  locationText: { flex: 1 },
+  pressed: { backgroundColor: color.neutral.surfaceMuted },
+  footer: { flexShrink: 0, paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.xxs,
+    borderTopWidth: 1, borderColor: freshMarket.border, backgroundColor: freshMarket.surface,
+    borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  footerRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  footerStack: { flexDirection: "column", alignItems: "stretch", gap: spacing.xxs },
+  count: { minWidth: "27%", flexDirection: "row", alignItems: "center", gap: spacing.xxs },
+  send: { flex: 1, minHeight: 46, paddingHorizontal: spacing.xs },
+  sendStacked: { alignSelf: "stretch", minHeight: 46 },
+  sendDisabled: { backgroundColor: freshMarket.tint },
+  editorFooter: { paddingTop: spacing.lg },
+  remove: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs },
 });

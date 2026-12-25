@@ -6,6 +6,7 @@ import com.stockup.backend.domain.feedback.repository.ReservationFeedbackReposit
 import com.stockup.backend.domain.feedback.service.FeedbackService;
 import com.stockup.backend.domain.merchant.entity.Merchant;
 import com.stockup.backend.domain.merchant.repository.MerchantRepository;
+import com.stockup.backend.domain.merchantoffer.enums.MerchantOfferItemStatus;
 import com.stockup.backend.domain.orderhistory.dto.MerchantStatsResponse;
 import com.stockup.backend.domain.orderhistory.dto.OrderDetailResponse;
 import com.stockup.backend.domain.orderhistory.dto.OrderTimelineEntry;
@@ -88,6 +89,17 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
             default -> false;
         };
 
+        var receiptLines = reservation.getMerchantOffer().getOfferItems().stream()
+                .filter(item -> item.getStatus() != MerchantOfferItemStatus.NOT_AVAILABLE)
+                .map(item -> {
+                    var requested = item.getBasketItem();
+                    var quantity = item.getStatus() == MerchantOfferItemStatus.PARTIAL
+                            ? item.getAvailableQuantity() : requested.getQuantity();
+                    return new OrderDetailResponse.ReceiptLine(requested.getProductName(), quantity,
+                            requested.getUnit().name().toLowerCase(Locale.ROOT), item.getQuotedUnitPrice());
+                })
+                .toList();
+
         return new OrderDetailResponse(
                 reservation.getId(),
                 reservation.getBasket().getId(),
@@ -107,7 +119,13 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
                 reservation.getCancellationReason(),
                 merged.stream().map(this::toTimelineEntry).toList(),
                 feedback,
-                rateable && isCustomer
+                rateable && isCustomer,
+                receiptLines.stream()
+                        .map(line -> line.quantity().stripTrailingZeros().toPlainString()
+                                + " " + line.unit() + " · " + line.itemName())
+                        .toList(),
+                reservation.getMerchantOffer().getQuotedTotal(),
+                receiptLines
         );
     }
 

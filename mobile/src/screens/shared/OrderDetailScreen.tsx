@@ -1,242 +1,93 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
-import { Card } from "../../components/Card";
+import { EmptyState } from "../../components/EmptyState";
 import { Text } from "../../components/Text";
 import { MissedPickupCard } from "../../components/MissedPickupCard";
 import { Button } from "../../components/Button";
 import { StatusPill } from "../../components/StatusPill";
+import { OrderReceipt, OrderReceiptActions, ReceiptField, ReceiptItems } from "../../components/OrderReceipt";
 import { OrderApi } from "../../api/endpoints";
 import { OrderDetail } from "../../api/types";
 import { reservationStatus } from "../../theme/statusMap";
-import { color, font, radius, spacing } from "../../theme/tokens";
+import { color, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
+import { useAuth } from "../../state/AuthContext";
 
-/** Seconds → "3m 12s", because "192" tells a shopkeeper nothing. */
-function duration(seconds: number | null) {
-  if (seconds == null) return null;
-  if (seconds < 60) return `${seconds}s`;
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return s === 0 ? `${m}m` : `${m}m ${s}s`;
-}
-
-function clockTime(iso: string) {
-  return new Date(iso).toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+function duration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  if (!minutes) return `${remainder}s`;
+  return remainder ? `${minutes}m ${remainder}s` : `${minutes}m`;
 }
 
 export function OrderDetailScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
+  const { mode } = useAuth();
   const { reservationId } = route.params as { reservationId: string };
+  const [{ order, failed }, setResult] = useState<{ order?: OrderDetail; failed?: boolean }>({});
+  const [attempt, setAttempt] = useState(0);
 
-  const [order, setOrder] = useState<OrderDetail | null>(null);
-  const [missing, setMissing] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let focused = true;
+    OrderApi.detail(reservationId).then(
+      (result) => { if (focused) setResult({ order: result }); },
+      () => { if (focused) setResult((previous) => ({ ...previous, failed: true })); },
+    );
+    return () => { focused = false; };
+  }, [reservationId, attempt]));
 
-  const load = useCallback(async () => {
-    try {
-      setOrder(await OrderApi.detail(reservationId));
-    } catch {
-      setMissing(true);
-    }
-  }, [reservationId]);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
-
-  const s = order ? reservationStatus(order.status) : null;
+  const goBack = () => {
+    if (nav.canGoBack()) nav.goBack();
+    else nav.navigate("Tabs", { screen: "Orders" });
+  };
+  const status = order && reservationStatus(order.status);
+  const collected = order?.timeline.find((event) => event.eventType === "HANDOVER_COMPLETED");
 
   return (
-    <View style={styles.flex}>
-      <AppBar title="Order" subtitle={order?.storeName} onBack={() => nav.goBack()} />
-      <ScrollView
-        contentContainerStyle={[styles.content, contentWidth.column]}
-        showsVerticalScrollIndicator={false}
-      >
-        {missing ? (
-          <Card>
-            <Text variant="h3">Can't show this order</Text>
-            <Text variant="bodySm" color={color.neutral.inkMuted}>
-              It either doesn't exist, or it isn't yours.
-            </Text>
-          </Card>
-        ) : !order ? (
-          <ActivityIndicator style={styles.loader} color={color.brand[500]} />
-        ) : (
+    <View style={styles.screen}>
+      <AppBar title="Order receipt" onBack={goBack} />
+      <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false}>
+        {failed && <EmptyState title="Couldn’t refresh this receipt" action={
+          <Button label="Retry" variant="secondary" onPress={() => setAttempt((value) => value + 1)} />
+        } />}
+        {order && status ? (
           <>
-            <Card>
-              <View style={styles.rowBetween}>
-                {s ? <StatusPill status={s.status} label={s.label} /> : null}
-                <Text variant="bodySm" color={color.neutral.inkFaint}>
-                  {new Date(order.reservedAt).toLocaleDateString(undefined, {
-                    day: "numeric",
-                    month: "short",
-                  })}
-                </Text>
-              </View>
-
-              <View style={styles.items}>
-                {order.items.map((line, i) => (
-                  <Text key={i} variant="body">
-                    {line}
-                  </Text>
-                ))}
-              </View>
-
-              {order.cancellationReason ? (
-                <Text variant="bodySm" color={color.status.urgent.strong}>
-                  Reason: {order.cancellationReason}
-                </Text>
-              ) : null}
-            </Card>
-
-            {order.status === "EXPIRED" && <MissedPickupCard id={reservationId}/>}
-
-            {/* The two numbers that feed Bharosa, shown plainly. */}
-            {(order.responseSeconds != null || order.fulfilmentSeconds != null) && (
-              <View style={styles.metrics}>
-                {order.responseSeconds != null ? (
-                  <Card style={styles.metric}>
-                    <Text variant="caption" color={color.neutral.inkMuted}>
-                      Shop replied in
-                    </Text>
-                    <Text style={styles.metricValue}>{duration(order.responseSeconds)}</Text>
-                  </Card>
-                ) : null}
-                {order.fulfilmentSeconds != null ? (
-                  <Card style={styles.metric}>
-                    <Text variant="caption" color={color.neutral.inkMuted}>
-                      Ready in
-                    </Text>
-                    <Text style={styles.metricValue}>{duration(order.fulfilmentSeconds)}</Text>
-                  </Card>
-                ) : null}
-              </View>
-            )}
-
-            <Text variant="h2" style={styles.sectionTitle}>
-              What happened
-            </Text>
-
-            <Card>
-              <View style={styles.timeline}>
-                {order.timeline.map((entry, i) => {
-                  const last = i === order.timeline.length - 1;
-                  return (
-                    <View key={i} style={styles.tlRow}>
-                      <View style={styles.tlGutter}>
-                        <View
-                          style={[
-                            styles.tlDot,
-                            last && styles.tlDotLast,
-                          ]}
-                        />
-                        {!last ? <View style={styles.tlLine} /> : null}
-                      </View>
-                      <View style={styles.tlBody}>
-                        <Text variant="mono" color={color.neutral.inkFaint} style={styles.tlTime}>
-                          {clockTime(entry.occurredAt)}
-                        </Text>
-                        <Text variant="body" weight={last ? "bold" : "medium"}>
-                          {entry.label}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            </Card>
-
-            {order.feedback ? (
-              <Card>
-                <View style={styles.rowBetween}>
-                  <Text variant="h3">You rated this</Text>
-                  <StatusPill status="positive" label="✓ Verified" dot={false} />
+            <OrderReceipt key={order.reservationId} title={order.storeName} print={mode !== "merchant"}>
+              <StatusPill status={status.status} label={status.label} />
+              <ReceiptField label="Reservation" value={order.reservationId} />
+              <ReceiptField label="Reserved at" value={new Date(order.reservedAt).toLocaleString()} />
+              {collected && <ReceiptField label="Collected at" value={new Date(collected.occurredAt).toLocaleString()} />}
+              <ReceiptItems order={order} />
+              {order.cancellationReason && <ReceiptField label="Cancellation reason" value={order.cancellationReason} />}
+              {order.responseSeconds != null && <ReceiptField label="Shop replied in" value={duration(order.responseSeconds)} />}
+              {order.fulfilmentSeconds != null && <ReceiptField label="Time to collection" value={duration(order.fulfilmentSeconds)} />}
+              {order.feedback && (
+                <View style={styles.items}>
+                  <ReceiptField label={order.feedback.verifiedPurchase ? "Verified rating" : "Rating"} value={`${order.feedback.stars} / 5`} />
+                  {order.feedback.comment && <Text variant="bodySm">{order.feedback.comment}</Text>}
                 </View>
-                <Text style={styles.ratedStars}>
-                  {"★".repeat(order.feedback.stars)}
-                  <Text style={styles.ratedStarsOff}>
-                    {"★".repeat(5 - order.feedback.stars)}
-                  </Text>
-                </Text>
-                {order.feedback.comment ? (
-                  <Text variant="bodySm" color={color.neutral.inkMuted}>
-                    "{order.feedback.comment}"
-                  </Text>
-                ) : null}
-              </Card>
-            ) : order.canRate ? (
-              <Button
-                label="Rate this order"
-                onPress={() =>
-                  nav.navigate("RateOrder", {
-                    reservationId: order.reservationId,
-                    storeName: order.storeName,
-                  })
-                }
-              />
-            ) : null}
+              )}
+            </OrderReceipt>
+            {mode !== "merchant" && (
+              <OrderReceiptActions onBack={goBack} onRate={order.canRate ? () => nav.navigate("RateOrder", {
+                reservationId: order.reservationId,
+                storeName: order.storeName,
+              }) : undefined} />
+            )}
+            {order.status === "EXPIRED" && <MissedPickupCard id={reservationId} />}
           </>
-        )}
+        ) : !failed && <StockUpBasketLoader size="section" label="Loading receipt" />}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    gap: spacing.sm,
-    paddingBottom: spacing.xxxl,
-  },
-  rowBetween: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  items: { marginTop: spacing.xs, gap: 3 },
-  metrics: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  metric: { minWidth: 135, flex: 1, gap: 2 },
-  metricValue: {
-    fontFamily: font.mono.bold,
-    fontSize: 19,
-    color: color.brand[600],
-  },
-  sectionTitle: { marginTop: spacing.sm },
-  timeline: { gap: 0 },
-  tlRow: { flexDirection: "row", gap: spacing.sm },
-  tlGutter: { width: 14, alignItems: "center" },
-  tlDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    marginTop: 6,
-    backgroundColor: color.neutral.borderStrong,
-  },
-  tlDotLast: { backgroundColor: color.brand[500] },
-  tlLine: {
-    flex: 1,
-    width: 1.5,
-    backgroundColor: color.neutral.border,
-    marginVertical: 2,
-  },
-  tlBody: { flex: 1, paddingBottom: spacing.md, gap: 1 },
-  tlTime: { fontSize: 11.5 },
-  ratedStars: {
-    fontSize: 20,
-    lineHeight: 26,
-    color: color.status.attention.base,
-    letterSpacing: 2,
-  },
-  ratedStarsOff: { color: color.neutral.border },
-  loader: { marginTop: spacing.xxl },
+  screen: { flex: 1 },
+  content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.sm },
+  items: { gap: spacing.xxs },
 });

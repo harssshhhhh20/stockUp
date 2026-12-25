@@ -1,9 +1,10 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
 import React, { useCallback, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Button } from "../../components/Button";
-import { EmptyState, ListSkeleton } from "../../components/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { MerchantRequestRow } from "../../components/MerchantRequestRow";
 import { BroadcastApi } from "../../api/endpoints";
 import type { BroadcastRecipientSummary } from "../../api/types";
@@ -42,7 +43,7 @@ export function RequestsScreen() {
       onRefresh={load}
       ListHeaderComponent={failed ? <EmptyState title="Couldn’t refresh requests"
         action={<Button label="Retry" onPress={load} variant="secondary" />} /> : undefined}
-      ListEmptyComponent={failed ? undefined : rows == null ? <ListSkeleton label="Loading requests" />
+      ListEmptyComponent={failed ? undefined : rows == null ? <StockUpBasketLoader size="section" label="Loading requests" />
         : <EmptyState title="No requests right now" body="When a shopper asks about groceries, their basket appears here." />}
       renderItem={({ item }) => <MerchantRequestRow request={item} onPress={() =>
         nav.navigate("RespondToRequest", { recipientId: item.broadcastRecipientId })} />}

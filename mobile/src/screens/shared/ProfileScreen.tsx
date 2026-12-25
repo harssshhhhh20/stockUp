@@ -4,7 +4,11 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BharosaRing } from "../../components/BharosaRing";
 import { Button } from "../../components/Button";
-import { Logo } from "../../components/Logo";
+import { CustomerIcon } from "../../components/CustomerUI";
+import { ShopperSheet } from "../../components/DiscoveryFilters";
+import { FadeIn } from "../../components/Motion";
+import { animateLayout, useMotionEnabled } from "../../theme/motion";
+import { useShoppingArea } from "../../state/ShoppingArea";
 import { TabIcon } from "../../components/TabIcon";
 import { Text } from "../../components/Text";
 import { TextField } from "../../components/TextField";
@@ -20,6 +24,9 @@ export function ProfileScreen() {
   const { email, profile, merchantProfile, store, signOut, updateProfile, deleteProfile } = useAuth();
   const toast = useToast();
   const insets = useSafeAreaInsets();
+  const { open: openArea } = useShoppingArea();
+  const motion = useMotionEnabled();
+  const [updated, setUpdated] = useState(false);
   const [panel, setPanel] = useState<"about" | "shop" | "logout" | "delete" | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -34,7 +41,9 @@ export function ProfileScreen() {
 
   function edit() {
     if (!profile) return;
+    animateLayout(motion);
     setPanel(null);
+    setUpdated(false);
     setErrors({});
     setSaveError("");
     setDraft({
@@ -65,8 +74,9 @@ export function ProfileScreen() {
     setSaving(true);
     try {
       await updateProfile({ firstName, lastName, phone });
+      animateLayout(motion);
       setDraft(null);
-      toast("Profile updated.", "positive");
+      setUpdated(true);
     } catch (error) {
       if (error instanceof ApiError && error.fieldErrors.length) {
         const fields = error.fieldErrors.filter(({ field }) => field && ["firstName", "lastName", "phone"].includes(field));
@@ -92,6 +102,7 @@ export function ProfileScreen() {
 
   function toggle(next: "about" | "shop" | "logout" | "delete") {
     if (saving || loggingOut || deleting) return;
+    animateLayout(motion);
     setDeleteError("");
     setPanel(current => current === next ? null : next);
   }
@@ -156,7 +167,9 @@ export function ProfileScreen() {
         contentContainerStyle={[contentWidth.column, styles.content, { paddingTop: insets.top + spacing.md }]}>
         <View style={styles.pageHeader}>
           <Text accessibilityRole="header" weight="bold" style={styles.pageTitle}>My account</Text>
-          <Logo size={29} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Pickup area" onPress={openArea} style={styles.location}>
+            <CustomerIcon name="pin" />
+          </Pressable>
         </View>
 
         <View style={styles.identity}>
@@ -166,15 +179,18 @@ export function ProfileScreen() {
             </View>
             <View style={styles.identityCopy}>
               <Text variant="h2" weight="bold" style={styles.name}>{name}</Text>
-              {email && <Text variant="bodySm" color={color.neutral.inkMuted} selectable>{email}</Text>}
+              <Text variant="bodySm" color={color.neutral.inkFaint}>{profile?.role === "MERCHANT" ? "Shopkeeper account" : "Shopper account"}</Text>
             </View>
           </View>
           <View style={styles.identityFooter}>
-            <Text variant="bodySm" color={color.neutral.inkMuted}>{profile?.role === "MERCHANT" ? "Shopkeeper account" : "Shopper account"}</Text>
+            {email && <Text variant="bodySm" color={color.neutral.inkFaint} selectable>{email}</Text>}
             <Text variant="bodySm" weight="semibold">{profile?.phone ?? "Add a phone number"}</Text>
           </View>
         </View>
 
+        {updated && <FadeIn><View style={styles.updated}><CustomerIcon name="check" />
+          <Text variant="bodySm" accessibilityLiveRegion="polite" color={color.brand[600]}>Profile updated</Text>
+        </View></FadeIn>}
         <View style={styles.section}>
           <Text accessibilityRole="header" variant="caption" color={color.neutral.inkMuted}>Account</Text>
           <MenuRow label="Edit profile" icon="Edit" onPress={draft ? () => setDraft(null) : edit} expanded={!!draft} disabled={saving || !profile} />
@@ -237,30 +253,25 @@ export function ProfileScreen() {
           )}
           <MenuRow label="Share the app" icon="Share" onPress={shareApp} />
           {showShareText && <Text selectable style={styles.detail} variant="bodySm" color={color.neutral.inkMuted}>{shareMessage}</Text>}
+        </View>
+        <View style={styles.section}>
+          <MenuRow label="Log out" icon="Log out" onPress={() => toggle("logout")} disabled={saving || loggingOut || deleting} />
           <MenuRow label="Delete profile" icon="Delete" onPress={() => toggle("delete")}
-            expanded={panel === "delete"} danger disabled={saving || loggingOut || deleting} />
-          {panel === "delete" && (
-            <View style={{ gap: spacing.sm, padding: spacing.sm }}>
-              <Text variant="bodySm">This permanently removes your profile and sign-in access. Past transaction records are retained.</Text>
-              {isMerchant && <Text variant="bodySm">Your shop will stop receiving requests and disappear from nearby discovery.</Text>}
-              {deleteError ? <Text variant="bodySm" accessibilityLiveRegion="polite"
-                color={color.status.urgent.strong}>{deleteError}</Text> : null}
-              <Button label="Permanently delete profile" variant="danger" loading={deleting} onPress={removeAccount} />
-              <Button label="Keep my profile" variant="ghost" disabled={deleting} onPress={() => setPanel(null)} />
-            </View>
-          )}
-          <MenuRow label="Log out" icon="Log out" onPress={() => toggle("logout")} expanded={panel === "logout"} danger disabled={saving || loggingOut || deleting} />
-          {panel === "logout" && (
-            <View style={styles.detail}>
-              <Text variant="bodySm">Log out of StockUp on this device?</Text>
-              <View style={styles.confirmButtons}>
-                <Button label="Cancel" onPress={() => setPanel(null)} variant="secondary" fullWidth={false} disabled={loggingOut} />
-                <Button label="Confirm log out" onPress={logOut} variant="danger" fullWidth={false} loading={loggingOut} />
-              </View>
-            </View>
-          )}
+            danger disabled={saving || loggingOut || deleting} />
         </View>
       </ScrollView>
+      {panel === "logout" && <ShopperSheet title="Log out" onClose={() => { if (!loggingOut) setPanel(null); }}>
+        <Text variant="bodySm">Log out of StockUp on this device?</Text>
+        <Button label="Confirm log out" onPress={logOut} loading={loggingOut} />
+        <Button label="Cancel" onPress={() => setPanel(null)} variant="secondary" disabled={loggingOut} />
+      </ShopperSheet>}
+      {panel === "delete" && <ShopperSheet title="Delete profile" onClose={() => { if (!deleting) setPanel(null); }}>
+        <Text variant="bodySm">This permanently removes your profile and sign-in access. Past transaction records are retained.</Text>
+        {isMerchant && <Text variant="bodySm">Your shop will stop receiving requests and disappear from nearby discovery.</Text>}
+        {!!deleteError && <Text variant="bodySm" accessibilityLiveRegion="polite" color={color.status.urgent.strong}>{deleteError}</Text>}
+        <Button label="Permanently delete profile" variant="danger" loading={deleting} onPress={removeAccount} />
+        <Button label="Keep my profile" variant="secondary" disabled={deleting} onPress={() => setPanel(null)} />
+      </ShopperSheet>}
     </KeyboardAvoidingView>
   );
 }
@@ -283,9 +294,7 @@ function MenuRow({ label, icon, onPress, expanded, danger, disabled }: {
         <TabIcon route={icon} focused={false} color={tint} />
       </View>
       <Text weight="semibold" color={danger ? tint : color.neutral.ink} style={styles.menuLabel}>{label}</Text>
-      <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.chevron}>
-        {expanded === true ? "−" : expanded === false ? "+" : "↗"}
-      </Text>
+      <CustomerIcon name={expanded ? "down" : "arrow"} size={16} tint={tint} />
     </Pressable>
   );
 }
@@ -311,7 +320,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   pageHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  pageTitle: { fontSize: 31, lineHeight: 40, letterSpacing: -1.25, flex: 1 },
+  pageTitle: { fontSize: 29, lineHeight: 36, letterSpacing: -0.7, flex: 1 },
+  location: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center",
+    backgroundColor: color.brand[100] },
+  updated: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   identity: {
     backgroundColor: color.brand[100], borderRadius: radius.lg, borderWidth: 1, borderColor: color.neutral.border, padding: spacing.md, gap: spacing.md },
   identityRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
@@ -324,13 +336,11 @@ const styles = StyleSheet.create({
     rowGap: spacing.xxs, paddingTop: spacing.sm, borderTopWidth: 1, borderColor: color.neutral.border },
   section: { gap: 0 },
   menuRow: { flexDirection: "row", minHeight: 56, alignItems: "center", gap: spacing.sm, paddingHorizontal: 2,
-    paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.neutral.borderStrong },
+    paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.neutral.border },
   menuActive: { backgroundColor: color.brand[50] },
   menuLabel: { flex: 1, minWidth: 0 },
-  chevron: { width: 24, fontSize: 19, textAlign: "right", color: color.neutral.inkMuted },
   disabled: { opacity: .55 },
   detail: { paddingVertical: spacing.sm, gap: spacing.xs },
-  confirmButtons: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   scoreRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginVertical: spacing.xs },
   infoRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 });

@@ -1,3 +1,5 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
+import { selectionFeedback } from "../../lib/interactionFeedback";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -5,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBar } from "../../components/AppBar";
 import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
-import { EmptyState, ListSkeleton } from "../../components/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { TextField } from "../../components/TextField";
 import { LiveTimer } from "../../components/LiveTimer";
 import { useToast } from "../../components/Toast";
@@ -117,7 +119,7 @@ export function RespondToRequestScreen() {
       )}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[contentWidth.column, styles.content]}>
         {!request && (error ? <EmptyState title={error} action={<Button label="Retry" onPress={load} />} />
-          : <ListSkeleton label="Loading request" />)}
+          : <StockUpBasketLoader size="section" label="Loading request" />)}
         {request?.items.map(item => {
           const answer = answers[item.basketItemId];
           return (
@@ -135,10 +137,13 @@ export function RespondToRequestScreen() {
                   return <Pressable key={choice.key} accessibilityRole="button"
                     accessibilityLabel={`${choice.label}, ${item.productName}`}
                     accessibilityState={{ selected, disabled: closed || submitting }} disabled={closed || submitting}
-                    onPress={() => setAnswers(previous => ({
-                      ...previous,
-                      [item.basketItemId]: { ...previous[item.basketItemId], status: choice.key },
-                    }))}
+                    onPress={() => {
+                      if (!selected) selectionFeedback();
+                      setAnswers(previous => ({
+                        ...previous,
+                        [item.basketItemId]: { ...previous[item.basketItemId], status: choice.key },
+                      }));
+                    }}
                     style={[styles.choice, selected && { backgroundColor: tone.soft, borderColor: tone.strong }]}>
                     <Text variant="bodySm" weight={selected ? "bold" : "semibold"} style={styles.choiceText}
                       color={selected ? tone.strong : color.neutral.ink}>{choice.label}</Text>

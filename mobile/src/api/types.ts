@@ -281,6 +281,9 @@ export type OrderDetail = {
   timeline: OrderTimelineEntry[];
   feedback: FeedbackResponse | null;
   canRate: boolean;
+  reservedItems?: string[];
+  quotedTotal?: number | null;
+  receiptLines?: { itemName: string; quantity: number; unit: string; quotedUnitPrice: number | null }[];
 };
 
 export type MerchantStats = {

@@ -1,3 +1,4 @@
+import { selectionFeedback } from "../../lib/interactionFeedback";
 import React, { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../../components/Button";
@@ -47,7 +48,7 @@ export function ChooseRoleScreen() {
             <Pressable key={role.side} accessibilityRole="radio" accessibilityState={{ checked, disabled: busy }}
               accessibilityLabel={`${role.title}. ${role.description}`} disabled={busy}
               style={({ pressed }) => [styles.option, checked && styles.checked, pressed && styles.pressed]}
-              onPress={() => { setSelected(role.side); setError(""); }}>
+              onPress={() => { if (!checked) selectionFeedback(); setSelected(role.side); setError(""); }}>
               <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.icon}>
                 <TabIcon route={role.icon} focused={checked} color={color.brand[700]} />
               </View>
@@ -70,7 +71,7 @@ const styles = StyleSheet.create({
   options: { gap: spacing.sm },
   option: {
     flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm,
-    backgroundColor: frost.header, borderWidth: 1, borderColor: color.neutral.borderStrong,
+    backgroundColor: frost.header, borderWidth: StyleSheet.hairlineWidth, borderColor: color.neutral.border,
     borderRadius: radius.sm,
   },
   checked: { backgroundColor: color.brand[100], borderColor: color.brand[700] },

@@ -6,6 +6,7 @@ import com.stockup.backend.domain.basket.enums.*;
 import com.stockup.backend.domain.basket.service.BasketPublishingService;
 import com.stockup.backend.domain.broadcast.entity.Broadcast;
 import com.stockup.backend.domain.notification.service.NotificationService;
+import com.stockup.backend.domain.orderhistory.service.OrderHistoryService;
 import com.stockup.backend.infrastructure.notification.push.PushService;
 import com.stockup.backend.domain.discovery.DiscoveryService;
 import com.stockup.backend.domain.merchant.entity.Merchant;
@@ -47,6 +48,7 @@ class ReservationWorkflowTest {
     @Autowired DiscoveryService discovery;
     @Autowired PushService pushes;
     @Autowired NotificationService notifications;
+    @Autowired OrderHistoryService orders;
     @Autowired JdbcClient jdbc;
     @Autowired com.stockup.backend.domain.user.service.AccountDeletionService deletion;
     @MockitoBean CurrentUserService currentUser;
@@ -137,6 +139,38 @@ class ReservationWorkflowTest {
         assertThatThrownBy(() -> reservations.reserveMerchantOffer(offer.getId()))
                 .isInstanceOf(MerchantOfferNotFoundException.class);
         assertThat(basket.getStatus()).isEqualTo(BasketStatus.ACTIVE);
+    }
+
+    @Test
+    void receiptUsesTheReservedOfferQuantitiesAndQuote() {
+        basket.addItem("Dal", BigDecimal.TWO, BasketItemUnit.KG, null, null, null);
+        basket.addItem("Wheat", BigDecimal.ONE, BasketItemUnit.KG, null, null, null);
+        basket.publish();
+        db.flush();
+        Broadcast broadcast = Broadcast.create(basket);
+        broadcast.addRecipient(store());
+        db.persist(broadcast);
+        var items = basket.getItems();
+        var quote = BigDecimal.valueOf(140);
+        MerchantOffer offer = MerchantOffer.submit(broadcast.getRecipients().getFirst(), List.of(
+                new MerchantOfferResponse(items.get(0), MerchantOfferItemStatus.AVAILABLE, null, null),
+                new MerchantOfferResponse(items.get(1), MerchantOfferItemStatus.PARTIAL, BigDecimal.ONE, BigDecimal.valueOf(55)),
+                new MerchantOfferResponse(items.get(2), MerchantOfferItemStatus.NOT_AVAILABLE, null, null)
+        ), quote);
+        db.persist(offer);
+        db.flush();
+
+        var order = orders.getOrder(reservations.reserveMerchantOffer(offer.getId()).id());
+
+        assertThat(order.reservedItems()).containsExactlyInAnyOrder("1 kg · Rice", "1 kg · Dal");
+        assertThat(order.items()).contains("2 kg · Dal", "1 kg · Wheat");
+        assertThat(order.quotedTotal()).isEqualByComparingTo(quote);
+        assertThat(order.receiptLines()).filteredOn(line -> line.itemName().equals("Dal"))
+                .singleElement().satisfies(line -> {
+                    assertThat(line.quantity()).isEqualByComparingTo(BigDecimal.ONE);
+                    assertThat(line.quotedUnitPrice()).isEqualByComparingTo("55");
+                    assertThat(line.unit()).isEqualTo("kg");
+                });
     }
 
     @Test

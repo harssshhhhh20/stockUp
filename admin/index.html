@@ -8,22 +8,23 @@
 <style>
   :root {
     color-scheme:light dark;
-    --paper:#F4F0E5; --surface:#FFFCF5; --surface-2:#EEEAE0;
-    --rule:#D7C9BE; --outline:#94827C; --ink:#362327; --ink-mid:#634F50; --ink-low:#655052;
-    --brand:#654C4F; --brand-deep:#473236; --brand-wash:#E3E8D8;
-    --accent:#CEC075; --on-accent:#362327; --scrim:#36232770;
-    --good:#2E9E5B; --good-ink:#1F7A44; --good-wash:#E3F5EA;
-    --warn:#D97706; --warn-ink:#9A5B0C; --warn-wash:#FDF0DD;
-    --bad:#D6503F;  --bad-ink:#A83A2C;  --bad-wash:#FBE7E5;
-    --info:#3B6EA5; --info-ink:#2C5480; --info-wash:#E6EEF6;
+    --paper:#F8FBFA; --surface:#FFFFFF; --surface-2:#EAF5F3;
+    --rule:#D5E5E2; --outline:#739591; --ink:#143837; --ink-mid:#647976; --ink-low:#486763;
+    --brand:#075B59; --brand-deep:#064746; --brand-wash:#EAF5F3;
+    --accent:#075B59; --on-accent:#FFFFFF; --scrim:#06474670;
+    --good:#24834D; --good-ink:#1F7A44; --good-wash:#E3F5EA;
+    --warn:#B77916; --warn-ink:#9A5B0C; --warn-wash:#FDF0DD;
+    --bad:#B42318;  --bad-ink:#A83A2C;  --bad-wash:#FBE7E5;
+    --info:#2D5FBE; --info-ink:#244789; --info-wash:#E4EEFF;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);
        font:1rem/1.5 system-ui,sans-serif}
+  ::selection{background:var(--brand-wash);color:var(--ink)}
   h1,h2{margin:0;line-height:1.2}
-  h1{font-size:clamp(1.5rem,4vw,2.25rem);letter-spacing:-.035em}
+  h1{font-size:clamp(1.5rem,3vw,1.875rem);letter-spacing:-.035em}
   .mono{font-family:ui-monospace,monospace}
-  .wrap{max-width:1120px;margin:0 auto;padding:clamp(16px,4vw,38px) clamp(12px,3vw,26px) 64px}
+  .wrap{max-width:1280px;margin:0 auto;padding:clamp(16px,4vw,38px) clamp(12px,3vw,26px) 64px}
   .skip-link{position:absolute;inset:8px auto auto 8px;z-index:1;padding:8px 12px;background:var(--surface);
              color:var(--ink);transform:translateY(calc(-100% - 12px))}
   .skip-link:focus{transform:none}
@@ -31,18 +32,36 @@
   header{display:flex;align-items:center;justify-content:space-between;
          padding-bottom:18px;border-bottom:1px solid var(--rule);margin-bottom:24px;gap:16px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:9px}
-  .mark{width:14px;height:14px;border-radius:5px;background:var(--brand);box-shadow:inset 0 0 0 4px var(--brand-wash)}
+  .mark{width:32px;height:36px;display:grid;place-items:center;flex:none;color:var(--brand)}
   .who{font-size:.875rem;color:var(--ink-low);overflow-wrap:anywhere}
 
-  .tabs{display:flex;gap:4px;margin-bottom:20px;flex-wrap:wrap;padding:4px;border:1px solid var(--rule);
-        border-radius:14px;background:var(--surface-2)}
+  .tabs{display:flex;gap:4px;margin-bottom:20px;flex-wrap:wrap;padding:0 0 12px;border-bottom:1px solid var(--rule)}
   .tab{display:inline-flex;align-items:center;justify-content:center;min-height:44px;flex:1 1 auto;text-align:center;
        text-decoration:none;padding:8px 12px;border-radius:10px;font-weight:650;color:var(--ink-mid)}
-  .tab[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px var(--scrim)}
+  .tab[aria-current="page"]{background:var(--brand-wash);color:var(--ink)}
   :where(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--brand);outline-offset:3px}
-  :where(.tab,button.ghost):hover:not(:disabled){background:var(--brand-wash)}
+  :where(.tab,button.ghost):hover:not(:disabled):not([aria-current="page"]){background:var(--surface-2)}
 
-  .card{background:var(--surface);border:1px solid var(--rule);border-radius:16px;padding:18px 20px;margin-bottom:14px}
+  .card{background:var(--surface);border-block:1px solid var(--rule);padding:18px 20px;margin-bottom:14px}
+  #auth{max-width:560px;margin:clamp(24px,9vh,100px) auto 0}
+  #auth .card{padding:clamp(18px,5vw,34px)}
+  #auth h2{font-size:1.5rem;letter-spacing:-.03em}
+  #user-search{padding:16px 0 6px}
+  #user-count{min-height:1.35em;margin:6px 0}
+  #table-card{min-width:0;padding-inline:0}
+  #table-card .pager{padding-inline:12px}
+  @media (min-width:900px){
+    #console:not(.hidden){display:grid;grid-template-columns:190px minmax(0,1fr);column-gap:28px;align-items:start}
+    #console>.tabs{position:sticky;top:20px;grid-row:1 / span 3;display:flex;flex-direction:column;
+      align-items:stretch;margin:0;padding:0 14px 0 0;border:0;border-inline-end:1px solid var(--rule)}
+    #console>.tabs~:not(dialog){grid-column:2}
+    #console .tab{justify-content:flex-start;text-align:left}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .tab,button.primary,button.ghost{transition:background-color 150ms ease-out,color 150ms ease-out}
+    dialog[open]{animation:dialog-enter 170ms ease-out}
+    @keyframes dialog-enter{from{opacity:.82;transform:translateY(6px)}}
+  }
   label{display:block;font-size:.875rem;color:var(--ink-mid);font-weight:650;margin-bottom:6px}
   input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--outline);
         background:var(--surface);font:inherit;color:var(--ink)}
@@ -64,6 +83,9 @@
   .tablewrap{overflow-x:auto;overscroll-behavior-inline:contain}
   .tablewrap table{min-width:34rem}
   td:first-child{overflow-wrap:anywhere}
+  #console:has([data-view="reservations"][aria-current="page"]) td:first-child{white-space:nowrap;overflow-wrap:normal}
+  .table-hint{display:none;margin:0;padding:0 12px 8px}
+  @media (max-width:580px){.table-hint{display:block}}
 
   .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;
         font-size:11.5px;font-weight:700;white-space:nowrap}
@@ -111,9 +133,9 @@
   }
   @media (prefers-color-scheme:dark){
     :root{
-      --paper:#21191B;--surface:#2F2427;--surface-2:#3C2E31;
-      --rule:#544549;--outline:#AB9695;--ink:#FFF8ED;--ink-mid:#E1CFC8;--ink-low:#CFBCB6;
-      --brand:#D9B7BB;--brand-deep:#E9CCCF;--brand-wash:#4A363A;--scrim:#160E11AA;
+      --paper:#0B2026;--surface:#122D34;--surface-2:#1C3B42;
+      --rule:#34575D;--outline:#82A4A7;--ink:#ECF9F6;--ink-mid:#C3DCD8;--ink-low:#B3CCC9;
+      --brand:#B1E4DE;--brand-deep:#D0F2ED;--brand-wash:#213F5D;--scrim:#081820AA;
       --good-ink:#BCE3C8;--good-wash:#233C31;--warn-ink:#F8D9A7;--warn-wash:#473524;
       --bad:#EDACA4;--bad-ink:#FFBFB5;--bad-wash:#512C31;
       --info:#91B5E1;--info-ink:#C2D9F5;--info-wash:#28394D;
@@ -126,7 +148,7 @@
 <div class="wrap">
 
   <header>
-    <div class="brand"><span class="mark"></span><h1>StockUp Admin</h1></div>
+    <div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-4.8-6-10a6 6 0 1 1 12 0c0 5.2-6 10-6 10Zm-2.5-9h5m-4-2h3"/></svg></span><h1>StockUp Admin</h1></div>
     <div class="row" style="align-items:center">
       <span class="who" id="who"></span>
       <button class="ghost hidden" id="signout">Sign out</button>
@@ -138,8 +160,8 @@
 
   <!-- ---------- sign in ---------- -->
   <section id="auth">
-    <div class="card" style="max-width:440px">
-      <h2 style="font-size:18px;margin-bottom:4px">Sign in</h2>
+    <div class="card">
+      <h2>Sign in</h2>
       <p class="muted" style="margin:0 0 16px">
         Admin access only. Your account must already have the ADMIN role.
       </p>
@@ -206,6 +228,7 @@
       </div>
     </div>
     <div class="card" id="table-card">
+      <p class="table-hint muted">Scroll the table for more columns.</p>
       <div class="tablewrap" role="region" aria-label="Results table" tabindex="0"><table id="table"></table></div>
       <div class="empty hidden" id="empty"></div>
       <div class="actions pager hidden" id="pagination">

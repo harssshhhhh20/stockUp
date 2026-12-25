@@ -92,6 +92,7 @@ type RequestOptions = {
   auth?: boolean;
   query?: Record<string, string | number | undefined>;
   timeoutMs?: number;
+  signal?: AbortSignal;
 };
 
 /**
@@ -135,7 +136,7 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, auth = true, query, timeoutMs = REQUEST_TIMEOUT_MS } = options;
+  const { method = "GET", body, auth = true, query, timeoutMs = REQUEST_TIMEOUT_MS, signal } = options;
 
   let url = `${API_BASE_URL}${path}`;
   if (query) {
@@ -153,6 +154,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     if (token) headers.Authorization = `Bearer ${token}`;
 
     const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener("abort", abort);
+    if (signal?.aborted) abort();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
@@ -170,12 +174,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       }
       return { response, payload };
     } catch (e) {
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted && !signal?.aborted) {
         throw new ApiError("StockUp took too long to respond. Try again shortly.", 0);
       }
       throw e;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
     }
   }
 
@@ -205,8 +210,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 }
 
 export const api = {
-  get: <T>(path: string, query?: RequestOptions["query"], auth = true) =>
-    request<T>(path, { method: "GET", query, auth }),
+  get: <T>(path: string, query?: RequestOptions["query"], auth = true, signal?: AbortSignal) =>
+    request<T>(path, { method: "GET", query, auth, signal }),
   post: <T>(path: string, body?: unknown, auth = true, timeoutMs?: number) =>
     request<T>(path, { method: "POST", body, auth, timeoutMs }),
   patch: <T>(path: string, body?: unknown, auth = true) =>

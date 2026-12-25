@@ -37,7 +37,7 @@ export function BharosaSheet({ visible, onClose, data }: Props) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType={motion ? "slide" : "none"} onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={motion ? "fade" : "none"} onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessible={false} focusable={false} />
       <View accessibilityViewIsModal style={[styles.sheet, {
         paddingBottom: Math.max(insets.bottom, spacing.sm),

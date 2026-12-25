@@ -1,18 +1,20 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
-import { StatusPill } from "../../components/StatusPill";
-import { EmptyState, ListSkeleton } from "../../components/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { ReservationApi } from "../../api/endpoints";
 import { Reservation, ReservationStatus } from "../../api/types";
-import { reservationStatus } from "../../theme/statusMap";
 import { useAuth } from "../../state/AuthContext";
 import { color, frost, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
+import { DiscoverySkeleton } from "../../components/CustomerUI";
+import { OrderListReceipt } from "../../components/OrderListReceipt";
+import { useReceiptOverlay } from "../../components/ReceiptOverlay";
 
 const PAGE_SIZE = 20;
 
@@ -29,11 +31,15 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 export function ReservationsScreen() {
   const nav = useNavigation<any>();
+  const receipt = useReceiptOverlay();
+  const orderRows = React.useRef(new Map<string, React.ComponentRef<typeof View>>());
   const { mode } = useAuth();
-  const [filter, setFilter] = useState<Filter>("ACTIVE");
+  const isMerchant = mode === "merchant";
+  const [filter, setFilter] = useState<Filter>(isMerchant ? "ACTIVE" : null);
   const [rows, setRows] = useState<Reservation[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -48,6 +54,7 @@ export function ReservationsScreen() {
       const result = await ReservationApi.list(status, 0, PAGE_SIZE);
       if (generation.current !== id) return;
       setRows(result.content);
+      setTotal(result.totalElements);
       setPage(0);
       setHasMore(result.totalPages > 1);
     } catch {
@@ -81,16 +88,16 @@ export function ReservationsScreen() {
     }, [load, filter])
   );
 
-  const isMerchant = mode === "merchant";
-
   return (
     <View style={styles.flex}>
       <AppBar
         title={isMerchant ? "Pickups" : "Your orders"}
+        plain={!isMerchant}
         subtitle={isMerchant ? "Orders waiting for collection" : "Things you've reserved"}
       />
 
-      <View style={[styles.filters, contentWidth.column]}>
+      <View style={contentWidth.column}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {FILTERS.map((f) => {
           const active = filter === f.key;
           return (
@@ -117,9 +124,11 @@ export function ReservationsScreen() {
             </Pressable>
           );
         })}
+      </ScrollView>
       </View>
 
       <ScrollView
+        scrollEnabled={!receipt.openNow}
         contentContainerStyle={[styles.content, contentWidth.column]}
         refreshControl={
           <RefreshControl
@@ -133,6 +142,7 @@ export function ReservationsScreen() {
         }
         showsVerticalScrollIndicator={false}
         onScroll={({ nativeEvent }) => {
+          if (receipt.openNow) return;
           const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
           const nearBottom =
             layoutMeasurement.height + contentOffset.y >= contentSize.height - 240;
@@ -142,7 +152,7 @@ export function ReservationsScreen() {
       >
         {loadError && <Card><Text>Couldn’t load orders.</Text><Button label="Retry" onPress={() => load(filter)} /></Card>}
         {rows === null ? (loadError ? null :
-          <ListSkeleton label={isMerchant ? "Loading pickups" : "Loading orders"} />
+          <DiscoverySkeleton label={isMerchant ? "Loading pickups" : "Loading orders"} />
         ) : rows.length === 0 && !loadError ? (
           <EmptyState
             title={isMerchant ? "No pickups in this view" : "No orders in this view"}
@@ -153,14 +163,41 @@ export function ReservationsScreen() {
             }
           />
         ) : (
-          rows.map((r) => {
-            const s = reservationStatus(r.status);
+          rows.map((r, index) => {
             return (
-              <Card
+              <View
                 key={r.id}
+                collapsable={false}
+                ref={(node) => {
+                  if (node) orderRows.current.set(r.id, node);
+                  else orderRows.current.delete(r.id);
+                }}
+              >
+              <OrderListReceipt order={r} merchant={isMerchant}
                 onPress={() => {
-                  // A settled order is history — show the timeline. A live one
-                  // still needs its handover screen and collection code.
+                  if (!isMerchant) {
+                    const open = (origin?: { x: number; y: number; width: number; height: number }) =>
+                      receipt.open({
+                        rows, index, origin, total, nextPageNumber: page + 1,
+                        nextPage: async (number) => (await ReservationApi.list(filter, number, PAGE_SIZE)).content,
+                        onRate: (order) => nav.navigate("RateOrder", { reservationId: order.reservationId, storeName: order.storeName }),
+                        onPickup: (reservation) => nav.navigate("ReservationDetail", { reservationId: reservation.id, initialReservation: reservation }),
+                      });
+                    const anchor = orderRows.current.get(r.id);
+                    if (!anchor) { open(); return; }
+                    let opened = false;
+                    const openOnce = (origin?: { x: number; y: number; width: number; height: number }) => {
+                      if (opened || !nav.isFocused()) return;
+                      opened = true;
+                      open(origin);
+                    };
+                    const fallback = setTimeout(openOnce, 90);
+                    anchor.measureInWindow((x, y, width, height) => {
+                      clearTimeout(fallback);
+                      openOnce(width > 0 && height > 0 ? { x, y, width, height } : undefined);
+                    });
+                    return;
+                  }
                   const settled =
                     r.status === "COMPLETED" ||
                     r.status === "EXPIRED" ||
@@ -170,40 +207,18 @@ export function ReservationsScreen() {
                     nav.navigate("OrderDetail", { reservationId: r.id });
                   } else {
                     nav.navigate(
-                      isMerchant ? "MerchantReservationDetail" : "ReservationDetail",
+                      "MerchantReservationDetail",
                       { reservationId: r.id }
                     );
                   }
-                }}
-              >
-                <View style={styles.rowBetween}>
-                  <StatusPill status={s.status} label={s.label} />
-                  <Text variant="bodySm" color={color.neutral.inkFaint}>
-                    {new Date(r.reservedAt).toLocaleDateString(undefined, {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </Text>
-                </View>
-                <Text variant="bodySm" color={color.neutral.inkMuted}>
-                  Reserved {new Date(r.reservedAt).toLocaleTimeString(undefined, {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
-                </Text>
-
-                {!isMerchant && r.status === "COMPLETED" ? (
-                  <Text variant="bodySm" color={color.brand[600]} weight="semibold">
-                    Tap to see the timeline or rate it →
-                  </Text>
-                ) : null}
-              </Card>
+                }} />
+              </View>
             );
           })
         )}
 
         {loadingMore ? (
-          <ActivityIndicator color={color.brand[500]} style={styles.moreLoader} />
+          <StockUpBasketLoader size="inline" label="Loading more orders" style={styles.moreLoader} />
         ) : null}
       </ScrollView>
     </View>
@@ -214,16 +229,15 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   filters: {
     flexDirection: "row",
-    flexWrap: "wrap",
     paddingHorizontal: spacing.lg,
-    gap: spacing.xs,
+    gap: spacing.xxs,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
   },
   chip: {
     flexShrink: 0,
-    paddingHorizontal: spacing.md,
-    minHeight: 48,
+    paddingHorizontal: spacing.xs + 1,
+    minHeight: 44,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: color.neutral.border,
@@ -241,13 +255,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
-  rowBetween: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: spacing.xs,
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  loader: { marginTop: spacing.xxl },
   moreLoader: { marginVertical: spacing.md },
 });

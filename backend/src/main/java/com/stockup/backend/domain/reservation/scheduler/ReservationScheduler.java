@@ -20,7 +20,7 @@ public class ReservationScheduler {
     private final ReservationRepository reservationRepository;
     private final ReservationService reservationService;
 
-    @Scheduled(fixedDelay = 60_000)
+    @Scheduled(fixedDelay = 5_000)
     public void activateReservations() {
 
         List<Reservation> reservations =

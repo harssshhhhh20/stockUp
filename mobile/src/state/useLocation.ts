@@ -1,7 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import * as Location from "expo-location";
 
 export type Coords = { latitude: number; longitude: number };
+export type DeviceLocation = { coords: Coords } | { issue: "denied" | "unavailable" | "timeout" };
+const locationTimeout = 12_000;
+
+async function getDeviceLocation(): Promise<DeviceLocation> {
+  if (Platform.OS === "web") {
+    if (!globalThis.navigator?.geolocation) return { issue: "unavailable" };
+    return new Promise(resolve => navigator.geolocation.getCurrentPosition(
+      ({ coords: { latitude, longitude } }) => resolve({ coords: { latitude, longitude } }),
+      error => resolve({ issue: error.code === 1 ? "denied" : error.code === 3 ? "timeout" : "unavailable" }),
+      { timeout: locationTimeout, maximumAge: 0 },
+    ));
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const permission = await Location.getForegroundPermissionsAsync();
+    if (!permission.granted && (!permission.canAskAgain || !(await Location.requestForegroundPermissionsAsync()).granted)) {
+      return { issue: "denied" };
+    }
+    if (!(await Location.hasServicesEnabledAsync())) return { issue: "unavailable" };
+    return await Promise.race([
+      new Promise<DeviceLocation>(resolve => { timer = setTimeout(() => resolve({ issue: "timeout" }), locationTimeout); }),
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).then(
+        ({ coords: { latitude, longitude } }): DeviceLocation => ({ coords: { latitude, longitude } }),
+      ),
+    ]);
+  } catch {
+    return { issue: "unavailable" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function devicePositionIfAllowed(): Promise<Coords | null> {
   const permission = await Location.getForegroundPermissionsAsync();
@@ -20,43 +52,37 @@ export type LocationState = {
   coords: Coords | null;
   status: "idle" | "loading" | "granted" | "denied" | "error";
   request: () => Promise<Coords | null>;
+  requestDetailed: () => Promise<DeviceLocation>;
 };
 
 export function useLocation(autoRequest = true): LocationState {
   const [coords, setCoords] = useState<Coords | null>(null);
   const [status, setStatus] = useState<LocationState["status"]>("idle");
 
-  const request = useCallback(async () => {
+  const pending = useRef<Promise<DeviceLocation> | null>(null);
+  const requestDetailed = useCallback(() => {
+    if (pending.current) return pending.current;
     setStatus("loading");
-    try {
-      const { status: perm } = await Location.requestForegroundPermissionsAsync();
-
-      if (perm !== "granted") {
-        setStatus("denied");
-        return null;
+    const lookup = getDeviceLocation().catch((): DeviceLocation => ({ issue: "unavailable" })).then(result => {
+      if ("coords" in result) {
+        setCoords(result.coords);
+        setStatus("granted");
+      } else {
+        setStatus(result.issue === "denied" ? "denied" : "error");
       }
-
-      const position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-
-      const next = {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      };
-
-      setCoords(next);
-      setStatus("granted");
-      return next;
-    } catch {
-      setStatus("error");
-      return null;
-    }
+      return result;
+    }).finally(() => { pending.current = null; });
+    pending.current = lookup;
+    return lookup;
   }, []);
+  const request = useCallback(async () => {
+    const result = await requestDetailed();
+    return "coords" in result ? result.coords : null;
+  }, [requestDetailed]);
 
   useEffect(() => {
     if (autoRequest) request();
   }, [autoRequest, request]);
 
-  return { coords, status, request };
+  return { coords, status, request, requestDetailed };
 }

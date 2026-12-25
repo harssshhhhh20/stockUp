@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T20:30:00+05:30",
+  "title": "StockUp Neighbourhood Map",
+  "extensions": {
+    "colorMeta": {
+      "mist": { "role": "background", "displayName": "Mist" },
+      "petrol": { "role": "primary", "displayName": "Petrol" },
+      "cobalt": { "role": "selection", "displayName": "Cobalt" }
+    },
+    "motion": [
+      { "name": "enter", "value": "210ms ease-out", "purpose": "Brief content arrival while controls remain visible." },
+      { "name": "exit", "value": "150ms ease-out", "purpose": "Leave room for the action that follows the transition." },
+      { "name": "shared", "value": "300ms ease-out", "purpose": "Carry the selected storefront pin into shop details." },
+      { "name": "count", "value": "160ms ease-out", "purpose": "Roll the previous quantity out as the updated quantity arrives." },
+      { "name": "camera", "value": "280ms", "purpose": "Reorient the native map after a range or centre change." },
+      { "name": "spring", "value": "stiffness 300, damping 28, mass 0.85", "purpose": "Settle the navigation indicator and shop sheet." }
+    ],
+    "breakpoints": [
+      { "name": "admin-sidebar", "value": "900px" },
+      { "name": "app-sidebar", "value": "960px" },
+      { "name": "map-split", "value": "1060px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "primary",
+      "description": "Solid petrol marks the primary action for a task.",
+      "html": "<button class=\"primary\">Ask this shop</button>",
+      "css": ".primary { min-height: 50px; border: 0; border-radius: 8px; background: #124B50; color: #FCFEFD; padding: 10px 20px; font-weight: 700; }"
+    },
+    {
+      "name": "Receipt",
+      "kind": "card",
+      "refersTo": "receipt",
+      "description": "Dashed rules group actual items, availability or pickup details.",
+      "html": "<section class=\"receipt\"><h3>Items requested</h3><p>Tomatoes · 2 kg</p></section>",
+      "css": ".receipt { background: #FCFEFD; color: #132C31; border: 1px solid #CADBD7; border-radius: 8px; padding: 16px; } .receipt p { border-block: 1px dashed #779595; padding-block: 12px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Neighbourhood Map",
+    "overview": "Start with the user's pickup area and nearby shops. Keep the basket action, shop details and next steps available through the same interface.",
+    "keyCharacteristics": ["Geography-led discovery", "Receipt typography and grouping", "Focused merchant queues"],
+    "rules": [
+      { "name": "Selection", "body": "Use cobalt for map and navigation selection and petrol for the primary action.", "section": "colors" },
+      { "name": "Receipts", "body": "Show quantities and terms from existing requests, offers and reservations.", "section": "typography" }
+    ]
+  }
+}

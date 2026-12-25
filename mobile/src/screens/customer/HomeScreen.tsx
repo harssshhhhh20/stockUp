@@ -1,93 +1,55 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
-import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
-import Svg, { Path } from "react-native-svg";
+import { Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NearbyMap } from "../../components/NearbyMap";
+import type { ShopPinOrigin } from "../../components/NearbyMap.shared";
 import { MapShopDetails } from "../../components/MapShopDetails";
-import { ShopRangePicker } from "../../components/ShopRangePicker";
-import { matchShopNames, useNearbyShops } from "../../lib/shopDiscovery";
+import { useNearbyShops } from "../../lib/shopDiscovery";
 import { formatShopDistance } from "../../lib/placeAddress";
 import { ShoppingAreaHeader } from "../../components/ShoppingAreaHeader";
 import { BasketApi, ReservationApi } from "../../api/endpoints";
 import type { NearbyStore } from "../../api/types";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { homeColor as color, homeFont as font } from "../../theme/customerHome";
-import { useMotionEnabled } from "../../theme/motion";
-import { frost } from "../../theme/tokens";
+import { color as tokens, radius, spacing } from "../../theme/tokens";
+import { CustomerIcon, PickupSelector, DiscoverySkeleton } from "../../components/CustomerUI";
+import { defaultShopFilters, filterShops, FilterButton, ShopFilterSheet } from "../../components/DiscoveryFilters";
+import { NearbyShopRow } from "../../components/NearbyShopRow";
+import { PickupRadiusSheet } from "../../components/PickupRadiusSheet";
+import { FadeIn, PressableScale } from "../../components/Motion";
+import { Text as StockUpText } from "../../components/Text";
+import { selectionFeedback } from "../../lib/interactionFeedback";
 
-const groceryPhoto = require("../../../assets/customer-home/groceries.jpg");
 const suggestionLimit = 3;
-const paths = {
-  arrow: "M4 12h15m-6-6 6 6-6 6",
-  search: "M15.5 15.5 21 21M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
-} as const;
-
-function Icon({ name }: { name: keyof typeof paths }) {
-  return <Svg accessible={false} width={18} height={18} viewBox="0 0 24 24">
-    <Path d={paths[name]} fill="none" stroke={color.plum} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
-  </Svg>;
-}
-
-const headline = "Check stock nearby.";
-
-function HomeHeadline({ compact, wide }: { compact: boolean; wide: boolean }) {
-  const motion = useMotionEnabled();
-  const focused = useIsFocused();
-  const [length, setLength] = useState(headline.length);
-
-  useEffect(() => {
-    if (!motion || !focused) return;
-    let nextLength = headline.length;
-    let direction = -1;
-    let timer: ReturnType<typeof setTimeout>;
-
-    function step() {
-      nextLength += direction;
-      setLength(nextLength);
-      if (nextLength === 0 || nextLength === headline.length) direction *= -1;
-      const delay = nextLength === headline.length ? 2400 : nextLength === 0 ? 360 : direction > 0 ? 85 : 55;
-      timer = setTimeout(step, delay);
-    }
-
-    setLength(headline.length);
-    timer = setTimeout(step, 2400);
-    return () => clearTimeout(timer);
-  }, [motion, focused]);
-
-  const visibleLength = motion && focused ? length : headline.length;
-
-  return (
-    <Text accessibilityRole="header" accessibilityLabel={headline}
-      numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
-      style={[styles.heroTitle, compact && styles.compactTitle, wide && styles.wideTitle]}>
-      {headline.slice(0, visibleLength)}
-      <Text style={styles.hiddenText}>{headline.slice(visibleLength)}</Text>
-    </Text>
-  );
-}
-
 type CurrentAction = { screen: "ReservationDetail" | "BasketDetail"; params: Record<string, string>; label: string };
 
 export function HomeScreen() {
   const nav = useNavigation<any>();
-  const { width, fontScale } = useWindowDimensions();
-  const wide = width >= 840;
-  const compact = width < 370;
-  const stackHero = width < 320 || fontScale > 1.25;
-  const { coords, requestDevice, open, rangeMeters, setRangeMeters } = useShoppingArea();
+  const { width, height, fontScale } = useWindowDimensions();
+  const accessibleLayout = fontScale > 1.2;
+  const wide = !accessibleLayout && (width >= 960 || (width >= 640 && width > height));
+  const compact = !wide && height < 720;
+  const [listView, setListView] = useState(false);
+  const { coords, requestDevice, rangeMeters, setRangeMeters } = useShoppingArea();
   const { shops, currentDevice, searchArea, reload, loading, failed } = useNearbyShops(rangeMeters);
-  const [shopQuery, setShopQuery] = useState("");
+  const [filters, setFilters] = useState(defaultShopFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const shopQuery = filters.query;
+  const setShopQuery = (value: string) => setFilters(current => ({ ...current, query: value }));
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ id: string; origin?: ShopPinOrigin } | null>(null);
+  const selectedShopId = selection?.id;
   const [showDevice, setShowDevice] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState(false);
   const [action, setAction] = useState<CurrentAction | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const query = shopQuery.trim();
-  const matchingShops = useMemo(() => matchShopNames(shops, query), [query, shops]);
+  const matchingShops = useMemo(() => filterShops(shops, filters), [filters, shops]);
   const showSuggestions = suggestionsOpen && !!query && matchingShops.length > 0;
-  const selectedShop = matchingShops.find(shop => shop.storeId === selectedShopId);
+  const selectedShop = shops.find(shop => shop.storeId === selectedShopId);
+
+  useEffect(() => { setShowDevice(false); }, [coords?.latitude, coords?.longitude]);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -128,190 +90,168 @@ export function HomeScreen() {
     }
   }
 
-  const openShop = useCallback((shop: NearbyStore) => {
+  const openShop = useCallback((shop: NearbyStore, origin?: ShopPinOrigin) => {
     setSuggestionsOpen(false);
     Keyboard.dismiss();
-    setSelectedShopId(shop.storeId);
+    setSelection({ id: shop.storeId, origin });
+    selectionFeedback();
   }, []);
 
   function buildBasket() {
     nav.navigate("CreateBasket", { category: "GROCERY", rangeMeters });
   }
 
-  return (
-    <View style={styles.screen}>
-      <ShoppingAreaHeader onUpdates={() => nav.navigate("Updates")} />
-      <ScrollView
-        automaticallyAdjustContentInsets={false}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl tintColor={color.plum} refreshing={refreshing} onRefresh={async () => {
-          setRefreshing(true);
-          try { await reload(); } finally { setRefreshing(false); }
-        }} />}
-      >
-        <View style={styles.hero}>
-          <View style={[styles.heroCopy, compact && styles.compactHeroCopy, wide && styles.wideHeroCopy]}>
-            <HomeHeadline compact={compact} wide={wide} />
-            <View style={[styles.heroRow, stackHero && styles.stackedHero]}>
-              <View style={[styles.heroDetails, stackHero && styles.stackedHeroDetails]}>
-                <Text style={styles.heroBody}>Ask local shops what’s available before you head out.</Text>
-                <Pressable accessibilityRole="button" onPress={buildBasket} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-                  <Text style={styles.primaryLabel}>Build a basket</Text><Icon name="arrow" />
-                </Pressable>
-              </View>
-              <Image source={groceryPhoto} resizeMode="cover" accessible={false}
-                style={[styles.heroPhoto, compact && styles.compactHeroPhoto, wide && styles.wideHeroPhoto]} />
+  const changeRange = (meters: number) => { setRangeMeters(meters); setShowDevice(false); };
+  const toggleList = () => { Keyboard.dismiss(); setSuggestionsOpen(false); setListView(value => !value); };
+  const refresh = async () => {
+    setRefreshing(true);
+    try { await reload(); } finally { setRefreshing(false); }
+  };
+  const filterCount = Number(filters.availability !== "all") + Number(filters.sort !== "recommended");
+
+  const workspace = (
+      <View style={[styles.content, accessibleLayout && styles.scrollContent]} testID="home-workspace">
+        <View style={styles.top}>
+          <PickupSelector prominent compact={compact} />
+          <View style={styles.intro}>
+            <Text accessibilityRole="header" style={styles.heading}>Nearby shops</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={listView ? "Map view" : "List view"}
+              onPress={toggleList} style={styles.textButton}>
+              <CustomerIcon name={listView ? "map" : "list"} />
+              <Text style={styles.link}>{listView ? "Map" : "List"}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.searchRow}>
+            <View style={styles.mapSearch}>
+              <CustomerIcon name="search" tint={color.muted} />
+              <TextInput accessibilityLabel="Search shops on map" placeholder="Search shops"
+                accessibilityState={{ expanded: showSuggestions }} placeholderTextColor={tokens.neutral.inkFaint}
+                value={shopQuery} style={styles.mapSearchInput} returnKeyType="search" autoCorrect={false}
+                onFocus={() => setSuggestionsOpen(true)}
+                onChangeText={value => { setShopQuery(value); setSuggestionsOpen(true); }}
+                onSubmitEditing={() => setSuggestionsOpen(false)} />
+              {!!shopQuery && <Pressable accessibilityRole="button" accessibilityLabel="Clear shop search"
+                onPress={() => setShopQuery("")} style={styles.clearSearch}><Text style={styles.link}>Clear</Text></Pressable>}
             </View>
+            <FilterButton count={filterCount} iconOnly onPress={() => {
+              Keyboard.dismiss(); setSuggestionsOpen(false); setFiltersOpen(true);
+            }} />
           </View>
         </View>
-
-        <View style={styles.mapCard}>
-          <View style={styles.mapCanvas}>
-            <NearbyMap coords={searchArea} deviceCoords={currentDevice} center={showDevice ? currentDevice : null}
-              stores={matchingShops} rangeMeters={rangeMeters} onShopPress={openShop} />
-            <View style={styles.mapSearchOverlay}>
-              <View style={styles.mapSearch}>
-                <Icon name="search" />
-                <TextInput accessibilityLabel="Search shops on map" placeholder="Search shops"
-                  accessibilityState={{ expanded: showSuggestions }}
-                  placeholderTextColor={color.muted} returnKeyType="search" autoCorrect={false}
-                  value={shopQuery} style={styles.mapSearchInput}
-                  onFocus={() => setSuggestionsOpen(true)}
-                  onChangeText={value => { setShopQuery(value); setSuggestionsOpen(true); }}
-                  onSubmitEditing={() => setSuggestionsOpen(false)} />
-                {!!shopQuery && (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Clear shop search"
-                    onPress={() => setShopQuery("")} style={styles.clearSearch}>
-                    <Text style={styles.link}>Clear</Text>
-                  </Pressable>
-                )}
-              </View>
-              {showSuggestions && (
-                <ScrollView accessibilityRole="list" accessibilityLabel="Suggested shops"
-                  keyboardShouldPersistTaps="handled" nestedScrollEnabled style={styles.mapSuggestions}>
-                  {matchingShops.slice(0, suggestionLimit).map(shop => (
-                    <View key={shop.storeId} accessibilityRole="listitem">
-                      <Pressable accessibilityRole="button"
-                        accessibilityLabel={`Open shop details for ${shop.name}, ${[shop.city, formatShopDistance(shop.distanceKm)].filter(Boolean).join(", ")}`}
-                        onPress={() => { setShopQuery(shop.name); openShop(shop); }}
-                        style={({ pressed }) => [styles.mapSuggestion, pressed && styles.rangeSelected]}>
-                        <Text style={styles.strong}>{shop.name}</Text>
-                        <Text style={styles.detail}>{[shop.city, formatShopDistance(shop.distanceKm)].filter(Boolean).join(" · ")}</Text>
-                      </Pressable>
-                    </View>
-                  ))}
+        <View style={[styles.workspace, wide && styles.workspaceWide, accessibleLayout && styles.scrollContent]}>
+          <View style={[styles.mapCanvas, accessibleLayout && styles.readableMap]} testID="home-map-region">
+            <FadeIn key={listView ? "list" : "map"} from={0} style={styles.mapContent}>
+              {listView ? (
+                <ScrollView style={styles.mapContent} nestedScrollEnabled keyboardShouldPersistTaps="handled"
+                  refreshControl={<RefreshControl tintColor={color.plum} refreshing={refreshing} onRefresh={refresh} />}>
+                  {loading && !matchingShops.length && <DiscoverySkeleton label="Finding shops" />}
+                  {matchingShops.map(shop => <NearbyShopRow key={shop.storeId} shop={shop} onOpen={origin => openShop(shop, origin)} />)}
+                  {!loading && !failed && searchArea && !matchingShops.length &&
+                    <Text style={styles.listEmpty}>{query ? "No shops match your search." : "No shops in this range."}</Text>}
                 </ScrollView>
+              ) : (
+                <>
+                  <NearbyMap coords={searchArea} deviceCoords={currentDevice} center={showDevice ? currentDevice : null}
+                    stores={matchingShops} rangeMeters={rangeMeters} onShopPress={openShop}
+                    selectedStoreId={selectedShopId ?? undefined} height="100%" />
+                  <Pressable accessibilityRole="button" accessibilityLabel={showDevice ? "Back to pickup area" : "Locate me"}
+                    accessibilityState={{ busy: locating }} disabled={locating} onPress={locateOnMap}
+                    style={({ pressed }) => [styles.locate, (pressed || showDevice) && styles.selected]}>
+                    <CustomerIcon name={showDevice ? "pin" : "locate"} size={21} />
+                  </Pressable>
+                </>
               )}
-            </View>
-          </View>
-          <View style={styles.mapControls}>
-            <View style={styles.row}>
-              <Text style={[styles.detail, styles.flex]}>
-                {coords ? "Range from pickup area" : currentDevice ? "Range from your location" : "Search range"}
-              </Text>
-              <Pressable accessibilityRole="button" accessibilityState={{ busy: locating }} disabled={locating}
-                onPress={locateOnMap} style={styles.textButton}>
-                <Text style={styles.link}>{locating ? "Locating…" : showDevice ? "Back to area" : "Locate me"}</Text>
-              </Pressable>
-            </View>
-            <ShopRangePicker meters={rangeMeters} onChange={meters => {
-              setRangeMeters(meters);
-              setShowDevice(false);
-            }} />
-            {loading && <Text style={styles.detail}>Finding shops…</Text>}
-            {failed && <Pressable accessibilityRole="button" onPress={reload} style={styles.textButton}>
+            </FadeIn>
+            {failed && <Pressable accessibilityRole="button" onPress={refresh} style={styles.mapNotice}>
               <Text style={styles.error}>Couldn’t load shops. Retry</Text>
             </Pressable>}
-            {!loading && !searchArea && <Pressable accessibilityRole="button" onPress={open} style={styles.textButton}>
-              <Text style={styles.link}>Choose pickup area</Text>
-            </Pressable>}
-            {!loading && !failed && !!searchArea && matchingShops.length === 0 && (
-              <Text accessibilityLiveRegion="polite" style={styles.detail}>
-                {query ? "No matching shops in this range." : "No shops in this range."}
-              </Text>
-            )}
-            {!!query && matchingShops.length > 0 && (
-              <Text accessibilityLiveRegion="polite" style={styles.detail}>{matchingShops.length === 1
-                ? "1 matching shop" : `${matchingShops.length} matching shops`}</Text>
-            )}
-            {locationError && <Text accessibilityLiveRegion="polite" style={styles.error}>
-              Couldn’t get your location. Check location access and try again.
+            {locationError && !failed && <Text accessibilityLiveRegion="polite" style={[styles.mapNotice, styles.error]}>
+              Couldn’t get your location. Check location access.
             </Text>}
+            {showSuggestions && <ScrollView keyboardShouldPersistTaps="handled" accessibilityRole="list" accessibilityLabel="Suggested shops" style={styles.suggestions}>
+              {matchingShops.slice(0, suggestionLimit).map(shop => <Pressable key={shop.storeId} accessibilityRole="button"
+                accessibilityLabel={`Open shop details for ${shop.name}`}
+                onPress={() => { setShopQuery(shop.name); openShop(shop); }} style={styles.suggestion}>
+                <Text style={styles.strong}>{shop.name}</Text>
+                <Text style={styles.detail}>{[shop.city, formatShopDistance(shop.distanceKm)].filter(Boolean).join(" · ")}</Text>
+              </Pressable>)}
+            </ScrollView>}
+          </View>
+          <View style={[styles.tools, wide && styles.toolsWide]} testID="home-pickup-controls">
+            <PickupRadiusSheet meters={rangeMeters} count={!loading && !failed && searchArea ? matchingShops.length : undefined}
+              loading={loading || refreshing} onChange={changeRange} />
+            <View style={styles.basketDock}>
+              <PressableScale accessibilityLabel="Build a basket" accessibilityHint="Check availability at nearby shops"
+                onPress={buildBasket} style={styles.basketButton} scaleTo={0.98}>
+                <CustomerIcon name="basket" size={22} />
+                <View style={styles.basketCopy}>
+                  <StockUpText variant="h3">Build a basket</StockUpText>
+                  <StockUpText variant="caption" style={styles.basketSubtitle}>Check availability at nearby shops</StockUpText>
+                </View>
+                <CustomerIcon name="arrow" size={18} />
+              </PressableScale>
+            </View>
           </View>
         </View>
-
-        {action && <Pressable accessibilityRole="button" onPress={() => nav.navigate(action.screen, action.params)}
-          style={({ pressed }) => [styles.continue, pressed && styles.pressed]}>
-          <Text style={styles.strong}>{action.label}</Text><Icon name="arrow" />
-        </Pressable>}
-
-      </ScrollView>
-      {selectedShop && (
-        <MapShopDetails shop={selectedShop} onClose={() => setSelectedShopId(null)}
-          onBuildBasket={() => {
-            setSelectedShopId(null);
-            nav.navigate("CreateBasket", { category: "GROCERY", rangeMeters, storeIds: [selectedShop.storeId],
-              targetShop: { id: selectedShop.storeId, name: selectedShop.name } });
-          }} />
-      )}
+      </View>
+  );
+  return (
+    <View style={styles.screen}>
+      <ShoppingAreaHeader onUpdates={() => nav.navigate("Updates")} shortcut={action ? {
+        label: action.label,
+        icon: <CustomerIcon name={action.screen === "ReservationDetail" ? "receipt" : "list"} />,
+        onPress: () => nav.navigate(action.screen, action.params),
+      } : undefined} />
+      {accessibleLayout ? <ScrollView keyboardShouldPersistTaps="handled">{workspace}</ScrollView> : workspace}
+      {filtersOpen && <ShopFilterSheet value={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} showSearch={false}
+        onRefresh={() => { setFiltersOpen(false); void refresh(); }} />}
+      {selectedShop && <MapShopDetails key={selectedShop.storeId} shop={selectedShop} origin={selection?.origin} onClose={() => setSelection(null)}
+        onBuildBasket={() => {
+          setSelection(null);
+          nav.navigate("CreateBasket", { category: "GROCERY", rangeMeters, storeIds: [selectedShop.storeId],
+            targetShop: { id: selectedShop.storeId, name: selectedShop.name } });
+        }} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  flex: { flex: 1, minWidth: 0 },
-  content: { width: "100%", maxWidth: 740, alignSelf: "center", paddingHorizontal: 14, paddingTop: 8, paddingBottom: 24, gap: 12 },
-  hero: { borderRadius: 16, borderWidth: 1, borderColor: frost.edge, backgroundColor: frost.panel },
-  heroCopy: { minWidth: 0, padding: 22, gap: 10 },
-  compactHeroCopy: { padding: 16 },
-  wideHeroCopy: { padding: 30 },
-  heroTitle: { color: color.ink, fontFamily: font.display, fontSize: 28, letterSpacing: -0.5 },
-  compactTitle: { fontSize: 24 },
-  wideTitle: { fontSize: 32 },
-  hiddenText: { color: "transparent" },
-  heroRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  stackedHero: { flexDirection: "column", alignItems: "stretch" },
-  heroDetails: { flex: 1, minWidth: 0, gap: 10 },
-  stackedHeroDetails: { flex: 0 },
-  heroBody: { color: color.muted, fontFamily: font.body, fontSize: 15, maxWidth: 285 },
-  heroPhoto: { width: 112, height: 112, borderRadius: 12, alignSelf: "center" },
-  compactHeroPhoto: { width: 84, height: 84 },
-  wideHeroPhoto: { width: 128, height: 128 },
-  primary: {
-    alignSelf: "flex-start", maxWidth: "100%", minHeight: 48, flexDirection: "row",
-    alignItems: "center", justifyContent: "center", gap: 8,
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: color.gold,
-  },
-  primaryLabel: {
-    color: color.ink, fontFamily: font.emphasis, fontSize: 13, lineHeight: 18,
-    includeFontPadding: false, flexShrink: 1,
-  },
+  content: { flex: 1, minHeight: 0, width: "100%", maxWidth: 1060, alignSelf: "center" },
+  scrollContent: { flexGrow: 0, flexShrink: 0, flexBasis: "auto" },
+  readableMap: { flexGrow: 0, flexShrink: 0, flexBasis: 220, minHeight: 220 },
+  top: { paddingHorizontal: spacing.lg, paddingTop: spacing.xxs, paddingBottom: spacing.xs, gap: spacing.xxs, flexShrink: 0 },
+  intro: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
+  heading: { flex: 1, color: color.ink, fontFamily: font.display, fontSize: 27, letterSpacing: -0.7 },
+  workspace: { flex: 1, minHeight: 0 },
+  workspaceWide: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  tools: { flexShrink: 0, zIndex: 3, alignSelf: "stretch" },
+  toolsWide: { width: "40%", maxWidth: 340, alignSelf: "flex-end" },
+  mapCanvas: { flex: 1, position: "relative", minWidth: 0, minHeight: 0, backgroundColor: color.sage },
+  mapContent: { flex: 1, minHeight: 0 },
+  mapNotice: { position: "absolute", top: spacing.xs, left: spacing.xs, right: spacing.xs, zIndex: 2,
+    padding: spacing.xs, borderRadius: radius.md, backgroundColor: color.white },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  mapSearch: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.xs,
+    paddingHorizontal: spacing.sm, borderRadius: radius.md, backgroundColor: color.sage },
+  mapSearchInput: { flex: 1, minWidth: 0, minHeight: 46, paddingVertical: spacing.xs, color: color.ink, fontFamily: font.body, fontSize: 16 },
+  clearSearch: { minHeight: 44, justifyContent: "center" },
+  suggestions: { position: "absolute", top: spacing.xxs, left: spacing.lg, right: spacing.lg, maxHeight: "85%",
+    zIndex: 4, backgroundColor: color.white, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider },
+  suggestion: { minHeight: 48, paddingHorizontal: spacing.sm, justifyContent: "center" },
+  locate: { position: "absolute", right: spacing.md, bottom: spacing.md, width: 46, height: 46,
+    alignItems: "center", justifyContent: "center", borderRadius: radius.pill, borderWidth: 1,
+    borderColor: color.divider, backgroundColor: color.white },
+  selected: { backgroundColor: color.sage },
+  textButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xxs },
   strong: { color: color.ink, fontFamily: font.emphasis, fontSize: 14 },
   detail: { color: color.muted, fontFamily: font.body, fontSize: 13 },
-  link: { color: color.plum, fontFamily: font.emphasis, fontSize: 13, flexShrink: 1 },
-  continue: { minHeight: 48, flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12, backgroundColor: frost.header, borderRadius: 8 },
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  mapCard: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: frost.edge, backgroundColor: frost.panel },
-  mapCanvas: { position: "relative" },
-  mapSearchOverlay: { position: "absolute", left: 10, right: 10, top: 10, zIndex: 1, gap: 4 },
-  mapSearch: {
-    minHeight: 48,
-    flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12, paddingRight: 8,
-    backgroundColor: color.white, borderColor: color.divider, borderWidth: 1, borderRadius: 10,
-  },
-  mapSearchInput: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 8, color: color.ink,
-    fontFamily: font.body, fontSize: 16 },
-  clearSearch: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
-  mapSuggestions: {
-    maxHeight: 164, backgroundColor: color.white, borderColor: color.divider, borderWidth: 1, borderRadius: 10,
-  },
-  mapSuggestion: { minHeight: 48, justifyContent: "center", paddingVertical: 6, paddingHorizontal: 12 },
-  mapControls: { paddingHorizontal: 12, paddingBottom: 12, gap: 4 },
-  textButton: { minHeight: 48, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 8 },
-  rangeSelected: { backgroundColor: color.sage, borderColor: color.plum },
+  link: { color: color.plum, fontFamily: font.emphasis, fontSize: 14 },
+  listEmpty: { color: color.muted, fontFamily: font.body, fontSize: 14, padding: spacing.lg },
   error: { color: color.error, fontFamily: font.body, fontSize: 13 },
-  pressed: { opacity: .75 },
+  basketDock: { backgroundColor: color.white, paddingHorizontal: spacing.lg, paddingTop: spacing.xxs, paddingBottom: spacing.xs },
+  basketButton: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: spacing.xs,
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.md, backgroundColor: color.gold },
+  basketCopy: { flex: 1, minWidth: 0 },
+  basketSubtitle: { textTransform: "none", letterSpacing: 0 },
 });

@@ -1,19 +1,39 @@
-export const homeColor = {
-  plum: "#654C4F",
-  canvas: "#F4F0E5",
-  gold: "#CEC075",
-  ink: "#362327",
-  muted: "#634F50",
-  white: "#FFFCF5",
-  sage: "#DEE4D3",
-  divider: "#D7C9BE",
+export const freshMarket = {
+  primary: "#261C15",
+  pressed: "#3E2F24",
+  accent: "#C5D86D",
+  flame: "#F05D23",
+  tint: "#E4E6C3",
+  background: "#F7F7F2",
+  surface: "#FFFFFF",
+  ink: "#261C15",
+  muted: "#675C51",
+  border: "#DFDFCF",
+  success: "#24834D",
+  successBackground: "#E6F5EA",
+  warning: "#B77916",
+  warningBackground: "#FFF2D6",
   error: "#B42318",
+  errorBackground: "#FEECEB",
+  paper: "#FCFAF2",
+} as const;
+
+export const homeColor = {
+  plum: freshMarket.primary,
+  canvas: freshMarket.background,
+  gold: freshMarket.accent,
+  ink: freshMarket.ink,
+  muted: freshMarket.muted,
+  white: freshMarket.surface,
+  sage: freshMarket.tint,
+  divider: freshMarket.border,
+  error: freshMarket.error,
 } as const;
 
 export const homeFont = {
-  body: "DMSans_500Medium",
-  semibold: "DMSans_600SemiBold",
-  bold: "DMSans_700Bold",
-  emphasis: "DMSans_700Bold",
-  display: "Fraunces_700Bold",
+  body: "Inter_400Regular",
+  semibold: "Inter_600SemiBold",
+  bold: "Inter_700Bold",
+  emphasis: "Inter_600SemiBold",
+  display: "Inter_700Bold",
 } as const;

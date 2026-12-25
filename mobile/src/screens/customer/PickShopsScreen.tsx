@@ -1,5 +1,6 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
@@ -85,7 +86,7 @@ export function PickShopsScreen() {
         ) : loadFailed ? (
           <EmptyState title="Couldn’t load nearby shops" action={<Button label="Retry" onPress={load} />} />
         ) : stores === null ? (
-          <ActivityIndicator style={styles.loader} color={color.brand[500]} />
+          <StockUpBasketLoader size="section" label="Finding shops" style={styles.loader} />
         ) : stores.length === 0 ? (
           <EmptyState
             title="No shops nearby yet"

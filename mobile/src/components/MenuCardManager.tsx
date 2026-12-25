@@ -1,5 +1,6 @@
+import { StockUpBasketLoader } from "./StockUpBasketLoader";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert } from "react-native";
+import { Alert } from "react-native";
 import { StoreApi } from "../api/endpoints";
 import { apiUrl, ApiError } from "../api/client";
 import { MenuImage } from "../api/types";
@@ -72,7 +73,7 @@ export function MenuCardManager({ storeId }: { storeId: string }) {
     ]);
   }
 
-  if (pages === null) return <ActivityIndicator color={color.brand[500]} />;
+  if (pages === null) return <StockUpBasketLoader size="section" label="Loading menu pages" />;
 
   return (
     <>

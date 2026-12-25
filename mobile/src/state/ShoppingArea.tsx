@@ -7,7 +7,7 @@ import { readableAddress, samePoint } from "../lib/placeAddress";
 import { DEFAULT_SHOP_RANGE_METERS } from "../lib/shopRange";
 
 export type Place = Coords & { address: string; label?: string; source?: "gps" | "map" | "search" };
-type Places = { selected: Place | null; saved: Place[] };
+export type Places = { selected: Place | null; saved: Place[] };
 const empty: Places = { selected: null, saved: [] };
 function cleanPlace(place: Place): Place {
   return { ...place, address: readableAddress(place.address), label: readableAddress(place.label) || undefined };
@@ -49,16 +49,24 @@ function AreaState({ account, children }: { account: string; children: React.Rea
     return () => { active = false; };
   }, [key]);
   const open = useCallback(() => setVisible(true), []);
-  async function select(place: Place, save: boolean, previousLabel?: string) {
-    const selected = cleanPlace(place);
-    const saved = save ? [selected, ...places.saved.filter(p =>
-      p.label?.toLowerCase() !== selected.label?.toLowerCase()
-      && (!previousLabel || p.label !== previousLabel)
-    )] : places.saved;
-    const next = { selected, saved };
+  async function persist(next: Places) {
     await AsyncStorage.setItem(key, JSON.stringify(next));
     setPlaces(next);
+  }
+  async function select(place: Place) {
+    await persist({ ...places, selected: cleanPlace(place) });
     setVisible(false);
+  }
+  async function save(place: Place, previous?: Place) {
+    const savedPlace = cleanPlace(place);
+    const matchesLabel = (candidate: Place | null, name?: string) => !!name
+      && candidate?.label?.toLowerCase() === name.toLowerCase();
+    const selected = previous && matchesLabel(places.selected, previous.label) && samePoint(places.selected, previous)
+      || matchesLabel(places.selected, savedPlace.label) && samePoint(places.selected, savedPlace)
+      ? savedPlace : places.selected;
+    const saved = [savedPlace, ...places.saved.filter(entry =>
+      !matchesLabel(entry, savedPlace.label) && !(previous === entry))];
+    await persist({ selected, saved });
   }
   async function remove(place: Place) {
     const matches = (candidate: Place | null) => candidate?.label === place.label && samePoint(candidate, place);
@@ -66,12 +74,13 @@ function AreaState({ account, children }: { account: string; children: React.Rea
       ? { ...places.selected, label: undefined }
       : places.selected;
     const next = { selected, saved: places.saved.filter(saved => !matches(saved)) };
-    await AsyncStorage.setItem(key, JSON.stringify(next));
-    setPlaces(next);
+    await persist(next);
   }
   return <Context.Provider value={{ coords: places.selected, deviceCoords: gps.coords, requestDevice: gps.request,
     open, loading, rangeMeters, setRangeMeters }}>
     {children}
-    {visible && !loading && <AreaSheet places={places} select={select} remove={remove} requestDevice={gps.request} close={() => setVisible(false)} />}
+    {visible && <AreaSheet places={places} loading={loading} historyKey={key + ".recent-searches"}
+      select={select} save={save} remove={remove} requestDevice={gps.requestDetailed}
+      close={() => setVisible(false)} />}
   </Context.Provider>;
 }

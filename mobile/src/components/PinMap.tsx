@@ -1,40 +1,51 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import MapView from "react-native-maps";
 import type { Coords } from "../state/useLocation";
-import { samePoint } from "../lib/placeAddress";
+import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { FixedMapPin } from "./FixedMapPin";
 
 export type PinProps = {
-  start: Coords | null;
+  target: Coords | null;
+  moving: boolean;
   onMove: () => void;
   onSettled: (point: Coords) => void;
+  onReady: () => void;
 };
 
 const overview: Coords = { latitude: 22, longitude: 79 };
 
-export function PinMap({ start, onMove, onSettled }: PinProps) {
-  const center = useRef(start ?? overview);
-  const delta = start ? 0.015 : 24;
+export function PinMap({ target, moving, onMove, onSettled, onReady }: PinProps) {
+  const motion = useMotionEnabled();
+  const map = useRef<MapView>(null);
+  const initial = useRef(target);
+  const lastTarget = useRef(target);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!ready || !target || lastTarget.current === target) return;
+    lastTarget.current = target;
+    const region = { ...target, latitudeDelta: 0.015, longitudeDelta: 0.015 };
+    if (motion) map.current?.animateToRegion(region, motionTokens.camera);
+    else {
+      map.current?.animateToRegion(region, 0);
+      onSettled(target);
+    }
+  }, [motion, onSettled, ready, target]);
+
+  const delta = initial.current ? 0.015 : 24;
   return <View style={styles.fill}>
-    <MapView style={StyleSheet.absoluteFill}
-      initialRegion={{ ...center.current, latitudeDelta: delta, longitudeDelta: delta }}
+    <MapView ref={map} style={StyleSheet.absoluteFill}
+      initialRegion={{ ...(initial.current ?? overview), latitudeDelta: delta, longitudeDelta: delta }}
       accessibilityLabel="Pickup map. Move the map to position the center pin."
       rotateEnabled={false}
       pitchEnabled={false}
       toolbarEnabled={false}
-      onRegionChange={region => {
-        if (!samePoint(center.current, region)) onMove();
-      }}
-      onRegionChangeComplete={({ latitude, longitude }) => {
-        const point = { latitude, longitude };
-        onSettled(point);
-      }}
+      onMapReady={() => { setReady(true); onReady(); }}
+      onRegionChange={onMove}
+      onRegionChangeComplete={({ latitude, longitude }) => onSettled({ latitude, longitude })}
     />
-    <FixedMapPin />
+    <FixedMapPin moving={moving} />
   </View>;
 }
 
-const styles = StyleSheet.create({
-  fill: { flex: 1, minHeight: 0 },
-});
+const styles = StyleSheet.create({ fill: { flex: 1, minHeight: 0 } });

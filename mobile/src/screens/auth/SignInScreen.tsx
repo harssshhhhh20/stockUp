@@ -1,6 +1,8 @@
+import { FadeIn } from "../../components/Motion";
+import { Logo } from "../../components/Logo";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  AccessibilityInfo, Animated, Easing, Keyboard, KeyboardAvoidingView,
+  Animated, Keyboard, KeyboardAvoidingView,
   Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
 } from "react-native";
 import { Screen } from "../../components/Screen";
@@ -11,6 +13,7 @@ import { OtpInput } from "../../components/OtpInput";
 import { AuthApi } from "../../api/endpoints";
 import { useAuth } from "../../state/AuthContext";
 import { color, frost, font, spacing } from "../../theme/tokens";
+import { motionTokens, useMotionEnabled } from "../../theme/motion";
 import { ApiError } from "../../api/client";
 
 const RESEND_DELAY_MS = 60_000;
@@ -27,7 +30,7 @@ export function SignInScreen() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const cooldowns = useRef(new Map<string, number>());
   const busy = useRef(false);
-  const motionAllowed = useRef(false);
+  const motion = useMotionEnabled();
   const progress = useRef(new Animated.Value(0)).current;
   const { width, height, fontScale } = useWindowDimensions();
   const { signIn } = useAuth();
@@ -36,7 +39,6 @@ export function SignInScreen() {
   const emailValid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address);
   const compact = width < 360 || height < 680 || fontScale > 1.2;
   const codeStep = step === "otp";
-  const stepTarget = useRef(0);
 
   useEffect(() => {
     if (!pending) {
@@ -48,26 +50,13 @@ export function SignInScreen() {
   }, [pending]);
 
   useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (mounted) motionAllowed.current = !reduced;
-    }).catch(() => {});
-    const motion = AccessibilityInfo.addEventListener("reduceMotionChanged", (reduced) => {
-      motionAllowed.current = !reduced;
-      if (reduced) progress.stopAnimation(() => {
-        progress.setValue(stepTarget.current);
-      });
-    });
     const show = Keyboard.addListener("keyboardDidShow", () => setKeyboardOpen(true));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboardOpen(false));
     return () => {
-      mounted = false;
-      progress.stopAnimation();
-      motion.remove();
       show.remove();
       hide.remove();
     };
-  }, [progress]);
+  }, []);
 
   useEffect(() => {
     if (step !== "otp") return;
@@ -82,20 +71,20 @@ export function SignInScreen() {
 
   useEffect(() => {
     const next = codeStep ? 1 : 0;
-    stepTarget.current = next;
-    if (!motionAllowed.current) {
+    if (!motion) {
       progress.setValue(next);
       return;
     }
     const transition = Animated.timing(progress, {
       toValue: next,
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== "web",
+      duration: motionTokens.navigation,
+      easing: motionTokens.ease,
+      useNativeDriver: motionTokens.native,
+      isInteraction: false,
     });
     transition.start();
     return () => transition.stop();
-  }, [codeStep, progress]);
+  }, [codeStep, motion, progress]);
 
   function openCodeStep() {
     setOtp("");
@@ -182,7 +171,7 @@ export function SignInScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
           <View style={[styles.column, styles.brandBar, compact && styles.narrowColumn]}>
-            <Text style={styles.wordmark} color={color.brand[700]}>StockUp</Text>
+            <Logo size={37} variant="lockup" />
           </View>
 
           <View style={styles.masthead}>
@@ -216,7 +205,7 @@ export function SignInScreen() {
             </View>
           </View>
 
-          <View style={[styles.column, styles.form, compact && styles.narrowColumn]}>
+          <FadeIn key={codeStep ? "code" : "email"} style={[styles.column, styles.form, compact && styles.narrowColumn]}>
             {!codeStep ? (
               <>
                 <TextField
@@ -281,7 +270,7 @@ export function SignInScreen() {
                   : pending === "send" ? "Requesting your code…" : "Checking your code…"}
               </Text>
             )}
-          </View>
+          </FadeIn>
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -293,9 +282,8 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   column: { width: "100%", maxWidth: 460, alignSelf: "center", paddingHorizontal: spacing.xl },
   narrowColumn: { paddingHorizontal: spacing.md },
-  brandBar: { minHeight: 56, justifyContent: "center", paddingVertical: spacing.xs },
-  wordmark: { fontFamily: font.display.extrabold, fontSize: 23, lineHeight: 30, letterSpacing: -0.7 },
-  masthead: { backgroundColor: frost.header, borderBottomWidth: 1, borderBottomColor: frost.edge },
+  brandBar: { minHeight: 66, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingVertical: spacing.xs },
+  masthead: { backgroundColor: color.brand[100], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: frost.edge },
   mastheadInner: { paddingTop: spacing.xxl, paddingBottom: spacing.lg, gap: spacing.xs },
   mastheadKeyboard: { paddingTop: spacing.md, paddingBottom: spacing.sm },
   title: { fontSize: 38, lineHeight: 44, letterSpacing: -1.2 },

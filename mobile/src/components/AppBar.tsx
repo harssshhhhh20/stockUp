@@ -12,15 +12,16 @@ type Props = {
   subtitle?: string;
   right?: React.ReactNode;
   onBack?: () => void;
+  plain?: boolean;
 };
 
-export function AppBar({ title, subtitle, right, onBack }: Props) {
+export function AppBar({ title, subtitle, right, onBack, plain = false }: Props) {
   const insets = useSafeAreaInsets();
   const opaque = useOpaqueMaterials();
 
   return (
-    <View style={[styles.wrap, { paddingTop: insets.top + spacing.xs,
-      backgroundColor: opaque ? color.neutral.surface : frost.chrome }]}>
+    <View style={[styles.wrap, plain && styles.plain, { paddingTop: insets.top + spacing.xs,
+      backgroundColor: plain ? color.neutral.background : opaque ? color.neutral.surface : frost.chrome }]}>
       <View style={[styles.row, contentWidth.column]}>
         {onBack ? (
           <Pressable
@@ -63,6 +64,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: color.neutral.border,
   },
+  plain: { borderBottomWidth: 0, paddingHorizontal: spacing.lg },
   row: {
     flexDirection: "row",
     minHeight: 48,

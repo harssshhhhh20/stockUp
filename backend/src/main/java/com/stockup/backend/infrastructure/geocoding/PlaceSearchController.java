@@ -19,4 +19,9 @@ public class PlaceSearchController {
     public ResponseEntity<ApiResponse<List<NominatimGeocoder.SearchResult>>> search(@RequestParam String query) {
         return ApiResponseFactory.success(ResponseMessage.FETCHED, geocoder.findPlaces(query.trim()));
     }
+
+    @GetMapping("/reverse")
+    public ResponseEntity<ApiResponse<String>> reverse(@RequestParam double lat, @RequestParam double lon) {
+        return ApiResponseFactory.success(ResponseMessage.FETCHED, geocoder.findAddress(lat, lon));
+    }
 }

@@ -1,53 +1,53 @@
-import { homeColor, homeFont } from "./customerHome";
+import { freshMarket, homeColor, homeFont } from "./customerHome";
 
 export const color = {
   brand: {
     50: homeColor.canvas,
     100: homeColor.sage,
-    300: "#9DA9A0",
+    300: freshMarket.accent,
     500: homeColor.plum,
-    600: "#533C41",
-    700: "#473236",
+    600: freshMarket.primary,
+    700: freshMarket.pressed,
   },
 
   marigold: {
-    100: "#F4EBCB",
+    100: "#E8F0F5",
     400: homeColor.gold,
-    600: "#755217",
+    600: freshMarket.pressed,
   },
 
   status: {
-    positive: { soft: "#E3F5EA", base: "#2E9E5B", strong: "#1F7A44" },
-    attention: { soft: "#FAEDC7", base: "#AB6513", strong: "#744500" },
-    urgent: { soft: "#FBE7E5", base: homeColor.error, strong: "#901A13" },
-    info: { soft: "#E6EEF6", base: "#3B6EA5", strong: "#2C5480" },
-    special: { soft: "#ECEDE3", base: "#676E52", strong: "#434A35" },
+    positive: { soft: freshMarket.successBackground, base: freshMarket.success, strong: "#1F6D40" },
+    attention: { soft: freshMarket.warningBackground, base: freshMarket.warning, strong: "#87570F" },
+    urgent: { soft: freshMarket.errorBackground, base: homeColor.error, strong: freshMarket.error },
+    info: { soft: "#E8F0F5", base: "#2D5FBE", strong: "#244789" },
+    special: { soft: "#E6EEEB", base: "#48665A", strong: "#294D42" },
   },
 
   neutral: {
     background: homeColor.canvas,
     surface: homeColor.white,
-    surfaceMuted: "#EEEAE0",
+    surfaceMuted: freshMarket.tint,
     border: homeColor.divider,
-    borderStrong: "#94827C",
+    borderStrong: "#8B8577",
     ink: homeColor.ink,
     inkMuted: homeColor.muted,
-    inkFaint: "#655052",
+    inkFaint: "#5D5247",
     onBrand: homeColor.white,
   },
 } as const;
 
 export const frost = {
-  sage: "#C0CAAD",
-  clay: "#B26E63",
+  sage: freshMarket.tint,
+  clay: freshMarket.accent,
   gold: homeColor.gold,
-  panel: "#FAF6ED",
+  panel: freshMarket.background,
   header: homeColor.white,
-  chrome: "rgba(255,252,245,0.92)",
-  edge: "#E3DACF",
-  scrim: "rgba(54,35,39,0.44)",
-  dock: "#473236",
-  selection: "#E3E8D8",
+  chrome: "rgba(255,255,255,0.96)",
+  edge: freshMarket.border,
+  scrim: "rgba(38,28,21,0.48)",
+  dock: freshMarket.pressed,
+  selection: freshMarket.tint,
 } as const;
 
 export const spacing = {
@@ -89,8 +89,8 @@ export const font = {
 } as const;
 
 export const type = {
-  hero: { fontSize: 30, lineHeight: 36 },
-  h1: { fontSize: 24, lineHeight: 30 },
+  hero: { fontSize: 34, lineHeight: 41 },
+  h1: { fontSize: 29, lineHeight: 36 },
   h2: { fontSize: 19, lineHeight: 25 },
   h3: { fontSize: 16, lineHeight: 22 },
   body: { fontSize: 16, lineHeight: 24 },
@@ -108,14 +108,14 @@ export const layout = {
 
 export const shadow = {
   card: {
-    shadowColor: "#141914",
+    shadowColor: freshMarket.ink,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 6,
     elevation: 2,
   },
   floating: {
-    shadowColor: "#141914",
+    shadowColor: freshMarket.ink,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.14,
     shadowRadius: 20,

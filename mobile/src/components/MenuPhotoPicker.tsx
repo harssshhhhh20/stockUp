@@ -1,5 +1,6 @@
+import { StockUpBasketLoader } from "./StockUpBasketLoader";
 import React, { useState } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./Text";
 import { useToast } from "./Toast";
 import { MAX_MENU_PAGES, pickMenuPhotos, takeMenuPhoto } from "../lib/menuPhotos";
@@ -87,7 +88,7 @@ export function MenuPhotoPicker({ photos, onAdd, onRemove, busy = false }: Props
         </Text>
       )}
 
-      {disabled ? <ActivityIndicator color={color.brand[500]} /> : null}
+      {disabled ? <StockUpBasketLoader size="inline" label="Updating menu photos" /> : null}
     </View>
   );
 }

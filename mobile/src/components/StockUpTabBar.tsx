@@ -1,9 +1,10 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { TabIcon } from "./TabIcon";
 import { color, font, frost, radius, spacing } from "../theme/tokens";
-import { useMotionEnabled } from "../theme/motion";
+import { selectionFeedback } from "../lib/interactionFeedback";
+import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { useOpaqueMaterials } from "../theme/materials";
 
 const markerInset = 4;
@@ -31,9 +32,9 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
     }
     const slide = Animated.timing(markerOffset, {
       toValue: target,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== "web",
+      duration: motionTokens.selection,
+      easing: motionTokens.ease,
+      useNativeDriver: motionTokens.native,
     });
     slide.start();
     return () => slide.stop();
@@ -43,13 +44,13 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
     <View style={[
       sidebar ? styles.sidebarFrame : styles.frame,
       sidebar ? { paddingTop: insets.top + spacing.md } : {
-        paddingLeft: insets.left + spacing.sm,
-        paddingRight: insets.right + spacing.sm,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
         paddingBottom: Math.max(spacing.xs, insets.bottom),
       },
     ]}>
       <View accessibilityRole="tablist" accessibilityLabel={customer ? "Shopping navigation" : "Shop navigation"}
-        onLayout={(event) => setBarWidth(event.nativeEvent.layout.width - 2)}
+        onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
         style={[styles.dock, sidebar && styles.sidebar,
           { backgroundColor: opaque || sidebar ? color.neutral.surface : frost.chrome }]}>
         {activeIndex >= 0 && slotWidth > 0 && (
@@ -72,7 +73,10 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
               testID={options.tabBarButtonTestID}
               onPress={() => {
                 const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-                if (!selected && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+                if (!selected && !event.defaultPrevented) {
+                  selectionFeedback();
+                  navigation.navigate(route.name, route.params);
+                }
               }}
               onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
               style={({ pressed }) => [styles.item, sidebar && styles.sidebarItem,
@@ -82,9 +86,7 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
                   <View style={styles.tick} />
                 </View>
               )}
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <TabIcon route={route.name} focused={selected} color={selected ? color.brand[700] : color.neutral.inkMuted} />
-              </View>
+              <DockIcon route={route.name} selected={selected} motion={motion} />
               <Text style={[styles.label, sidebar && styles.sidebarLabel, selected && styles.activeLabel]}>{label}</Text>
             </Pressable>
           );
@@ -94,23 +96,37 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
   );
 }
 
+function DockIcon({ route, selected, motion }: { route: string; selected: boolean; motion: boolean }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  useLayoutEffect(() => {
+    if (!selected || !motion) { scale.setValue(1); return; }
+    scale.setValue(0.96);
+    const settle = Animated.spring(scale, { toValue: 1, ...motionTokens.spring, useNativeDriver: motionTokens.native, isInteraction: false });
+    settle.start();
+    return () => settle.stop();
+  }, [motion, scale, selected]);
+  return <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ transform: [{ scale }] }}>
+    <TabIcon route={route} focused={selected} color={selected ? color.brand[500] : color.neutral.inkMuted} />
+  </Animated.View>;
+}
+
 const styles = StyleSheet.create({
-  frame: { paddingTop: spacing.xxs },
+  frame: { backgroundColor: color.neutral.surface, borderTopWidth: StyleSheet.hairlineWidth, borderColor: frost.edge },
   sidebarFrame: { width: 164, paddingHorizontal: spacing.xs, borderRightWidth: 1,
     borderRightColor: color.neutral.border, backgroundColor: color.neutral.surface },
   dock: {
     width: "100%", maxWidth: 480, alignSelf: "center", flexDirection: "row",
-    borderRadius: radius.lg, borderWidth: 1, borderColor: frost.edge,
+    borderRadius: 0,
     paddingVertical: markerInset,
   },
   sidebar: { flexDirection: "column", gap: spacing.xxs, borderWidth: 0 },
   marker: {
-    position: "absolute", left: markerInset, top: markerInset, bottom: markerInset,
+    position: "absolute", left: markerInset, top: 6, bottom: 6,
     borderRadius: radius.md, backgroundColor: frost.selection,
-    alignItems: "center", justifyContent: "flex-end", paddingBottom: 3,
+    alignItems: "center", justifyContent: "flex-end", paddingBottom: 2,
   },
   initialMarker: { right: markerInset, top: 0, bottom: 0 },
-  tick: { width: 14, height: 2, borderRadius: 1, backgroundColor: color.brand[600] },
+  tick: { width: 19, height: 2, borderRadius: 1, backgroundColor: color.brand[600] },
   item: {
     flex: 1, minWidth: 0, minHeight: 57, alignItems: "center",
     justifyContent: "center", gap: 3, paddingTop: 5, paddingBottom: 9, paddingHorizontal: 2,

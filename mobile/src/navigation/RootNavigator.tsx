@@ -1,5 +1,5 @@
 import React from "react";
-import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { NavigationContainer, DefaultTheme, useNavigationContainerRef, CommonActions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -31,7 +31,9 @@ import { MerchantHomeScreen } from "../screens/merchant/MerchantHomeScreen";
 import { StockUpTabBar } from "../components/StockUpTabBar";
 import { FrostedBackdrop, FrostedScreen } from "../components/FrostedScreen";
 import { color } from "../theme/tokens";
-import { useMotionEnabled } from "../theme/motion";
+import { motionTokens, useMotionEnabled } from "../theme/motion";
+import { ReceiptOverlayHost } from "../components/ReceiptOverlay";
+import { StockUpBasketLoader } from "../components/StockUpBasketLoader";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -63,7 +65,7 @@ function Tabs() {
         sceneStyle: { backgroundColor: "transparent" },
         // A zero-duration fade keeps retained web tabs transparent when unfocused.
         animation: motion || Platform.OS === "web" ? "fade" : "none",
-        transitionSpec: { animation: "timing", config: { duration: motion ? 180 : 0 } },
+        transitionSpec: { animation: "timing", config: { duration: motion ? motionTokens.navigation : 0 } },
       }}
       tabBar={props => <StockUpTabBar {...props} sidebar={sidebar} />}
     >
@@ -108,16 +110,19 @@ export function RootNavigator() {
     return (
       <View style={styles.boot}>
         <FrostedBackdrop />
-        <ActivityIndicator size="large" color={color.brand[500]} />
+        <StockUpBasketLoader />
       </View>
     );
   }
 
   return (
     <NavigationContainer ref={navigation} onReady={()=>setReady(true)} theme={navTheme}>
-      <Stack.Navigator screenLayout={({ children }) => <FrostedScreen>{children}</FrostedScreen>} screenOptions={{
+      <Stack.Navigator screenLayout={({ children }) => (
+        <FrostedScreen><ReceiptOverlayHost>{children}</ReceiptOverlayHost></FrostedScreen>
+      )} screenOptions={{
         headerShown: false,
-        animation: motion ? Platform.OS === "android" ? "slide_from_right" : "default" : "none",
+        animation: motion ? "fade" : "none",
+        animationDuration: motionTokens.navigation,
         animationTypeForReplace: "push",
       }}>
         {!signedIn ? (

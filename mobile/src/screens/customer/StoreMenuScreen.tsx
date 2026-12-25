@@ -1,6 +1,6 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   Modal,
   Pressable,
@@ -21,6 +21,7 @@ import { apiUrl } from "../../api/client";
 import { MenuImage } from "../../api/types";
 import { color, font, frost, radius, spacing } from "../../theme/tokens";
 import { FrostedBackdrop } from "../../components/FrostedScreen";
+import { useMotionEnabled } from "../../theme/motion";
 import { contentWidth } from "../../theme/layoutStyles";
 
 type Params = {
@@ -70,7 +71,7 @@ export function StoreMenuScreen() {
 
         {pages === null ? (
           <Card style={styles.stateCard}>
-            <ActivityIndicator color={color.brand[500]} />
+            <StockUpBasketLoader size="inline" label="Loading menu" />
             <Text variant="bodySm" color={color.neutral.inkMuted}>
               Loading the menu…
             </Text>
@@ -153,7 +154,7 @@ function MenuPage({ uri, page }: { uri: string; page: number }) {
       {state !== "ready" ? (
         <View style={styles.pageOverlay}>
           {state === "loading" ? (
-            <ActivityIndicator color={color.brand[500]} />
+            <StockUpBasketLoader size="inline" label="Loading menu" />
           ) : (
             <Pressable
               onPress={() => {
@@ -197,6 +198,7 @@ function FullScreenMenu({
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const page = pages[index];
+  const motion = useMotionEnabled();
 
   const go = (next: number) => {
     setState("loading");
@@ -204,7 +206,7 @@ function FullScreenMenu({
   };
 
   return (
-    <Modal visible animationType="fade" onRequestClose={onClose} supportedOrientations={["portrait", "landscape"]}>
+    <Modal visible animationType={motion ? "fade" : "none"} onRequestClose={onClose} supportedOrientations={["portrait", "landscape"]}>
       <View style={styles.viewer}>
         <FrostedBackdrop />
         <ScrollView
@@ -229,7 +231,7 @@ function FullScreenMenu({
         {state !== "ready" ? (
           <View style={styles.viewerOverlay} pointerEvents="none">
             {state === "loading" ? (
-            <ActivityIndicator color={color.brand[500]} size="large" />
+            <StockUpBasketLoader size="section" label="Loading full-size menu photo" />
             ) : (
             <Text style={[styles.viewerText, styles.viewerMessage]}>Couldn't load this page.</Text>
             )}

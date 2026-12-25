@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { color, font, radius } from "../theme/tokens";
 import { BharosaTag, BharosaTone } from "../api/types";
 import { Text } from "./Text";
+import { CustomerIcon } from "./CustomerUI";
 
 type Props = {
   tags: BharosaTag[];
@@ -24,15 +25,12 @@ export function ReputationBanner({ tags }: Props) {
       {tags.map((tag, i) => {
         const tone = toneColors(tag.tone);
         return (
-          <React.Fragment key={`${tag.label}-${i}`}>
-            {i > 0 ? <Text style={styles.sep}>·</Text> : null}
-            <View style={[styles.tag, { backgroundColor: tone.soft }]}>
-              <Text style={styles.icon}>{tag.icon}</Text>
+            <View key={`${tag.label}-${i}`} style={[styles.tag, { backgroundColor: tone.soft }]}>
+              <CustomerIcon name={tag.tone === "positive" ? "check" : "info"} tint={tone.strong} size={13} />
               <Text style={[styles.label, { color: tone.strong }]} numberOfLines={1}>
                 {tag.label}
               </Text>
             </View>
-          </React.Fragment>
         );
       })}
     </View>
@@ -69,15 +67,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     borderRadius: radius.pill,
   },
-  icon: { fontSize: 11 },
   label: {
     fontFamily: font.body.bold,
     fontSize: 11.5,
     letterSpacing: 0.1,
-  },
-  sep: {
-    color: color.neutral.inkFaint,
-    fontSize: 11,
-    marginHorizontal: 1,
   },
 });

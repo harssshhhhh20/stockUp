@@ -1,5 +1,6 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useAuth } from "../../state/AuthContext";
 import { notificationTarget } from "../../navigation/notificationTarget";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -7,7 +8,7 @@ import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
-import { EmptyState, ListSkeleton } from "../../components/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { NotificationApi } from "../../api/endpoints";
 import { AppNotification } from "../../api/types";
 import { notificationTone } from "../../theme/statusMap";
@@ -111,7 +112,7 @@ export function NotificationsScreen() {
         scrollEventThrottle={200}
       >
         {failed && <EmptyState title="Couldn’t refresh updates" action={<Button label="Retry" variant="secondary" onPress={load} />} />}
-        {rows === null ? (failed ? null : <ListSkeleton label="Loading updates" />) : rows.length === 0 && !failed ? (
+        {rows === null ? (failed ? null : <StockUpBasketLoader size="section" label="Loading updates" />) : rows.length === 0 && !failed ? (
           <EmptyState
             title="All quiet"
             body="Updates about your lists, offers and pickups will land here."
@@ -141,7 +142,7 @@ export function NotificationsScreen() {
         )}
 
         {loadingMore ? (
-          <ActivityIndicator color={color.brand[500]} style={styles.moreLoader} />
+          <StockUpBasketLoader size="inline" label="Loading more updates" style={styles.moreLoader} />
         ) : null}
       </ScrollView>
     </View>

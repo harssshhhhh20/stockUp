@@ -34,7 +34,7 @@ public class Reservation extends AuditableEntity {
      * long the customer has to call it off. Shared with
      * {@link com.stockup.backend.domain.reservation.scheduler.ReservationScheduler}.
      */
-    public static final Duration ACTIVATION_DELAY = Duration.ofMinutes(2);
+    public static final Duration ACTIVATION_DELAY = Duration.ofSeconds(15);
 
     /**
      * Merchants cannot cancel once the reservation is this close to auto-expiring
@@ -184,6 +184,9 @@ public class Reservation extends AuditableEntity {
 
     public void cancelByCustomer(String reason) {
         requireStatus(ReservationStatus.PENDING_NOTIFICATION);
+        if (!Instant.now().isBefore(cancellableUntil())) {
+            throw new InvalidReservationStateException("The cancellation window has closed.");
+        }
 
         validateCancellationReason(reason);
 

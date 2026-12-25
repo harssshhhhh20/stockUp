@@ -1,7 +1,10 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
+import { Receipt } from "../../components/Receipt";
+import { confirmationFeedback } from "../../lib/interactionFeedback";
 import React, { useCallback, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
-import { EmptyState, ListSkeleton } from "../../components/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
@@ -60,6 +63,7 @@ export function MerchantReservationDetailScreen() {
     setError(null);
     try {
       await ReservationApi.complete(reservationId, otp);
+      confirmationFeedback();
       toast("Pickup completed", "positive");
       await Promise.all([load(), refreshMerchantState()]);
       setOtp("");
@@ -98,10 +102,10 @@ export function MerchantReservationDetailScreen() {
       <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {loadFailed && <EmptyState title="Couldn’t refresh pickup" action={<Button label="Retry" onPress={load} variant="secondary" />} />}
         {!reservation ? (
-          loadFailed ? null : <ListSkeleton label="Loading pickup" />
+          loadFailed ? null : <StockUpBasketLoader size="section" label="Loading pickup" />
         ) : (
           <>
-            <Card>
+            <Receipt title="Pickup details">
               {s ? <StatusPill status={s.status} label={s.label} /> : null}
               <Text variant="body" color={color.neutral.inkMuted} style={styles.explain}>
                 {reservation.status === "PENDING_NOTIFICATION"
@@ -114,7 +118,7 @@ export function MerchantReservationDetailScreen() {
                   ? "The customer didn't collect in time. Items are released."
                   : "This reservation was cancelled."}
               </Text>
-            </Card>
+            </Receipt>
 
             {isActive && <Card>
               <Text variant="h3">{reservation.readyAt ? "Ready for collection" : "Preparation"}</Text>

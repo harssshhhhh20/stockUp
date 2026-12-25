@@ -1,5 +1,7 @@
+import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
+import { FadeIn } from "../../components/Motion";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TabIcon } from "../../components/TabIcon";
@@ -8,7 +10,7 @@ import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
 import { Card } from "../../components/Card";
 import { LiveTimer } from "../../components/LiveTimer";
-import { EmptyState, ListSkeleton } from "../../components/EmptyState";
+import { EmptyState } from "../../components/EmptyState";
 import { MenuCardManager } from "../../components/MenuCardManager";
 import { MerchantRequestRow } from "../../components/MerchantRequestRow";
 import { StoreApi, BroadcastApi, OrderApi, ReservationApi } from "../../api/endpoints";
@@ -19,6 +21,8 @@ import { contentWidth } from "../../theme/layoutStyles";
 import { animateLayout, useMotionEnabled } from "../../theme/motion";
 
 export function MerchantHomeScreen() {
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width >= 1050 && fontScale < 1.3;
   const nav = useNavigation<any>();
   const { store, refresh } = useAuth();
   const toast = useToast();
@@ -93,11 +97,11 @@ export function MerchantHomeScreen() {
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}>
         <View style={styles.header}>
           <View style={[contentWidth.column, styles.headerContent]}>
-            <Text variant="hero" accessibilityRole="header" color={color.neutral.ink}>{store?.name ?? "Your shop"}</Text>
+            <Text variant="hero" accessibilityRole="header" color={color.neutral.onBrand}>{store?.name ?? "Your shop"}</Text>
             <View style={styles.statusRow}>
               <View style={styles.status}>
                 <View style={[styles.statusDot, !accepting && styles.paused]} />
-                <Text variant="bodySm" weight="bold" color={color.neutral.ink}>
+                <Text variant="bodySm" weight="bold" color={color.neutral.onBrand}>
                   {accepting ? "Accepting requests" : "Requests paused"}
                 </Text>
               </View>
@@ -112,13 +116,13 @@ export function MerchantHomeScreen() {
                     void availability("OPEN");
                   }
                 }}>
-                <Text variant="bodySm" weight="bold" color={color.neutral.ink} style={styles.link}>
+                <Text variant="bodySm" weight="bold" color={color.neutral.onBrand} style={styles.link}>
                   {saving ? "Updating…" : accepting ? availabilityOpen ? "Keep accepting" : "Pause requests" : "Reopen shop"}
                 </Text>
               </Pressable>
             </View>
             {!accepting && reopensAt !== null && Number.isFinite(reopensAt) && (
-              <Text variant="bodySm" color={color.neutral.inkMuted}>
+              <Text variant="bodySm" color={color.neutral.onBrand}>
                 Reopens at {new Date(reopensAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
               </Text>
             )}
@@ -133,31 +137,34 @@ export function MerchantHomeScreen() {
           </View>
         </View>
 
-        <View style={[contentWidth.column, styles.content]}>
-          <View style={styles.section}>
-            <SectionHeading title="Requests to answer" action="View requests" onPress={() => nav.navigate("Requests")} />
-            {errors.requests && <Retry title="Couldn’t refresh requests" onRetry={load} />}
-            {requests == null ? (errors.requests ? null : <ListSkeleton label="Loading requests" />)
-              : requests.length === 0 ? (errors.requests ? null :
-                <QueueEmpty route="Requests" title="You’re caught up" body="New baskets from nearby shoppers will appear here." />)
-              : requests.slice(0, 4).map(item => <MerchantRequestRow key={item.broadcastRecipientId} request={item}
-                onPress={() => nav.navigate("RespondToRequest", { recipientId: item.broadcastRecipientId })} />)}
-          </View>
+        <View style={[contentWidth.column, styles.content, wide && styles.wideContent]}>
+          <View style={[styles.queues, wide && styles.queueColumns]}>
+            <View style={[styles.section, wide && styles.queueColumn]}>
+              <SectionHeading title="Requests to answer" action="View requests" onPress={() => nav.navigate("Requests")} />
+              {errors.requests && <Retry title="Couldn’t refresh requests" onRetry={load} />}
+              {requests == null ? (errors.requests ? null : <StockUpBasketLoader size="section" label="Loading requests" />)
+                : requests.length === 0 ? (errors.requests ? null :
+                  <QueueEmpty route="Requests" title="You’re caught up" body="New baskets from nearby shoppers will appear here." />)
+                : requests.slice(0, 4).map((item, index) => <FadeIn key={item.broadcastRecipientId} index={index}>
+                  <MerchantRequestRow request={item}
+                    onPress={() => nav.navigate("RespondToRequest", { recipientId: item.broadcastRecipientId })} />
+                </FadeIn>)}
+            </View>
 
-          <View style={styles.section}>
-            <SectionHeading title="Pickups" action="View pickups" onPress={() => nav.navigate("Orders")} />
-            {errors.pickups && <Retry title="Couldn’t refresh pickups" onRetry={load} />}
-            {pickups == null ? (errors.pickups ? null : <ListSkeleton label="Loading pickups" />)
-              : pickups.length === 0 ? (errors.pickups ? null :
-                <QueueEmpty route="Orders" title="No active pickups" body="Reservations will appear here when customers confirm them." />)
-              : pickups.map(pickup => (
-                <Card key={pickup.id} onPress={() => nav.navigate("MerchantReservationDetail", { reservationId: pickup.id })}>
-                  <Text variant="h3">{pickup.readyAt ? "Ready for collection" : pickup.estimatedReadyAt ? "Preparing" : "Pickup confirmed"}</Text>
-                  {pickup.expiresAt && <LiveTimer expiresAt={pickup.expiresAt} label="Collect by" />}
-                </Card>
-              ))}
+            <View style={[styles.section, wide && styles.queueColumn]}>
+              <SectionHeading title="Pickups" action="View pickups" onPress={() => nav.navigate("Orders")} />
+              {errors.pickups && <Retry title="Couldn’t refresh pickups" onRetry={load} />}
+              {pickups == null ? (errors.pickups ? null : <StockUpBasketLoader size="section" label="Loading pickups" />)
+                : pickups.length === 0 ? (errors.pickups ? null :
+                  <QueueEmpty route="Orders" title="No active pickups" body="Reservations will appear here when customers confirm them." />)
+                : pickups.map(pickup => (
+                  <Card key={pickup.id} onPress={() => nav.navigate("MerchantReservationDetail", { reservationId: pickup.id })}>
+                    <Text variant="h3">{pickup.readyAt ? "Ready for collection" : pickup.estimatedReadyAt ? "Preparing" : "Pickup confirmed"}</Text>
+                    {pickup.expiresAt && <LiveTimer expiresAt={pickup.expiresAt} label="Collect by" />}
+                  </Card>
+                ))}
+            </View>
           </View>
-
           <View style={styles.performance}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: performanceOpen }}
               accessibilityLabel={performanceOpen ? "Hide performance" : "View performance"}
@@ -173,7 +180,7 @@ export function MerchantHomeScreen() {
             </Pressable>
             {performanceOpen && <>
               {errors.stats && <Retry title="Couldn’t refresh performance" onRetry={load} />}
-              {stats ? <Performance stats={stats} /> : !errors.stats && <ListSkeleton label="Loading performance" />}
+              {stats ? <Performance stats={stats} /> : !errors.stats && <StockUpBasketLoader size="section" label="Loading performance" />}
             </>}
           </View>
 
@@ -236,15 +243,19 @@ function Performance({ stats }: { stats: MerchantStats }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { backgroundColor: frost.header, borderBottomWidth: 1, borderBottomColor: frost.edge },
+  header: { backgroundColor: color.brand[700] },
   headerContent: { paddingHorizontal: spacing.lg, paddingVertical: spacing.lg, gap: spacing.xs },
   statusRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: spacing.sm },
   status: { flexDirection: "row", alignItems: "center", gap: spacing.xs, maxWidth: "100%" },
-  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.status.positive.strong },
-  paused: { backgroundColor: color.status.attention.strong },
+  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#94DFC0" },
+  paused: { backgroundColor: "#F4CC7C" },
   link: { textDecorationLine: "underline" },
   pauseOptions: { gap: spacing.xs, marginTop: spacing.xs },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md },
+  wideContent: { maxWidth: 940 },
+  queues: { gap: spacing.lg },
+  queueColumns: { flexDirection: "row", alignItems: "flex-start" },
+  queueColumn: { flex: 1, minWidth: 0 },
   section: { gap: spacing.xs, paddingBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.neutral.borderStrong },
   sectionHeading: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   sectionTitle: { flex: 1, minWidth: 0, gap: spacing.xxs },
