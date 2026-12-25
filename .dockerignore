@@ -2,6 +2,9 @@
 !backend/
 backend/*
 !backend/pom.xml
+!backend/.mvn/
+backend/.mvn/*
+!backend/.mvn/settings.xml
 !backend/src/
 !backend/Dockerfile
 !backend/start.sh

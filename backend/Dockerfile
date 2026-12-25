@@ -1,14 +1,38 @@
 FROM maven:3.9.16-eclipse-temurin-25-noble AS build
 WORKDIR /build
 
-ENV MAVEN_ARGS="--batch-mode --no-transfer-progress -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.retryHandler.intervalMax=120000 -Daether.connector.http.retryHandler.serviceUnavailable=429,502,503,504"
+RUN <<'SETUP'
+cat > /usr/local/bin/mvn-build <<'SCRIPT'
+#!/bin/sh
+set -eu
+
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+for delay in 5 10 20 0; do
+    status=0
+    mvn --settings /build/.mvn/settings.xml --batch-mode --no-transfer-progress \
+        --strict-checksums -Daether.connector.http.retryHandler.count=0 \
+        -U "$@" >"$log" 2>&1 || status=$?
+    cat "$log"
+    [ "$status" -eq 0 ] && exit 0
+    if [ "$delay" -eq 0 ] || ! grep -Eiq \
+        '(status code|HTTP(/[^ ]+)?)[^[:digit:]]*(429|502|503|504)\b|timed out|connection reset|temporary failure in name resolution' "$log"; then
+        exit "$status"
+    fi
+    echo "Transient Maven download error. Retrying in ${delay}s."
+    sleep "$delay"
+done
+SCRIPT
+chmod +x /usr/local/bin/mvn-build
+SETUP
 
 # Cache dependencies before copying sources, which change more often.
 COPY backend/pom.xml ./
-RUN mvn dependency:resolve
+COPY backend/.mvn/settings.xml .mvn/settings.xml
+RUN mvn-build dependency:go-offline
 
 COPY backend/src/ src/
-RUN mvn -DskipTests package
+RUN mvn-build -DskipTests package
 
 FROM eclipse-temurin:25-jre-noble
 RUN apt-get update \
