@@ -1,8 +1,6 @@
 *
 !backend/
 backend/*
-!backend/.mvn/
-!backend/mvnw
 !backend/pom.xml
 !backend/src/
 !backend/Dockerfile

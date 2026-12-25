@@ -1,9 +1,14 @@
-FROM eclipse-temurin:25-jdk AS build
+FROM maven:3.9.16-eclipse-temurin-25-noble AS build
 WORKDIR /build
-COPY backend/.mvn/ .mvn/
-COPY backend/mvnw backend/pom.xml ./
+
+ENV MAVEN_ARGS="--batch-mode --no-transfer-progress -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.retryHandler.intervalMax=120000 -Daether.connector.http.retryHandler.serviceUnavailable=429,502,503,504"
+
+# Cache dependencies before copying sources, which change more often.
+COPY backend/pom.xml ./
+RUN mvn dependency:resolve
+
 COPY backend/src/ src/
-RUN ./mvnw --batch-mode -DskipTests package
+RUN mvn -DskipTests package
 
 FROM eclipse-temurin:25-jre-noble
 RUN apt-get update \
