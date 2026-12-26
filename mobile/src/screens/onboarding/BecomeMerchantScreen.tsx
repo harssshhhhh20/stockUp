@@ -11,6 +11,8 @@ import { useLocation, type Coords } from "../../state/useLocation";
 import { ApiError } from "../../api/client";
 import { animateLayout, useMotionEnabled } from "../../theme/motion";
 import { color, spacing } from "../../theme/tokens";
+import { FadeIn } from "../../components/Motion";
+import { ShopLocationPicker } from "../../components/AreaSheet";
 import { SetupScreen } from "./SetupScreen";
 
 function streetLine(address: Location.LocationGeocodedAddress) {
@@ -22,8 +24,8 @@ function streetLine(address: Location.LocationGeocodedAddress) {
 
 export function BecomeMerchantScreen() {
   const toast = useToast();
-  const { merchantProfile, refreshMerchantState } = useAuth();
-  const { request: requestLocation } = useLocation(false);
+  const { merchantProfile, profile, refreshMerchantState } = useAuth();
+  const { request: requestLocation, requestDetailed } = useLocation(false);
   const motion = useMotionEnabled();
   const { width, fontScale } = useWindowDimensions();
   const [step, setStep] = useState(0);
@@ -35,6 +37,7 @@ export function BecomeMerchantScreen() {
   const [stateName, setStateName] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [pin, setPin] = useState<Coords | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
   const [manual, setManual] = useState(false);
   const [finding, setFinding] = useState(false);
   const [locationNote, setLocationNote] = useState("");
@@ -49,7 +52,6 @@ export function BecomeMerchantScreen() {
 
   function enterManually() {
     animateLayout(motion);
-    setPin(null);
     setLocationNote("");
     setManual(true);
   }
@@ -128,6 +130,19 @@ export function BecomeMerchantScreen() {
     if (name.trim()) setStep(1);
   }
 
+  if (mapOpen) return <ShopLocationPicker
+    initial={pin ? { ...pin, address: "" } : null}
+    historyKey={`stockup.shop-setup.${profile?.id ?? ""}.recent-searches`}
+    requestDevice={requestDetailed}
+    onBack={() => setMapOpen(false)}
+    onConfirm={place => {
+      setPin({ latitude: place.latitude, longitude: place.longitude });
+      setAddressLine1(current => current || place.address);
+      setLocationNote("Shop location pinned. Check the address customers should use.");
+      setManual(true);
+      setMapOpen(false);
+    }} />;
+
   return (
     <SetupScreen title={step === 0 ? "Name your shop" : "Set your pickup address"}
       description={step === 0 ? "Use the name customers know from your storefront." : name.trim()}
@@ -147,14 +162,15 @@ export function BecomeMerchantScreen() {
                 : "At the shop? Use your location to pin the pickup spot and fill what we can."}</Text>
               <Button label={pin ? "Update shop pin" : "Use my current location"} variant="secondary"
                 onPress={pinCurrentLocation} loading={finding} disabled={busy} />
+              <Button label="Choose shop location on map" variant="secondary" onPress={() => setMapOpen(true)} disabled={locked} />
               {(!manual || pin) && <Pressable accessibilityRole="button" disabled={locked}
-                onPress={enterManually} style={styles.link}>
+                onPress={() => { if (pin) setPin(null); enterManually(); }} style={styles.link}>
                 <Text variant="bodySm" weight="bold" color={color.brand[700]}>{pin ? "Use the typed address instead" : "Enter address manually"}</Text>
               </Pressable>}
               {locationNote ? <Text variant="bodySm" color={color.neutral.inkMuted}
                 accessibilityLiveRegion="polite">{locationNote}</Text> : null}
               {manual && (
-                <View style={styles.fields}>
+                <FadeIn duration={250} style={styles.fields}>
                   <TextField label="Street address" placeholder="Shop number and street" value={addressLine1}
                     onChangeText={setAddressLine1} autoComplete="address-line1" editable={!locked} />
                   {landmarkOpen ? (
@@ -179,7 +195,7 @@ export function BecomeMerchantScreen() {
                         keyboardType="number-pad" editable={!locked} />
                     </View>
                   </View>
-                </View>
+                </FadeIn>
               )}
             </>
           )}

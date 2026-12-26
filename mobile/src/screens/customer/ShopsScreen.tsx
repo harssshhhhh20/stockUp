@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Keyboard, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Keyboard, RefreshControl, TextInput, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { BharosaSheet } from "../../components/BharosaSheet";
@@ -18,7 +18,8 @@ import { useShoppingArea } from "../../state/ShoppingArea";
 import { contentWidth } from "../../theme/layoutStyles";
 import { animateLayout, useMotionEnabled } from "../../theme/motion";
 import { color, spacing } from "../../theme/tokens";
-import { DiscoverySkeleton, PickupSelector } from "../../components/CustomerUI";
+import { ContentSkeleton } from "../../components/ContentSkeleton";
+import { CustomerIcon, PickupSelector } from "../../components/CustomerUI";
 import { defaultShopFilters, filterShops, FilterButton, ShopFilterSheet } from "../../components/DiscoveryFilters";
 import { NearbyShopRow } from "../../components/NearbyShopRow";
 import { FadeIn } from "../../components/Motion";
@@ -74,6 +75,12 @@ export function ShopsScreen() {
           </View>
           <ShopRangePicker meters={rangeMeters} onChange={setRangeMeters} showCustomValue={false} />
         </View>
+        <View style={styles.search}>
+          <CustomerIcon name="search" />
+          <TextInput accessibilityLabel="Search nearby shops" placeholder="Search shops" placeholderTextColor={color.neutral.inkMuted}
+            value={filters.query} onChangeText={query => setFilters(previous => ({ ...previous, query }))}
+            style={styles.searchInput} autoCorrect={false} returnKeyType="search" />
+        </View>
         <View style={styles.resultsHeader}>
           <Text variant="h3" accessibilityLiveRegion="polite" style={styles.resultsTitle}>
             {searchArea ? visibleShops.length === 1 ? "1 shop" : `${visibleShops.length} shops` : "Shop results"}
@@ -84,7 +91,7 @@ export function ShopsScreen() {
           action={<Button label="Use current location" variant="secondary" loading={locating} onPress={locate} />} />}
         {failed && <EmptyState title="Couldn’t load shops."
           action={<Button label="Retry" variant="secondary" onPress={reload} />} />}
-        {loading && !refreshing && !visibleShops.length && <DiscoverySkeleton label="Loading shops" />}
+        {loading && !refreshing && !visibleShops.length && <ContentSkeleton label="Loading shops" height={112} lines={3} />}
         {!!searchArea && !loading && !failed && !visibleShops.length && (
           <EmptyState title={hasFilters ? "No shops match these filters" : "No shops in this range"}
             body={hasFilters ? "Try another name or change availability." : "Try a wider range or change your pickup area."}
@@ -92,7 +99,7 @@ export function ShopsScreen() {
               onPress={hasFilters ? () => setFilters(defaultShopFilters) : open} />} />
         )}
         {visibleShops.map((shop, index) => (
-          <FadeIn key={shop.storeId} index={index}>
+          <FadeIn key={shop.storeId} index={index} duration={250}>
             <NearbyShopRow shop={shop} onOpen={origin => { Keyboard.dismiss(); setSelection({ id: shop.storeId, origin }); }}
               onScore={() => showScore(shop.storeId)} />
           </FadeIn>
@@ -114,6 +121,9 @@ export function ShopsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
+  search: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.xs,
+    paddingHorizontal: spacing.sm, backgroundColor: color.brand[100], borderRadius: 12 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, color: color.neutral.ink },
   range: { gap: spacing.xs },
   resultsHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xs },
   resultsTitle: { flex: 1, color: color.neutral.ink },

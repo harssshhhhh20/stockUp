@@ -70,7 +70,6 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   caption: {
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.1,
   },
 });

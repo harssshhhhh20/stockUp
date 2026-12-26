@@ -50,6 +50,8 @@ public class SecurityConfig {
                         // CORS preflight carries no credentials — it must never be authorized.
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(LIVENESS_GET).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/admin/stockup.png").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/admin/stockup.png").permitAll()
 
                         .requestMatchers(
                                 "/actuator/health",

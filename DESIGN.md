@@ -23,7 +23,7 @@ colors:
   success-wash: "#E6F5EA"
 typography:
   display:
-    fontFamily: "Inter"
+    fontFamily: "Manrope"
     fontSize: "1.8125rem"
     fontWeight: 700
     lineHeight: 1.21
@@ -37,17 +37,18 @@ typography:
     fontSize: "1.5rem"
     fontWeight: 700
   body:
-    fontFamily: "Inter"
+    fontFamily: "Manrope"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontFamily: "Inter"
+    fontFamily: "Manrope"
     fontSize: "0.875rem"
     fontWeight: 700
     lineHeight: 1.43
 rounded:
   control: "8px"
+  button: "16px"
   console-control: "10px"
   sheet: "16px"
 spacing:
@@ -62,7 +63,7 @@ components:
     backgroundColor: "{colors.lime}"
     textColor: "{colors.ink}"
     typography: "{typography.label}"
-    rounded: "{rounded.control}"
+    rounded: "{rounded.button}"
     height: "50px"
   receipt:
     backgroundColor: "{colors.receipt-paper}"
@@ -75,18 +76,24 @@ components:
 
 # StockUp design system
 
-## Geography first
+## Basket and discovery
 
-Home opens at shop discovery. Search sits above the map. A pickup selector anchors the geography. The compact radius panel shows the nearby shop count and leads to the basket action. The list view offers the same shop details. On wider screens a basket column sits beside the map; on phones it follows the map. Keep area selection, updates and active work reachable.
+The pickup selector anchors Home, followed by the Lime Cream basket action and shop search. The map flexes to the space between discovery controls and the fixed navigation. The radius panel shows the nearby shop count and allows a custom radius. The alternate list view opens the same shop details. Larger text and constrained heights use a scrollable fallback.
+
+## First-time setup
+
+The welcome screen uses the approved lime handshake-basket mark with a Manrope wordmark and a layered neighbourhood storefront illustration. Role choice records a preference until email verification and the server's account response. Shoppers can confirm a pickup area or complete it later. Merchants confirm their shop address and can place a map pin.
 
 Fresh Market uses Lime Cream for primary actions, Coffee Bean for text and icons, Beige for secondary surfaces, and Porcelain for the app background. Tiger Flame is a secondary accent. The blue device marker stays distinct from Coffee Bean storefront pins and the pale pickup circle. The standalone admin console uses its existing Deep Teal theme. Use outlines and whitespace to group fields. The storefront pin, location mark and navigation icons share a restrained stroke weight. Status labels carry meaning alongside colour.
 
 ## Receipts and queues
 
-Use the receipt surface for items requested, quantities offered and pickup details. Dashed rules mark groups, tabular figures align quantities and times, and notes or unavailable items wrap. Quotes and pickup times appear when provided by the existing flow. The merchant view opens with availability, requests and pickups, with performance below. Admin uses a desktop sidebar and a compact horizontal navigation on smaller screens.
+Use receipt paper and dashed rules for order receipts. Use bordered surfaces for lists, offers and pickup administration. Dashed rules mark groups, tabular figures align quantities and times, and notes or unavailable items wrap. Quotes and pickup times appear when provided by the existing flow. The merchant view opens with availability, requests and pickups, with performance below. Admin uses a desktop sidebar and a compact horizontal navigation on smaller screens.
 
 ## Motion and accessibility
 
 Motion uses React Native Animated springs for selection and sheet entrances, short easing for content arrivals and the platform's map camera. Animations avoid changing API timing or delaying actions. A shared storefront pin travels from the selected marker or shop row into the sheet header and reverses on close. Drag dismissal follows the gesture. Basket quantities roll when changed. Receipt swipes follow input and settle without closing the overlay. The underlying list remains mounted and frozen. The web media query and native Reduce Motion settings suppress decorative movement. Supported mobile platforms give selection feedback and reserve success feedback.
 
 Keep safe areas, platform navigation and large text. Pressable elements carry names and selected states. Test keyboard focus, touch targets and text wrapping at compact widths. See the [direction and interaction references](docs/design/frontend-v2.md).
+
+The application launch builds the approved mark at the centre of the Porcelain viewport, then hands it off to the measured destination header. The master artwork lives in `mobile/assets/brand/master.png`.

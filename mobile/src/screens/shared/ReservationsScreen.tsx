@@ -12,6 +12,9 @@ import { Reservation, ReservationStatus } from "../../api/types";
 import { useAuth } from "../../state/AuthContext";
 import { color, frost, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
+import { ContentSkeleton } from "../../components/ContentSkeleton";
+import { SegmentedRail } from "../../components/SegmentedRail";
+import { FadeIn } from "../../components/Motion";
 import { DiscoverySkeleton } from "../../components/CustomerUI";
 import { OrderListReceipt } from "../../components/OrderListReceipt";
 import { useReceiptOverlay } from "../../components/ReceiptOverlay";
@@ -88,16 +91,27 @@ export function ReservationsScreen() {
     }, [load, filter])
   );
 
+  const changeFilter = (next: Filter) => {
+    if (filter === next) return;
+    generation.current++;
+    setHasMore(false);
+    setFilter(next);
+    setRows(null);
+  };
+
   return (
     <View style={styles.flex}>
       <AppBar
+        dark={isMerchant}
         title={isMerchant ? "Pickups" : "Your orders"}
         plain={!isMerchant}
-        subtitle={isMerchant ? "Orders waiting for collection" : "Things you've reserved"}
+        subtitle={isMerchant ? "Verify and manage collections" : "Things you've reserved"}
       />
 
       <View style={contentWidth.column}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+      {isMerchant ? <SegmentedRail<Filter> label="Pickup status" selected={filter} onChange={changeFilter}
+        options={[FILTERS[1], { key: "COMPLETED", label: "Completed" }, FILTERS[0], FILTERS[2], FILTERS[4]]} />
+      : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {FILTERS.map((f) => {
           const active = filter === f.key;
           return (
@@ -105,26 +119,20 @@ export function ReservationsScreen() {
               key={f.key ?? "all"}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              onPress={() => {
-                if (active) return;
-                generation.current++;
-                setHasMore(false);
-                setFilter(f.key);
-                setRows(null);
-              }}
+              onPress={() => changeFilter(f.key)}
               style={[styles.chip, active && styles.chipActive]}
             >
               <Text
                 variant="bodySm"
                 weight="semibold"
-                color={active ? "#fff" : color.neutral.inkMuted}
+                color={active ? color.neutral.onBrand : color.neutral.inkMuted}
               >
                 {f.label}
               </Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </ScrollView>}
       </View>
 
       <ScrollView
@@ -150,9 +158,12 @@ export function ReservationsScreen() {
         }}
         scrollEventThrottle={200}
       >
+        {isMerchant && rows && <Text variant="h2" accessibilityRole="header">
+          {total} {total === 1 ? "pickup" : "pickups"}
+        </Text>}
         {loadError && <Card><Text>Couldn’t load orders.</Text><Button label="Retry" onPress={() => load(filter)} /></Card>}
         {rows === null ? (loadError ? null :
-          <DiscoverySkeleton label={isMerchant ? "Loading pickups" : "Loading orders"} />
+          isMerchant ? <ContentSkeleton label="Loading pickups" height={104} lines={3} /> : <DiscoverySkeleton label="Loading orders" />
         ) : rows.length === 0 && !loadError ? (
           <EmptyState
             title={isMerchant ? "No pickups in this view" : "No orders in this view"}
@@ -173,7 +184,7 @@ export function ReservationsScreen() {
                   else orderRows.current.delete(r.id);
                 }}
               >
-              <OrderListReceipt order={r} merchant={isMerchant}
+              <FadeIn duration={220}><OrderListReceipt order={r} merchant={isMerchant}
                 onPress={() => {
                   if (!isMerchant) {
                     if (r.status === "ACTIVE" || r.status === "PENDING_NOTIFICATION") {
@@ -233,7 +244,7 @@ export function ReservationsScreen() {
                     );
                   }
                 }} />
-              </View>
+              </FadeIn></View>
             );
           })
         )}

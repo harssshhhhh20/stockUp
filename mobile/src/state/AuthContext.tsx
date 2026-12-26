@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AuthApi, StoreApi } from "../api/endpoints";
 import {
   api,
+  ApiError,
   clearTokens,
   getAccessToken,
   logout,
@@ -23,6 +24,8 @@ export type OnboardingStep =
 
 type AuthContextValue = {
   booting: boolean;
+  startupFailed: boolean;
+  retryStartup: () => Promise<void>;
   signedIn: boolean;
   profile: UserProfile | null;
   email: string | null;
@@ -35,9 +38,11 @@ type AuthContextValue = {
   /** Answer the one-time fork. Permanent; the server rejects a second call. */
   chooseRole: (role: Mode) => Promise<void>;
 
+  needsPickupSetup: boolean;
+  finishPickupSetup: () => void;
   refresh: () => Promise<void>;
   updateProfile: (details: Parameters<typeof AuthApi.updateProfile>[0]) => Promise<void>;
-  signIn: (email: string, otp: string) => Promise<boolean>;
+  signIn: (email: string, otp: string, preferredRole?: Mode, onVerified?: () => void) => Promise<boolean>;
   signOut: () => Promise<void>;
   deleteProfile: () => Promise<void>;
 
@@ -56,11 +61,22 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [booting, setBooting] = useState(true);
+  const [startupFailed, setStartupFailed] = useState(false);
+  const restoring = React.useRef(false);
+  const [needsPickupSetup, setNeedsPickupSetup] = useState(false);
+  const finishPickupSetup = useCallback(() => setNeedsPickupSetup(false), []);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [store, setStore] = useState<StoreResponse | null>(null);
 
-  const load = useCallback(async () => {
-    const me = await AuthApi.me();
+  const load = useCallback(async (preferredRole?: Mode) => {
+    let me = await AuthApi.me();
+    if (!me.role && preferredRole) {
+      try {
+        me = await AuthApi.chooseRole(preferredRole === "merchant" ? "MERCHANT" : "CUSTOMER");
+      } catch {
+        // The authorized role chooser can retry when the account still needs setup.
+      }
+    }
 
     // A merchant's store details are only needed once they have one.
     if (me.hasStore) {
@@ -77,21 +93,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return me;
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      const token = await getAccessToken();
-      if (token) {
-        try {
-          await load();
-        } catch {
-          await clearTokens();
-          setProfile(null);
-        }
+  const retryStartup = useCallback(async () => {
+    if (restoring.current) return;
+    restoring.current = true;
+    setBooting(true);
+    try {
+      if (await getAccessToken()) await load();
+      setStartupFailed(false);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        await clearTokens().catch(() => {});
+        setProfile(null);
+        setStartupFailed(false);
+      } else {
+        setStartupFailed(true);
       }
+    } finally {
+      restoring.current = false;
       setBooting(false);
-    })();
+    }
   }, [load]);
 
+  useEffect(() => { void retryStartup(); }, [retryStartup]);
 
   const chooseRole = useCallback(async (role: Mode) => {
     const saved = await AuthApi.chooseRole(role === "merchant" ? "MERCHANT" : "CUSTOMER");
@@ -100,10 +123,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 
   const signIn = useCallback(
-    async (emailInput: string, otp: string) => {
+    async (emailInput: string, otp: string, preferredRole?: Mode, onVerified?: () => void) => {
       const res = await AuthApi.verifyOtp(emailInput, otp);
+      onVerified?.();
       await setTokens(res.accessToken, res.refreshToken);
-      const me = await load();
+      setNeedsPickupSetup(res.newUser);
+      await load(preferredRole);
       return res.newUser;
     },
     [load]
@@ -178,12 +203,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       booting,
+      startupFailed,
+      retryStartup,
       signedIn: !!profile,
       profile,
       email: profile?.email ?? null,
       store,
       mode,
       onboardingStep,
+      needsPickupSetup,
+      finishPickupSetup,
       chooseRole,
       refresh,
       updateProfile,
@@ -196,7 +225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : null,
       refreshMerchantState: refresh,
     }),
-    [booting, profile, store, mode, onboardingStep, chooseRole, refresh, updateProfile, signIn, signOut, deleteProfile]
+    [booting, startupFailed, retryStartup, profile, store, mode, onboardingStep, needsPickupSetup, finishPickupSetup, chooseRole, refresh, updateProfile, signIn, signOut, deleteProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

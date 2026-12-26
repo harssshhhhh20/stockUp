@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Animated, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NearbyMap } from "../../components/NearbyMap";
 import type { ShopPinOrigin } from "../../components/NearbyMap.shared";
@@ -16,6 +16,7 @@ import { CustomerIcon, PickupSelector, DiscoverySkeleton } from "../../component
 import { defaultShopFilters, filterShops, FilterButton, ShopFilterSheet } from "../../components/DiscoveryFilters";
 import { NearbyShopRow } from "../../components/NearbyShopRow";
 import { PickupRadiusSheet } from "../../components/PickupRadiusSheet";
+import { useLaunchReveal } from "../../components/LaunchAnimation";
 import { FadeIn, PressableScale } from "../../components/Motion";
 import { Text as StockUpText } from "../../components/Text";
 import { selectionFeedback } from "../../lib/interactionFeedback";
@@ -25,8 +26,13 @@ type CurrentAction = { screen: "ReservationDetail" | "BasketDetail"; params: Rec
 
 export function HomeScreen() {
   const nav = useNavigation<any>();
+  const pickupReveal = useLaunchReveal(0.02, 0.33);
+  const basketReveal = useLaunchReveal(0.12, 0.48);
+  const searchReveal = useLaunchReveal(0.22, 0.58);
+  const mapReveal = useLaunchReveal(0.31, 0.78);
+  const radiusReveal = useLaunchReveal(0.48, 0.93);
   const { width, height, fontScale } = useWindowDimensions();
-  const accessibleLayout = fontScale > 1.2;
+  const accessibleLayout = fontScale > 1.2 || height < 540;
   const wide = !accessibleLayout && (width >= 960 || (width >= 640 && width > height));
   const compact = !wide && height < 720;
   const [listView, setListView] = useState(false);
@@ -112,16 +118,30 @@ export function HomeScreen() {
   const workspace = (
       <View style={[styles.content, accessibleLayout && styles.scrollContent]} testID="home-workspace">
         <View style={styles.top}>
-          <PickupSelector prominent compact={compact} />
-          <View style={styles.intro}>
+          <Animated.View style={pickupReveal}><PickupSelector prominent compact={compact} /></Animated.View>
+          <Animated.View style={basketReveal}>
+            <FadeIn duration={250} from={8}>
+              <PressableScale accessibilityLabel="Build a basket" accessibilityHint="Check availability at nearby shops"
+                onPress={buildBasket} style={styles.basketButton} scaleTo={0.97}>
+                <CustomerIcon name="basket" size={22} />
+                <View style={styles.basketCopy}>
+                  <StockUpText variant="h3">Build a basket</StockUpText>
+                  <StockUpText variant="caption" style={styles.basketSubtitle}>{compact ? "Check stock nearby" : "Ask nearby shops what’s available"}</StockUpText>
+                </View>
+                <View style={styles.basketAction}><CustomerIcon name="arrow" tint={color.white} size={18} /></View>
+              </PressableScale>
+            </FadeIn>
+          </Animated.View>
+
+          <Animated.View style={[styles.intro, searchReveal]}>
             <Text accessibilityRole="header" style={styles.heading}>Nearby shops</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={listView ? "Map view" : "List view"}
               onPress={toggleList} style={styles.textButton}>
               <CustomerIcon name={listView ? "map" : "list"} />
               <Text style={styles.link}>{listView ? "Map" : "List"}</Text>
             </Pressable>
-          </View>
-          <View style={styles.searchRow}>
+          </Animated.View>
+          <Animated.View style={[styles.searchRow, searchReveal]}>
             <View style={styles.mapSearch}>
               <CustomerIcon name="search" tint={color.muted} />
               <TextInput accessibilityLabel="Search shops on map" placeholder="Search shops"
@@ -136,10 +156,10 @@ export function HomeScreen() {
             <FilterButton count={filterCount} iconOnly onPress={() => {
               Keyboard.dismiss(); setSuggestionsOpen(false); setFiltersOpen(true);
             }} />
-          </View>
+          </Animated.View>
         </View>
         <View style={[styles.workspace, wide && styles.workspaceWide, accessibleLayout && styles.scrollContent]}>
-          <View style={[styles.mapCanvas, accessibleLayout && styles.readableMap]} testID="home-map-region">
+          <Animated.View style={[styles.mapCanvas, accessibleLayout && styles.readableMap, mapReveal]} testID="home-map-region">
             <FadeIn key={listView ? "list" : "map"} from={0} style={styles.mapContent}>
               {listView ? (
                 <ScrollView style={styles.mapContent} nestedScrollEnabled keyboardShouldPersistTaps="handled"
@@ -176,22 +196,11 @@ export function HomeScreen() {
                 <Text style={styles.detail}>{[shop.city, formatShopDistance(shop.distanceKm)].filter(Boolean).join(" · ")}</Text>
               </Pressable>)}
             </ScrollView>}
-          </View>
-          <View style={[styles.tools, wide && styles.toolsWide]} testID="home-pickup-controls">
+          </Animated.View>
+          <Animated.View style={[styles.tools, wide && styles.toolsWide, radiusReveal]} testID="home-pickup-controls">
             <PickupRadiusSheet meters={rangeMeters} count={!loading && !failed && searchArea ? matchingShops.length : undefined}
               loading={loading || refreshing} onChange={changeRange} />
-            <View style={styles.basketDock}>
-              <PressableScale accessibilityLabel="Build a basket" accessibilityHint="Check availability at nearby shops"
-                onPress={buildBasket} style={styles.basketButton} scaleTo={0.98}>
-                <CustomerIcon name="basket" size={22} />
-                <View style={styles.basketCopy}>
-                  <StockUpText variant="h3">Build a basket</StockUpText>
-                  <StockUpText variant="caption" style={styles.basketSubtitle}>Check availability at nearby shops</StockUpText>
-                </View>
-                <CustomerIcon name="arrow" size={18} />
-              </PressableScale>
-            </View>
-          </View>
+          </Animated.View>
         </View>
       </View>
   );
@@ -249,9 +258,9 @@ const styles = StyleSheet.create({
   link: { color: color.plum, fontFamily: font.emphasis, fontSize: 14 },
   listEmpty: { color: color.muted, fontFamily: font.body, fontSize: 14, padding: spacing.lg },
   error: { color: color.error, fontFamily: font.body, fontSize: 13 },
-  basketDock: { backgroundColor: color.white, paddingHorizontal: spacing.lg, paddingTop: spacing.xxs, paddingBottom: spacing.xs },
-  basketButton: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: spacing.xs,
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.md, backgroundColor: color.gold },
+  basketAction: { width: 32, height: 32, backgroundColor: color.ink, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
+  basketButton: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: spacing.xs,
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.lg, backgroundColor: color.gold },
   basketCopy: { flex: 1, minWidth: 0 },
   basketSubtitle: { textTransform: "none", letterSpacing: 0 },
 });

@@ -1,6 +1,7 @@
 import { StockUpBasketLoader } from "./StockUpBasketLoader";
 import React, { useEffect, useRef } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Pressable,
   StyleSheet,
@@ -18,6 +19,7 @@ type Props = {
   onPress: () => void;
   variant?: Variant;
   loading?: boolean;
+  compactLoading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
   fullWidth?: boolean;
@@ -29,6 +31,7 @@ export function Button({
   onPress,
   variant = "primary",
   loading = false,
+  compactLoading = false,
   disabled = false,
   style,
   fullWidth = true,
@@ -72,7 +75,7 @@ export function Button({
       {loading && (
         <View style={styles.spinner} pointerEvents="none" accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants">
-          <StockUpBasketLoader size="inline" label={label} tint={labelStyles[variant].color} />
+          {compactLoading ? <ActivityIndicator color={labelStyles[variant].color} /> : <StockUpBasketLoader size="inline" label={label} tint={labelStyles[variant].color} />}
         </View>
       )}
     </Pressable>
@@ -83,7 +86,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 50,
     paddingVertical: 10,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.lg,

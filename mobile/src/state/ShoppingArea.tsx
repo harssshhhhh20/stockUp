@@ -17,6 +17,7 @@ const Context = createContext({
   deviceCoords: null as Coords | null,
   requestDevice: async (): Promise<Coords | null> => null,
   open: () => {},
+  openCurrent: () => {},
   loading: true,
   rangeMeters: DEFAULT_SHOP_RANGE_METERS,
   setRangeMeters: (_meters: number) => {},
@@ -33,7 +34,7 @@ function AreaState({ account, children }: { account: string; children: React.Rea
   const gps = useLocation(false);
   const [places, setPlaces] = useState<Places>(empty);
   const [loading, setLoading] = useState(true);
-  const [visible, setVisible] = useState(false);
+  const [sheet, setSheet] = useState<"current" | "search" | null>(null);
   const [rangeMeters, setRangeMeters] = useState(DEFAULT_SHOP_RANGE_METERS);
   const key = "stockup.places." + account;
   useEffect(() => {
@@ -48,14 +49,15 @@ function AreaState({ account, children }: { account: string; children: React.Rea
     }).catch(() => {}).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [key]);
-  const open = useCallback(() => setVisible(true), []);
+  const open = useCallback(() => setSheet("search"), []);
+  const openCurrent = useCallback(() => setSheet("current"), []);
   async function persist(next: Places) {
     await AsyncStorage.setItem(key, JSON.stringify(next));
     setPlaces(next);
   }
   async function select(place: Place) {
     await persist({ ...places, selected: cleanPlace(place) });
-    setVisible(false);
+    setSheet(null);
   }
   async function save(place: Place, previous?: Place) {
     const savedPlace = cleanPlace(place);
@@ -77,10 +79,10 @@ function AreaState({ account, children }: { account: string; children: React.Rea
     await persist(next);
   }
   return <Context.Provider value={{ coords: places.selected, deviceCoords: gps.coords, requestDevice: gps.request,
-    open, loading, rangeMeters, setRangeMeters }}>
+    open, openCurrent, loading, rangeMeters, setRangeMeters }}>
     {children}
-    {visible && <AreaSheet places={places} loading={loading} historyKey={key + ".recent-searches"}
+    {sheet && <AreaSheet start={sheet} places={places} loading={loading} historyKey={key + ".recent-searches"}
       select={select} save={save} remove={remove} requestDevice={gps.requestDetailed}
-      close={() => setVisible(false)} />}
+      close={() => setSheet(null)} />}
   </Context.Provider>;
 }

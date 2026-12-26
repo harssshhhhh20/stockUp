@@ -1,6 +1,8 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { NotificationApi } from "../api/endpoints";
+import { useLaunchReveal } from "./LaunchAnimation";
 import { TabIcon } from "./TabIcon";
 import { color, font, frost, radius, spacing } from "../theme/tokens";
 import { selectionFeedback } from "../lib/interactionFeedback";
@@ -10,16 +12,39 @@ import { useOpaqueMaterials } from "../theme/materials";
 const markerInset = 4;
 
 export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar }: BottomTabBarProps & { sidebar: boolean }) {
+  const launchReveal = useLaunchReveal(0.55, 0.98);
   const customer = state.routes.some(route => route.name === "Home");
   const routes = customer ? state.routes.filter(route => route.name !== "Updates") : state.routes;
   const activeKey = state.routes[state.index]?.key;
   const activeIndex = routes.findIndex(route => route.key === activeKey);
+  const [unread, setUnread] = useState(0);
   const [barWidth, setBarWidth] = useState(0);
   const slotWidth = sidebar ? 0 : barWidth / routes.length;
   const markerOffset = useRef(new Animated.Value(0)).current;
   const previous = useRef({ slotWidth: 0, activeIndex: -1 });
   const motion = useMotionEnabled();
   const opaque = useOpaqueMaterials();
+
+  useEffect(() => {
+    if (customer) return;
+    let live = true;
+    let busy = false;
+    async function refresh() {
+      if (busy) return;
+      busy = true;
+      try {
+        const result = await NotificationApi.unreadCount();
+        if (live && Number.isFinite(result.unreadCount)) setUnread(result.unreadCount);
+      } catch {
+        // Retain the last known count until updates reconnect.
+      } finally {
+        busy = false;
+      }
+    }
+    void refresh();
+    const timer = setInterval(refresh, 15000);
+    return () => { live = false; clearInterval(timer); };
+  }, [activeKey, customer]);
 
   useLayoutEffect(() => {
     const last = previous.current;
@@ -32,16 +57,17 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
     }
     const slide = Animated.timing(markerOffset, {
       toValue: target,
-      duration: motionTokens.selection,
+      duration: 220,
       easing: motionTokens.ease,
       useNativeDriver: motionTokens.native,
     });
     slide.start();
     return () => slide.stop();
-  }, [activeIndex, markerOffset, motion, slotWidth]);
+  }, [activeIndex, customer, markerOffset, motion, slotWidth]);
 
   return (
-    <View style={[
+    <Animated.View style={[
+      launchReveal,
       sidebar ? styles.sidebarFrame : styles.frame,
       sidebar ? { paddingTop: insets.top + spacing.md } : {
         paddingLeft: insets.left,
@@ -55,19 +81,20 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
           { backgroundColor: opaque || sidebar ? color.neutral.surface : frost.chrome }]}>
         {activeIndex >= 0 && slotWidth > 0 && (
           <Animated.View pointerEvents="none" testID="stockup-tab-indicator"
-            style={[styles.marker, { width: slotWidth - markerInset * 2, transform: [{ translateX: markerOffset }] }]}>
+            style={[styles.marker, styles.merchantSelected, { width: slotWidth - markerInset * 2, transform: [{ translateX: markerOffset }] }]}>
             <View style={styles.tick} />
           </Animated.View>
         )}
         {routes.map(route => {
           const { options } = descriptors[route.key];
           const selected = activeKey === route.key;
+          const hasUnread = !customer && route.name === "Updates" && unread > 0;
           const label = route.name === "You" ? "Account"
             : typeof options.tabBarLabel === "string" ? options.tabBarLabel : route.name;
           return (
             <Pressable key={route.key}
               accessibilityRole="tab"
-              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+              accessibilityLabel={hasUnread ? `${label}, ${unread} unread` : options.tabBarAccessibilityLabel ?? label}
               accessibilityState={{ selected }}
               aria-selected={selected}
               testID={options.tabBarButtonTestID}
@@ -80,19 +107,24 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
               }}
               onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
               style={({ pressed }) => [styles.item, sidebar && styles.sidebarItem,
-                sidebar && selected && styles.selectedSidebarItem, pressed && styles.pressed]}>
+                sidebar && selected && styles.selectedSidebarItem, sidebar && selected && styles.merchantSelected, pressed && styles.pressed]}>
               {selected && slotWidth === 0 && !sidebar && (
-                <View pointerEvents="none" style={[styles.marker, styles.initialMarker]}>
+                <View pointerEvents="none" style={[styles.marker, styles.initialMarker, styles.merchantSelected]}>
                   <View style={styles.tick} />
                 </View>
               )}
-              <DockIcon route={route.name} selected={selected} motion={motion} />
+              <View>
+                <DockIcon route={route.name} selected={selected} motion={motion} />
+                {hasUnread && <View style={styles.badge} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Text style={styles.badgeLabel}>{unread > 99 ? "99+" : unread}</Text>
+                </View>}
+              </View>
               <Text style={[styles.label, sidebar && styles.sidebarLabel, selected && styles.activeLabel]}>{label}</Text>
             </Pressable>
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -125,8 +157,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.md, backgroundColor: frost.selection,
     alignItems: "center", justifyContent: "flex-end", paddingBottom: 2,
   },
+  merchantSelected: { backgroundColor: color.brand[300] },
+  badge: { position: "absolute", top: -4, left: 16, minWidth: 16, minHeight: 16,
+    paddingHorizontal: 3, borderRadius: radius.pill, backgroundColor: color.neutral.ink, alignItems: "center" },
+  badgeLabel: { fontSize: 10, color: color.neutral.onBrand, fontFamily: font.body.bold },
   initialMarker: { right: markerInset, top: 0, bottom: 0 },
-  tick: { width: 19, height: 2, borderRadius: 1, backgroundColor: color.brand[600] },
+  tick: { width: 19, height: 2, borderRadius: 1, backgroundColor: color.brand[500] },
   item: {
     flex: 1, minWidth: 0, minHeight: 57, alignItems: "center",
     justifyContent: "center", gap: 3, paddingTop: 5, paddingBottom: 9, paddingHorizontal: 2,

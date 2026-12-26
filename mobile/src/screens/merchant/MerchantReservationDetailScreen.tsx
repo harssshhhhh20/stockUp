@@ -1,7 +1,9 @@
-import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
+import { ContentSkeleton } from "../../components/ContentSkeleton";
+import { CustomerIcon } from "../../components/CustomerUI";
+import { FadeIn } from "../../components/Motion";
 import { Receipt } from "../../components/Receipt";
 import { confirmationFeedback } from "../../lib/interactionFeedback";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { EmptyState } from "../../components/EmptyState";
@@ -13,7 +15,7 @@ import { StatusPill } from "../../components/StatusPill";
 import { OtpInput } from "../../components/OtpInput";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toast";
-import { ReservationApi } from "../../api/endpoints";
+import { OrderApi, ReservationApi } from "../../api/endpoints";
 import { Reservation } from "../../api/types";
 import { reservationStatus } from "../../theme/statusMap";
 import { useAuth } from "../../state/AuthContext";
@@ -30,6 +32,8 @@ export function MerchantReservationDetailScreen() {
 
   const [loadFailed, setLoadFailed] = useState(false);
   const [reservation, setReservation] = useState<Reservation | null>(null);
+  const [confirmedCount, setConfirmedCount] = useState<number | null>(null);
+  const verification = useRef(false);
   const [otp, setOtp] = useState("");
   const [minutes,setMinutes] = useState("20");
   const [busy, setBusy] = useState(false);
@@ -41,6 +45,7 @@ export function MerchantReservationDetailScreen() {
     try {
       setReservation(await ReservationApi.detail(reservationId));
       setLoadFailed(false);
+      void OrderApi.detail(reservationId).then(order => setConfirmedCount(order.receiptLines?.length ?? null)).catch(() => {});
     } catch {
       setLoadFailed(true);
     }
@@ -59,6 +64,8 @@ export function MerchantReservationDetailScreen() {
     finally { setBusy(false); }
   }
   async function complete() {
+    if (verification.current || busy || otp.length !== 6 || reservation?.status !== "ACTIVE") return;
+    verification.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -68,14 +75,16 @@ export function MerchantReservationDetailScreen() {
         await load();
         return;
       }
+      setReservation(result);
       confirmationFeedback();
       toast("Pickup completed", "positive");
-      await Promise.all([load(), refreshMerchantState()]);
       setOtp("");
+      void refreshMerchantState().catch(() => undefined);
     } catch (e) {
       const message = e instanceof ApiError ? e.fieldErrors[0]?.message ?? e.message : "Couldn’t verify this pickup.";
       setError(/^invalid otp\.?$/i.test(message) ? "That code doesn't match. Ask the customer to check again." : message);
     } finally {
+      verification.current = false;
       setBusy(false);
     }
   }
@@ -100,15 +109,20 @@ export function MerchantReservationDetailScreen() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
-      <AppBar title="Pickup" onBack={() => nav.goBack()} />
+      <AppBar dark title="Pickup" subtitle={`Reservation ${reservationId.slice(0, 8)}`} onBack={() => nav.goBack()} />
       <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {loadFailed && <EmptyState title="Couldn’t refresh pickup" action={<Button label="Retry" onPress={load} variant="secondary" />} />}
         {!reservation ? (
-          loadFailed ? null : <StockUpBasketLoader size="section" label="Loading pickup" />
+          loadFailed ? null : <ContentSkeleton label="Loading pickup" height={128} lines={3} />
         ) : (
           <>
             <Receipt title="Pickup details">
               {s ? <StatusPill status={s.status} label={s.label} /> : null}
+              {confirmedCount != null && <Text variant="bodySm">{confirmedCount} confirmed {confirmedCount === 1 ? "item" : "items"}</Text>}
+              {isActive && !!reservation.expiresAt && <Text variant="bodySm">Collect by {new Date(reservation.expiresAt).toLocaleString()}</Text>}
+              {reservation.status === "COMPLETED" && <FadeIn duration={350} fromScale={0.85}>
+                <CustomerIcon name="check" size={28} tint={color.status.positive.strong} />
+              </FadeIn>}
               <Text variant="body" color={color.neutral.inkMuted} style={styles.explain}>
                 {reservation.status === "PENDING_NOTIFICATION"
                   ? "A customer just reserved this. It becomes collectable in a moment."
@@ -138,7 +152,7 @@ export function MerchantReservationDetailScreen() {
                   They'll show it on their phone.
                 </Text>
                 <View style={styles.otpWrap}>
-                  <OtpInput value={otp} onChange={setOtp} />
+                  <OtpInput value={otp} editable={!busy} onChange={value => { setOtp(value); setError(null); }} invalid={!!error} onSubmit={complete} />
                 </View>
                 {error ? (
                   <Text variant="bodySm" color={color.status.urgent.strong}>
@@ -146,9 +160,9 @@ export function MerchantReservationDetailScreen() {
                   </Text>
                 ) : null}
                 <Button
-                  label="Complete handover"
+                  label="Verify & complete collection"
                   onPress={complete}
-                  loading={busy}
+                  compactLoading loading={busy}
                   disabled={otp.length !== 6}
                 />
               </Card>
@@ -180,7 +194,7 @@ export function MerchantReservationDetailScreen() {
                   label="Confirm cancellation"
                   variant="danger"
                   onPress={cancel}
-                  loading={busy}
+                  compactLoading loading={busy}
                   disabled={!reason.trim()}
                 />
                 <Button label="Keep it" variant="ghost" onPress={() => setShowCancel(false)} />

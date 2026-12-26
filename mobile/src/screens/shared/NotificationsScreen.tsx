@@ -1,4 +1,6 @@
-import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
+import { ContentSkeleton } from "../../components/ContentSkeleton";
+import { FadeIn } from "../../components/Motion";
+import { TabIcon } from "../../components/TabIcon";
 import React, { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useAuth } from "../../state/AuthContext";
@@ -15,16 +17,7 @@ import { notificationTone } from "../../theme/statusMap";
 import { color, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
-function relativeTime(iso: string) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
+import { relativeTime } from "../../lib/relativeTime";
 
 const PAGE_SIZE = 20;
 
@@ -76,11 +69,9 @@ export function NotificationsScreen() {
     const target = notificationTarget(n.type,n.referenceId ?? "",mode==="merchant");
     if (target) nav.navigate(target.name,target.params);
     if (n.read) return;
-    setRows((prev) =>
-      prev ? prev.map((r) => (r.id === n.id ? { ...r, read: true } : r)) : prev
-    );
     try {
-      await NotificationApi.markRead(n.id);
+      const confirmed = await NotificationApi.markRead(n.id);
+      setRows(prev => prev?.map(row => row.id === n.id ? confirmed : row) ?? prev);
     } catch {
       load();
     }
@@ -88,7 +79,7 @@ export function NotificationsScreen() {
 
   return (
     <View style={styles.flex}>
-      <AppBar title="Updates" subtitle={mode === "merchant" ? "Requests and pickups" : "Shop replies and pickups"}
+      <AppBar dark={mode === "merchant"} title="Updates" subtitle={mode === "merchant" ? "Requests and pickups" : "Shop replies and pickups"}
         onBack={mode === "merchant" ? undefined : () => nav.navigate("Home")} />
       <ScrollView
         contentContainerStyle={[styles.content, contentWidth.column]}
@@ -112,7 +103,7 @@ export function NotificationsScreen() {
         scrollEventThrottle={200}
       >
         {failed && <EmptyState title="Couldn’t refresh updates" action={<Button label="Retry" variant="secondary" onPress={load} />} />}
-        {rows === null ? (failed ? null : <StockUpBasketLoader size="section" label="Loading updates" />) : rows.length === 0 && !failed ? (
+        {rows === null ? (failed ? null : <ContentSkeleton label="Loading updates" height={82} lines={3} />) : rows.length === 0 && !failed ? (
           <EmptyState
             title="All quiet"
             body="Updates about your lists, offers and pickups will land here."
@@ -121,9 +112,11 @@ export function NotificationsScreen() {
           rows.map((n) => {
             const tone = color.status[notificationTone(n.type)];
             return (
-              <Card key={n.id} onPress={() => markRead(n)} style={styles.row}>
+              <FadeIn key={n.id} duration={250}>
+              <Card onPress={() => markRead(n)} style={styles.row}>
                 <View style={styles.body}>
                   <View style={styles.titleRow}>
+                    <TabIcon route={n.type === "BASKET_BROADCASTED" || n.type === "OFFER_SUBMITTED" ? "Requests" : "Orders"} focused={false} color={tone.strong} />
                     <Text variant="h3" style={styles.title}>
                       {n.title}
                     </Text>
@@ -137,12 +130,13 @@ export function NotificationsScreen() {
                   </Text>
                 </View>
               </Card>
+              </FadeIn>
             );
           })
         )}
 
         {loadingMore ? (
-          <StockUpBasketLoader size="inline" label="Loading more updates" style={styles.moreLoader} />
+          <ContentSkeleton label="Loading more updates" height={72} />
         ) : null}
       </ScrollView>
     </View>

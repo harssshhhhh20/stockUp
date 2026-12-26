@@ -17,7 +17,7 @@ import { ReceiptField, ReceiptItems } from "./OrderReceipt";
 import { ReceiptPager } from "./ReceiptPager";
 import { StatusPill } from "./StatusPill";
 import { ReceiptEdge } from "./ReceiptEdge";
-import { Logo } from "./Logo";
+import { BrandLogo } from "./BrandLogo";
 import { CustomerIcon } from "./CustomerUI";
 import { freshMarket } from "../theme/customerHome";
 import { MissedPickupCard } from "./MissedPickupCard";
@@ -320,7 +320,7 @@ function ReceiptPaper({ reservation, entry, retry, confirmed = false }: { reserv
           <Rect width="100%" height="100%" fill={`url(#${id})`} />
         </Svg>
         <View style={styles.masthead}>
-          <Logo variant="lockup" size={29} />
+          <BrandLogo variant="lockup" size={29} />
         </View>
         <View style={styles.shop}>
           {confirmed && <ReceiptSuccess />}

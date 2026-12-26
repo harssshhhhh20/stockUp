@@ -2,12 +2,14 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { BroadcastRecipientSummary } from "../api/types";
 import { color, frost, spacing } from "../theme/tokens";
+import { relativeTime } from "../lib/relativeTime";
 import { LiveTimer } from "./LiveTimer";
 import { Text } from "./Text";
 
-export function MerchantRequestRow({ request, onPress }: {
+export function MerchantRequestRow({ request, onPress, showReceivedAt = false }: {
   request: BroadcastRecipientSummary;
   onPress: () => void;
+  showReceivedAt?: boolean;
 }) {
   const count = request.items.length;
   const preview = request.items.slice(0, 3).map(item => item.productName).join(" · ");
@@ -19,10 +21,11 @@ export function MerchantRequestRow({ request, onPress }: {
         <Text variant="bodySm" color={color.neutral.inkMuted} numberOfLines={2}>
           {preview}{count > 3 ? ` +${count - 3} more` : ""}
         </Text>
+        {showReceivedAt && <Text variant="caption" color={color.neutral.inkMuted}>Received {relativeTime(request.createdAt)}</Text>}
       </View>
       <View style={styles.action}>
         <LiveTimer expiresAt={request.basketExpiresAt} />
-        <Text variant="bodySm" weight="bold" color={color.brand[600]}>Reply</Text>
+        <Text variant="bodySm" weight="bold" color={color.neutral.ink}>Reply</Text>
       </View>
     </Pressable>
   );

@@ -13,46 +13,50 @@ type Props = {
   right?: React.ReactNode;
   onBack?: () => void;
   plain?: boolean;
+  dark?: boolean;
 };
 
-export function AppBar({ title, subtitle, right, onBack, plain = false }: Props) {
+export function AppBar({ title, subtitle, right, onBack, plain = false, dark = false }: Props) {
   const insets = useSafeAreaInsets();
   const opaque = useOpaqueMaterials();
 
   return (
-    <View style={[styles.wrap, plain && styles.plain, { paddingTop: insets.top + spacing.xs,
-      backgroundColor: plain ? color.neutral.background : opaque ? color.neutral.surface : frost.chrome }]}>
-      <View style={[styles.row, contentWidth.column]}>
-        {onBack ? (
-          <Pressable
-            onPress={onBack}
-            style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
-              <Path
-                d="M15 5 8 12l7 7"
-                stroke={color.brand[600]}
-                strokeWidth={2.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-            </Svg>
-          </Pressable>
-        ) : null}
-        <View style={styles.titleWrap}>
-          <Text variant="h1" accessibilityRole="header" weight="bold">{title}</Text>
-          {subtitle ? (
-            <Text variant="bodySm" color={color.neutral.inkMuted}>
-              {subtitle}
-            </Text>
+    <>
+      {dark && insets.top > 0 && <View style={{ height: insets.top, backgroundColor: color.neutral.background }} />}
+      <View style={[styles.wrap, plain && styles.plain, { paddingTop: (dark ? 0 : insets.top) + spacing.xs,
+        backgroundColor: dark ? color.neutral.ink : plain ? color.neutral.background : opaque ? color.neutral.surface : frost.chrome }]}>
+        <View style={[styles.row, contentWidth.column]}>
+          {onBack ? (
+            <Pressable
+              onPress={onBack}
+              style={({ pressed }) => [styles.back, pressed && (dark ? styles.backPressedDark : styles.backPressed)]}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
+                <Path
+                  d="M15 5 8 12l7 7"
+                  stroke={dark ? color.neutral.onBrand : color.brand[600]}
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                />
+              </Svg>
+            </Pressable>
           ) : null}
+          <View style={styles.titleWrap}>
+            <Text variant="h1" accessibilityRole="header" weight="bold" color={dark ? color.neutral.onBrand : color.neutral.ink}>{title}</Text>
+            {subtitle ? (
+              <Text variant="bodySm" color={dark ? color.neutral.onBrand : color.neutral.inkMuted}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+          {right ? <View>{right}</View> : null}
         </View>
-        {right ? <View>{right}</View> : null}
       </View>
-    </View>
+    </>
   );
 }
 
@@ -78,6 +82,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.pill,
   },
+  backPressedDark: { backgroundColor: color.brand[700] },
   backPressed: { backgroundColor: color.brand[100] },
   titleWrap: {
     flex: 1,

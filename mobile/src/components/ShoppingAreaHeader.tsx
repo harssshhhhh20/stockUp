@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, radius, spacing } from "../theme/tokens";
-import { Logo } from "./Logo";
+import { BrandLogo } from "./BrandLogo";
 import { TabIcon } from "./TabIcon";
 
 export function ShoppingAreaHeader({ onUpdates, shortcut }: {
@@ -13,7 +13,7 @@ export function ShoppingAreaHeader({ onUpdates, shortcut }: {
   return (
     <View style={[styles.shell, { paddingTop: insets.top }]}>
       <View style={styles.row}>
-        <View style={styles.brand}><Logo size={39} variant="lockup" /></View>
+        <View style={styles.brand}><BrandLogo launchTarget size={39} variant="lockup" /></View>
         <View style={styles.actions}>
           {shortcut && <Pressable accessibilityRole="button" accessibilityLabel={shortcut.label}
             onPress={shortcut.onPress} style={({ pressed }) => [styles.action, styles.shortcut, pressed && styles.pressed]}>

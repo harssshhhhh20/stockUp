@@ -15,9 +15,11 @@ type Props = {
   compact?: boolean;
   hideLabel?: boolean;
   disabled?: boolean;
+  max?: number;
+  accessibilityLabel?: string;
 };
 
-export function QuantityStepper({ value, itemNumber, inputRef, onChange, compact, hideLabel, disabled }: Props) {
+export function QuantityStepper({ value, itemNumber, inputRef, onChange, compact, hideLabel, disabled, max, accessibilityLabel }: Props) {
   const [editing, setEditing] = useState(false);
   const { fontScale } = useWindowDimensions();
   const quantity = Number(value);
@@ -25,12 +27,14 @@ export function QuantityStepper({ value, itemNumber, inputRef, onChange, compact
   const showCounter = !editing && valid && value.length <= 6;
   const whole = Number(value.split(".")[0]);
   const [ , fraction] = value.split(".");
-  const canIncrease = Number.isSafeInteger(whole + 1) && (valid || quantity === 0);
+  const canIncrease = Number.isSafeInteger(whole + 1) && (valid || quantity === 0)
+    && (max == null || quantity < max);
   const canDecrease = valid && quantity > 1 && Number.isSafeInteger(whole);
 
   function step(delta: -1 | 1) {
     if (delta === 1 ? !canIncrease : !canDecrease) return;
-    const next = String(whole + delta) + (fraction ? "." + fraction : "");
+    const candidate = String(whole + delta) + (fraction ? "." + fraction : "");
+    const next = max != null && Number(candidate) > max ? String(max) : candidate;
     selectionFeedback();
     onChange(next);
   }
@@ -42,7 +46,7 @@ export function QuantityStepper({ value, itemNumber, inputRef, onChange, compact
         <StepButton label={`Decrease item ${itemNumber} quantity`} direction={-1}
           disabled={disabled || !canDecrease} compact={compact} onPress={() => step(-1)} />
         <View style={[styles.inputWrap, compact && { width: Math.max(46, Math.min(90, (value.length + 1) * 9 * fontScale)) }]}>
-          <TextField ref={inputRef} accessibilityLabel={`Item ${itemNumber} quantity`}
+          <TextField ref={inputRef} accessibilityLabel={accessibilityLabel ?? `Item ${itemNumber} quantity`}
             value={value} keyboardType="decimal-pad"
             editable={!disabled} style={[styles.input, compact && styles.compactInput, showCounter && styles.hiddenInputText]}
             onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}

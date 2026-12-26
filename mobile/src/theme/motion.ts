@@ -3,12 +3,13 @@ import { AccessibilityInfo, Easing, LayoutAnimation, Platform } from "react-nati
 
 export const motionTokens = {
   press: 135,
-  count: 225,
+  count: 180,
   exit: 230,
   enter: 315,
   navigation: 250,
   shared: 430,
-  camera: 440,
+  camera: 350,
+  radiusChange: 300,
   print: 1500,
   printEase: Easing.bezier(0.35, 0, 0.65, 1),
   score: 820,
@@ -24,7 +25,11 @@ export const motionTokens = {
 } as const;
 
 export function useMotionEnabled() {
-  const [enabled, setEnabled] = useState(false);
+  return useMotionPreference() === true;
+}
+
+export function useMotionPreference() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
   useEffect(() => {
     if (Platform.OS === "web" && typeof window !== "undefined" && window.matchMedia) {
       const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -41,7 +46,7 @@ export function useMotionEnabled() {
     });
     AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
       if (active && !changed) setEnabled(!reduced);
-    }).catch(() => {});
+    }).catch(() => { if (active && !changed) setEnabled(false); });
     return () => {
       active = false;
       subscription.remove();
@@ -50,8 +55,8 @@ export function useMotionEnabled() {
   return enabled;
 }
 
-export function animateLayout(enabled: boolean) {
+export function animateLayout(enabled: boolean, duration: number = motionTokens.enter) {
   if (enabled && Platform.OS !== "web") {
-    LayoutAnimation.configureNext({ ...LayoutAnimation.Presets.easeInEaseOut, duration: motionTokens.enter });
+    LayoutAnimation.configureNext({ ...LayoutAnimation.Presets.easeInEaseOut, duration });
   }
 }

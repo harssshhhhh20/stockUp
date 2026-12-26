@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
 import { NavigationContainer, DefaultTheme, useNavigationContainerRef, CommonActions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -7,6 +7,7 @@ import { useAuth } from "../state/AuthContext";
 import { notificationTarget } from "./notificationTarget";
 import type { NotificationType, OrderDetail } from "../api/types";
 import { useNotificationTaps, usePushNotifications } from "../state/usePushNotifications";
+import { WelcomeScreen } from "../screens/auth/WelcomeScreen";
 import { SignInScreen } from "../screens/auth/SignInScreen";
 import { BasketsScreen } from "../screens/customer/BasketsScreen";
 import { CreateBasketScreen } from "../screens/customer/CreateBasketScreen";
@@ -23,18 +24,18 @@ import { RateOrderScreen } from "../screens/customer/RateOrderScreen";
 import { PickShopsScreen } from "../screens/customer/PickShopsScreen";
 import { StoreMenuScreen } from "../screens/customer/StoreMenuScreen";
 import { BecomeMerchantScreen } from "../screens/onboarding/BecomeMerchantScreen";
-import { ChooseRoleScreen } from "../screens/onboarding/ChooseRoleScreen";
+import { ChooseRoleScreen, WelcomeRoleScreen } from "../screens/onboarding/ChooseRoleScreen";
+import { PickupSetupScreen } from "../screens/onboarding/PickupSetupScreen";
 import { CompleteProfileScreen } from "../screens/onboarding/CompleteProfileScreen";
 import { HomeScreen } from "../screens/customer/HomeScreen";
 import { ShopsScreen } from "../screens/customer/ShopsScreen";
 import { MerchantHomeScreen } from "../screens/merchant/MerchantHomeScreen";
 import { StockUpTabBar } from "../components/StockUpTabBar";
-import { FrostedBackdrop, FrostedScreen } from "../components/FrostedScreen";
+import { FrostedScreen } from "../components/FrostedScreen";
 import { color } from "../theme/tokens";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { ReceiptOverlayHost } from "../components/ReceiptOverlay";
 import { PickupCompletionReceipts } from "../components/PickupCompletionReceipts";
-import { StockUpBasketLoader } from "../components/StockUpBasketLoader";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -52,10 +53,10 @@ const navTheme = {
 };
 
 function Tabs() {
-  const { mode, merchantProfile, store } = useAuth();
+  const { mode } = useAuth();
   const { width } = useWindowDimensions();
   const motion = useMotionEnabled();
-  const isMerchant = mode === "merchant" && !!merchantProfile && !!store;
+  const isMerchant = mode === "merchant";
   const sidebar = width >= 960;
 
   return (
@@ -92,8 +93,8 @@ function Tabs() {
   );
 }
 
-export function RootNavigator() {
-  const { booting, signedIn, onboardingStep, mode, profile } = useAuth();
+export function RootNavigator({ fontsReady = true }: { fontsReady?: boolean } = {}) {
+  const { booting, signedIn, onboardingStep, mode, profile, needsPickupSetup } = useAuth();
   const motion = useMotionEnabled();
   const navigation = useNavigationContainerRef();
   const [ready,setReady] = React.useState(false);
@@ -112,19 +113,12 @@ export function RootNavigator() {
   // Register for push once signed in; failures are silent by design.
   usePushNotifications(signedIn);
 
-  if (booting) {
-    return (
-      <View style={styles.boot}>
-        <FrostedBackdrop />
-        <StockUpBasketLoader />
-      </View>
-    );
-  }
+  if (booting || !fontsReady) return null;
 
   return (
     <NavigationContainer ref={navigation} onReady={()=>setReady(true)} theme={navTheme}>
       <ReceiptOverlayHost key={profile?.id ?? "signed-out"}>
-      <PickupCompletionReceipts account={ready && signedIn && onboardingStep === "done" && mode !== "merchant" ? profile?.id : undefined}
+      <PickupCompletionReceipts account={ready && signedIn && onboardingStep === "done" && !needsPickupSetup && mode !== "merchant" ? profile?.id : undefined}
         onRate={rateReceipt}>
       <Stack.Navigator screenLayout={({ children }) => (
         <FrostedScreen>{children}</FrostedScreen>
@@ -135,13 +129,21 @@ export function RootNavigator() {
         animationTypeForReplace: "push",
       }}>
         {!signedIn ? (
-          <Stack.Screen name="SignIn" component={SignInScreen} />
+          <>
+            <Stack.Screen name="Welcome" component={WelcomeScreen} />
+            <Stack.Screen name="WelcomeRole" component={WelcomeRoleScreen}
+              options={{ animation: motion ? "slide_from_right" : "none", animationDuration: 260 }} />
+            <Stack.Screen name="SignIn" component={SignInScreen}
+              options={{ animation: motion ? "slide_from_right" : "none", animationDuration: 260 }} />
+          </>
         ) : onboardingStep === "choose-role" ? (
           <Stack.Screen name="ChooseRole" component={ChooseRoleScreen} />
         ) : onboardingStep === "complete-profile" ? (
           <Stack.Screen name="CompleteProfile" component={CompleteProfileScreen} />
         ) : onboardingStep === "setup-shop" ? (
           <Stack.Screen name="SetupShop" component={BecomeMerchantScreen} />
+        ) : needsPickupSetup && mode !== "merchant" ? (
+          <Stack.Screen name="PickupSetup" component={PickupSetupScreen} />
         ) : (
           <>
             <Stack.Screen name="Tabs" component={Tabs} />
@@ -165,11 +167,3 @@ export function RootNavigator() {
     </NavigationContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  boot: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

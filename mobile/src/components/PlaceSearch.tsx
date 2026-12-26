@@ -1,30 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { api } from "../api/client";
 import { readableAddress } from "../lib/placeAddress";
 import type { Place } from "../state/ShoppingArea";
 import { freshMarket } from "../theme/customerHome";
-import { motionTokens, useMotionEnabled } from "../theme/motion";
+import { ContentSkeleton } from "./ContentSkeleton";
+import { FadeIn } from "./Motion";
 import { color, font, radius, spacing } from "../theme/tokens";
 import { CustomerIcon } from "./CustomerUI";
 import { Text } from "./Text";
 
 export function AddressSkeleton({ label, count = 1 }: { label: string; count?: number }) {
-  const motion = useMotionEnabled();
-  const opacity = useRef(new Animated.Value(0.7)).current;
-  useEffect(() => {
-    if (!motion) return;
-    const fade = (toValue: number) => Animated.timing(opacity, { toValue, duration: 850,
-      useNativeDriver: motionTokens.native, easing: motionTokens.ease, isInteraction: false });
-    const animation = Animated.loop(Animated.sequence([fade(1), fade(0.55)]));
-    animation.start();
-    return () => { animation.stop(); opacity.setValue(0.7); };
-  }, [motion, opacity]);
-  return <Animated.View accessibilityRole="progressbar" accessibilityLabel={label} style={[styles.skeletons, { opacity }]}>
-    {Array.from({ length: count }, (_, index) => <View key={index} style={styles.skeletonRow}>
-      <View style={styles.skeletonLead} /><View style={styles.skeletonShort} />
-    </View>)}
-  </Animated.View>;
+  return <View style={styles.skeletons}>
+    {Array.from({ length: count }, (_, index) => <ContentSkeleton key={index} label={label} height={56} />)}
+  </View>;
 }
 
 export function PlaceIconButton({ icon, label, onPress, disabled, selected, danger }: {
@@ -145,7 +134,7 @@ export function PlaceSearch({ history, saved, onPick, onExpand, enabled = true }
         {result?.length === 0 && <Text accessibilityLiveRegion="polite" variant="bodySm">No matches. Try a nearby landmark or postcode.</Text>}
         {(result ?? localMatches).map(place => {
           const { primary, supporting } = addressLines(place.address);
-          return <Pressable key={`${place.address}:${place.latitude}:${place.longitude}:${place.label ?? ""}`} accessibilityRole="button"
+          return <FadeIn key={`${place.address}:${place.latitude}:${place.longitude}:${place.label ?? ""}`} duration={180}><Pressable accessibilityRole="button"
             accessibilityLabel={[place.label, place.address].filter(Boolean).join(", ")}
             style={styles.resultRow} onPress={() => { dismiss(); onPick(place); }}>
             <CustomerIcon name="pin" />
@@ -155,7 +144,7 @@ export function PlaceSearch({ history, saved, onPick, onExpand, enabled = true }
                 <Highlight value={place.label ? place.address : supporting} query={query} />
               </Text>}
             </View>
-          </Pressable>;
+          </Pressable></FadeIn>;
         })}
         {result === null && recent.length > 0 && <>
           <View style={styles.recentHeader}>
@@ -198,7 +187,4 @@ const styles = StyleSheet.create({
   searchSubmit: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs,
     backgroundColor: freshMarket.tint, borderRadius: radius.md, paddingHorizontal: spacing.xs },
   skeletons: { gap: spacing.xs },
-  skeletonRow: { gap: spacing.xxs, paddingVertical: spacing.xxs },
-  skeletonLead: { width: "62%", height: 14, backgroundColor: freshMarket.tint, borderRadius: 5 },
-  skeletonShort: { width: "83%", height: 11, backgroundColor: freshMarket.tint, borderRadius: 5 },
 });

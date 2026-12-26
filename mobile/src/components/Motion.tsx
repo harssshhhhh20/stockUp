@@ -2,9 +2,11 @@ import React, { useEffect, useRef } from "react";
 import { Animated, Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 
-export function FadeIn({ children, index = 0, from = 4, style }: React.PropsWithChildren<{
+export function FadeIn({ children, index = 0, from = 4, duration = motionTokens.enter, fromScale = 1, style }: React.PropsWithChildren<{
   index?: number;
   from?: number;
+  duration?: number;
+  fromScale?: number;
   style?: StyleProp<ViewStyle>;
 }>) {
   const enabled = useMotionEnabled();
@@ -22,19 +24,20 @@ export function FadeIn({ children, index = 0, from = 4, style }: React.PropsWith
     const animation = Animated.timing(progress, {
       toValue: 1,
       delay: Math.min(index, 3) * motionTokens.stagger,
-      duration: motionTokens.enter,
+      duration,
       easing: motionTokens.ease,
       useNativeDriver: motionTokens.native,
       isInteraction: false,
     });
     animation.start();
     return () => animation.stop();
-  }, [enabled, index, progress]);
+  }, [duration, enabled, index, progress]);
 
   return (
     <Animated.View style={[style, enabled && {
       opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }),
-      transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }],
+      transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) },
+        { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [fromScale, 1] }) }],
     }]}>
       {children}
     </Animated.View>

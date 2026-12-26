@@ -57,7 +57,7 @@ export function usePickupRadiusMotion(meters: number, motion: boolean, onUpdate:
   }, [value]);
   useEffect(() => {
     if (!motion) { value.setValue(meters); return; }
-    const animation = Animated.timing(value, { toValue: meters, duration: motionTokens.camera,
+    const animation = Animated.timing(value, { toValue: meters, duration: motionTokens.radiusChange,
       easing: motionTokens.ease, useNativeDriver: false, isInteraction: false });
     animation.start();
     return () => animation.stop();

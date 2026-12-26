@@ -31,9 +31,9 @@ export const homeColor = {
 } as const;
 
 export const homeFont = {
-  body: "Inter_400Regular",
-  semibold: "Inter_600SemiBold",
-  bold: "Inter_700Bold",
-  emphasis: "Inter_600SemiBold",
-  display: "Inter_700Bold",
+  body: "Manrope_400Regular",
+  semibold: "Manrope_600SemiBold",
+  bold: "Manrope_700Bold",
+  emphasis: "Manrope_600SemiBold",
+  display: "Manrope_700Bold",
 } as const;

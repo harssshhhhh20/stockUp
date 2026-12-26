@@ -1,4 +1,7 @@
-import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
+import { ContentSkeleton } from "../../components/ContentSkeleton";
+import { FadeIn } from "../../components/Motion";
+import { QuantityStepper } from "../../components/QuantityStepper";
+import { animateLayout, useMotionEnabled } from "../../theme/motion";
 import { selectionFeedback } from "../../lib/interactionFeedback";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -32,6 +35,7 @@ export function RespondToRequestScreen() {
   const route = useRoute<any>();
   const { recipientId } = route.params as { recipientId: string };
   const toast = useToast();
+  const motion = useMotionEnabled();
   const insets = useSafeAreaInsets();
   const [request, setRequest] = useState<BroadcastRecipientSummary | null>(null);
   const [quote, setQuote] = useState("");
@@ -107,7 +111,7 @@ export function RespondToRequestScreen() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.screen}>
-      <AppBar title="Reply to request" onBack={() => nav.goBack()} />
+      <AppBar dark title="Reply to request" subtitle={`Request ${recipientId.slice(0, 8)}`} onBack={() => nav.goBack()} />
       {request && (
         <View style={[contentWidth.column, styles.summary]}>
           <View style={styles.summaryCopy}>
@@ -119,8 +123,8 @@ export function RespondToRequestScreen() {
       )}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[contentWidth.column, styles.content]}>
         {!request && (error ? <EmptyState title={error} action={<Button label="Retry" onPress={load} />} />
-          : <StockUpBasketLoader size="section" label="Loading request" />)}
-        {request?.items.map(item => {
+          : <ContentSkeleton label="Loading request" lines={4} height={142} />)}
+        {request?.items.map((item, index) => {
           const answer = answers[item.basketItemId];
           return (
             <View key={item.basketItemId} style={styles.item}>
@@ -138,7 +142,7 @@ export function RespondToRequestScreen() {
                     accessibilityLabel={`${choice.label}, ${item.productName}`}
                     accessibilityState={{ selected, disabled: closed || submitting }} disabled={closed || submitting}
                     onPress={() => {
-                      if (!selected) selectionFeedback();
+                      if (!selected) { selectionFeedback(); animateLayout(motion, 220); }
                       setAnswers(previous => ({
                         ...previous,
                         [item.basketItemId]: { ...previous[item.basketItemId], status: choice.key },
@@ -151,16 +155,17 @@ export function RespondToRequestScreen() {
                 })}
               </View>
               {answer?.status === "PARTIAL" && (
-                <TextField label={`Available quantity (${unitLabel(item.unit)})`}
-                  accessibilityLabel={`Available quantity for ${item.productName}`}
-                  placeholder="0" value={answer.availableQuantity ?? ""}
-                  editable={!closed && !submitting} keyboardType="decimal-pad"
-                  error={answer.availableQuantity && !(Number(answer.availableQuantity) > 0 && Number(answer.availableQuantity) <= item.quantity)
-                    ? `Enter a quantity above zero and up to ${item.quantity}.` : undefined}
-                  onChangeText={input => setAnswers(previous => ({
-                    ...previous,
-                    [item.basketItemId]: { status: "PARTIAL", availableQuantity: input.replace(/[^0-9.]/g, "") },
-                  }))} />
+                <FadeIn duration={220} style={styles.partial}>
+                  <Text variant="bodySm">Available quantity ({unitLabel(item.unit)})</Text>
+                  <QuantityStepper value={answer.availableQuantity ?? ""} itemNumber={index + 1} hideLabel compact
+                    accessibilityLabel={`Available quantity for ${item.productName}`} max={item.quantity}
+                    disabled={closed || submitting} onChange={input => setAnswers(previous => ({
+                      ...previous,
+                      [item.basketItemId]: { status: "PARTIAL", availableQuantity: input.replace(/[^0-9.]/g, "") },
+                    }))} />
+                  {!!answer.availableQuantity && !(Number(answer.availableQuantity) > 0 && Number(answer.availableQuantity) <= item.quantity) &&
+                    <Text variant="bodySm" color={color.status.urgent.strong}>Enter a quantity above zero and up to {item.quantity}.</Text>}
+                </FadeIn>
               )}
             </View>
           );
@@ -177,7 +182,7 @@ export function RespondToRequestScreen() {
           <Text variant="bodySm" color={color.neutral.inkMuted}>
             {closed ? "This request is closed." : `${answered} of ${request.items.length} answered`}
           </Text>
-          {!closed && <Button label="Send reply" onPress={submit} loading={submitting} disabled={!valid} />}
+          {!closed && <Button label="Submit response" variant="basket" onPress={submit} loading={submitting} disabled={!valid} />}
         </View>
       </View>}
     </KeyboardAvoidingView>
@@ -189,7 +194,8 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.xs, paddingBottom: spacing.xl },
   summary: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.xs, padding: spacing.md },
   summaryCopy: { flexGrow: 1, flexShrink: 1, minWidth: 132, gap: spacing.xxs },
-  item: { gap: spacing.xs, padding: spacing.sm, backgroundColor: frost.header, borderBottomWidth: 1, borderBottomColor: color.neutral.border },
+  item: { gap: spacing.xs, padding: spacing.sm, backgroundColor: frost.header, borderRadius: radius.lg, borderWidth: 1, borderColor: color.neutral.border },
+  partial: { gap: spacing.xxs },
   itemHeading: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.xs },
   itemName: { flex: 1, minWidth: 0 },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xxs },

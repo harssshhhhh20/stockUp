@@ -1,10 +1,12 @@
 import { FadeIn } from "../../components/Motion";
-import { Logo } from "../../components/Logo";
+import { BrandLogo } from "../../components/BrandLogo";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated, Keyboard, KeyboardAvoidingView,
   Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
 } from "react-native";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import { CustomerIcon } from "../../components/CustomerUI";
 import { Screen } from "../../components/Screen";
 import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
@@ -19,10 +21,14 @@ import { ApiError } from "../../api/client";
 const RESEND_DELAY_MS = 60_000;
 
 export function SignInScreen() {
+  const nav = useNavigation();
+  const { params } = useRoute();
+  const { preferredRole } = (params ?? {}) as { preferredRole?: "customer" | "merchant" };
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [pending, setPending] = useState<"send" | "verify" | null>(null);
+  const [verified, setVerified] = useState(false);
   const [slowRequest, setSlowRequest] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -142,8 +148,9 @@ export function SignInScreen() {
     setError(null);
     setNotice(null);
     try {
-      await signIn(address, otp);
+      await signIn(address, otp, preferredRole, () => setVerified(true));
     } catch (e) {
+      setVerified(false);
       if (e instanceof ApiError && e.status === 429) {
         setError("Too many attempts. Wait a moment before trying again.");
       } else if (e instanceof ApiError && [400, 401].includes(e.status)) {
@@ -171,7 +178,11 @@ export function SignInScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
           <View style={[styles.column, styles.brandBar, compact && styles.narrowColumn]}>
-            <Logo size={37} variant="lockup" />
+            <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={!!pending}
+              onPress={() => codeStep ? changeEmail() : nav.goBack()} style={styles.back}>
+              <CustomerIcon name="back" />
+            </Pressable>
+            <BrandLogo size={37} variant="lockup" />
           </View>
 
           <View style={styles.masthead}>
@@ -181,7 +192,7 @@ export function SignInScreen() {
             ]}>
               <Text variant="hero" accessibilityRole="header" color={color.neutral.ink}
                 style={[styles.title, (compact || keyboardOpen) && styles.titleCompact]}>
-                {codeStep ? "Check your email" : "Sign in to StockUp"}
+                {codeStep ? "Check your email" : "Sign in with email"}
               </Text>
               <Text color={color.neutral.ink}>
                 {codeStep ? "Enter the 6-digit code from your email." : "Use your email to get a one-time sign-in code."}
@@ -223,7 +234,7 @@ export function SignInScreen() {
                   onSubmitEditing={sendOtp}
                 />
                 <Button label="Send code" variant="basket" onPress={sendOtp}
-                  loading={pending === "send"} disabled={!emailValid} />
+                  compactLoading loading={pending === "send"} disabled={!emailValid} />
               </>
             ) : (
               <>
@@ -242,14 +253,19 @@ export function SignInScreen() {
                   <OtpInput autoFocus value={otp} onChange={(value) => {
                     setOtp(value);
                     if (value) setError(null);
-                  }} editable={!pending} onSubmit={verify} />
+                  }} editable={!pending} onSubmit={verify} invalid={!!error} />
                 </View>
                 {error || notice ? (
                   <Text variant="bodySm" accessibilityLiveRegion="polite"
                     color={error ? color.status.urgent.strong : color.brand[700]}>{error ?? notice}</Text>
                 ) : null}
-                <Button label="Verify & continue" variant="basket" onPress={verify}
-                  loading={pending === "verify"} disabled={otp.length !== 6 || pending === "send"} />
+                {verified ? <FadeIn from={0} fromScale={0.92} duration={350}>
+                  <View style={styles.verified} accessibilityLiveRegion="polite">
+                    <CustomerIcon name="check" tint={color.status.positive.strong} />
+                    <Text color={color.status.positive.strong} weight="semibold">Email verified</Text>
+                  </View>
+                </FadeIn> : <Button label="Verify & continue" variant="basket" onPress={verify}
+                  compactLoading loading={pending === "verify"} disabled={otp.length !== 6 || pending === "send"} />}
                 <View style={styles.recovery}>
                   <Text weight="bold">Didn’t get the code?</Text>
                   <Text variant="bodySm" color={color.neutral.inkMuted}>It can take a few minutes. Check your spam folder too.</Text>
@@ -282,6 +298,9 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   column: { width: "100%", maxWidth: 460, alignSelf: "center", paddingHorizontal: spacing.xl },
   narrowColumn: { paddingHorizontal: spacing.md },
+  back: { width: 44, height: 44, justifyContent: "center", alignItems: "center" },
+  verified: { minHeight: 50, flexDirection: "row", gap: spacing.xs, alignItems: "center",
+    justifyContent: "center", backgroundColor: color.status.positive.soft, borderRadius: 16 },
   brandBar: { minHeight: 66, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingVertical: spacing.xs },
   masthead: { backgroundColor: color.brand[100], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: frost.edge },
   mastheadInner: { paddingTop: spacing.xxl, paddingBottom: spacing.lg, gap: spacing.xs },

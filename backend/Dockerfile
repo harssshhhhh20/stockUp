@@ -41,7 +41,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /build/target/backend-*.jar /app/backend.jar
 COPY backend/start.sh /app/start.sh
-COPY admin/index.html admin/console.js /app/public/admin/
+COPY admin/index.html admin/console.js admin/stockup.png /app/public/admin/
 USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["sh", "/app/start.sh"]

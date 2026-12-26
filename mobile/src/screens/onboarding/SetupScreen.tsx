@@ -2,11 +2,11 @@ import React, { useEffect, useRef } from "react";
 import {
   Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View,
 } from "react-native";
-import { Logo } from "../../components/Logo";
+import { BrandLogo } from "../../components/BrandLogo";
 import { Screen } from "../../components/Screen";
 import { Text } from "../../components/Text";
 import { motionTokens, useMotionEnabled } from "../../theme/motion";
-import { color, frost, font, spacing } from "../../theme/tokens";
+import { color, frost, spacing } from "../../theme/tokens";
 
 type Props = {
   title: string;
@@ -45,7 +45,7 @@ export function SetupScreen({ title, description, steps, current, onBack, childr
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView key={current} keyboardShouldPersistTaps="handled">
           <View style={[styles.column, styles.brandBar]}>
-            <View style={styles.brand}><Logo size={36} /><Text style={styles.wordmark} color={color.brand[700]}>StockUp</Text></View>
+            <BrandLogo launchTarget size={36} variant="lockup" />
             {onBack && <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
               <Text variant="bodySm" weight="bold" color={color.brand[700]}>Back</Text>
             </Pressable>}
@@ -85,8 +85,6 @@ const styles = StyleSheet.create({
     minHeight: 54, flexDirection: "row", justifyContent: "space-between",
     alignItems: "center", paddingVertical: spacing.xxs,
   },
-  brand: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  wordmark: { fontFamily: font.display.extrabold, fontSize: 23, lineHeight: 30, letterSpacing: -0.7 },
   back: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.xs },
   masthead: { backgroundColor: color.brand[100], borderBottomWidth: 1, borderBottomColor: frost.edge },
   heading: { paddingVertical: spacing.lg, gap: spacing.xs },

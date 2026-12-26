@@ -19,6 +19,7 @@ import { Text } from "./Text";
 import { TextField } from "./TextField";
 
 type Props = {
+  start?: "current" | "search";
   places: Places;
   loading: boolean;
   historyKey: string;
@@ -66,7 +67,7 @@ function useHistory(key: string): SearchHistory {
   };
 }
 
-export function AreaSheet({ places, loading, historyKey, close, select, save, remove, requestDevice }: Props) {
+export function AreaSheet({ start, places, loading, historyKey, close, select, save, remove, requestDevice }: Props) {
   const history = useHistory(historyKey);
   const [camera, setCamera] = useState<{ target: Place | null } | null>(null);
   const [editing, setEditing] = useState<{ place: Place; previous?: Place } | null>(null);
@@ -121,6 +122,14 @@ export function AreaSheet({ places, loading, historyKey, close, select, save, re
       if (id === action.current) setLocating(false);
     }
   }
+
+  const startedWithLocation = useRef(false);
+  useEffect(() => {
+    if (start === "current" && !startedWithLocation.current) {
+      startedWithLocation.current = true;
+      void locate();
+    }
+  }, [start]);
 
   async function write(operation: () => Promise<void>, onSuccess?: () => void) {
     if (saving.current || loading) return;
@@ -205,7 +214,7 @@ export function AreaSheet({ places, loading, historyKey, close, select, save, re
     <Button label="Delete place" variant="danger" loading={busy} onPress={() => void write(() => remove(deleting), () => setDeleting(null))} />
   </ShopperSheet>;
 
-  return <ShopperSheet title="Pickup area" closeIcon onClose={() => { if (!busy) close(); }}>
+  return <ShopperSheet title="Choose pickup area" closeIcon onClose={() => { if (!busy) close(); }}>
     <PlaceSearch history={history} saved={places.saved} onPick={place => place.source === "search" || !place.address ? showMap(place) : choose(place)}
       enabled={!busy && !loading} />
     <View style={styles.quickActions}>
@@ -262,6 +271,43 @@ export function AreaSheet({ places, loading, historyKey, close, select, save, re
         })}
     </View>
   </ShopperSheet>;
+}
+
+export function ShopLocationPicker({ initial, historyKey, onBack, onConfirm, requestDevice }: {
+  initial: Place | null;
+  historyKey: string;
+  onBack: () => void;
+  onConfirm: (place: Place) => void;
+  requestDevice: () => Promise<DeviceLocation>;
+}) {
+  const history = useHistory(historyKey);
+  const [locating, setLocating] = useState(false);
+  const [error, setError] = useState("");
+  const request = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  async function locate(callback: (place: Place) => void) {
+    if (request.current) return;
+    request.current = true;
+    setLocating(true);
+    setError("");
+    try {
+      const result = await requestDevice();
+      if (!mounted.current) return;
+      if ("issue" in result) setError(deviceError[result.issue]);
+      else callback({ ...result.coords, address: "", source: "gps" });
+    } catch {
+      if (mounted.current) setError(deviceError.unavailable);
+    } finally {
+      request.current = false;
+      if (mounted.current) setLocating(false);
+    }
+  }
+  return <PickupMapScreen initial={initial} history={history} saved={[]} locating={locating} busy={false}
+    error={error} confirmLabel="Confirm shop location" onBack={onBack} onLocate={locate} onConfirm={onConfirm} />;
 }
 
 function PickupMapScreen({ initial, history, saved, locating, busy, error, confirmLabel, onBack, onLocate, onConfirm }: {

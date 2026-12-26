@@ -100,13 +100,22 @@ export function ShopperSheet({ title, onClose, children, closeIcon, footer }: Re
 export function ShopFilterSheet({ value, onChange, onClose, showSearch = true, onRefresh }: {
   value: DiscoveryFilters; onChange: (filters: DiscoveryFilters) => void; onClose: () => void; showSearch?: boolean; onRefresh?: () => void;
 }) {
-  return <ShopperSheet title="Filters" onClose={() => { Keyboard.dismiss(); onClose(); }}>
-    {showSearch && <TextField label="Shop name" placeholder="Search shops by name" value={value.query}
-      onChangeText={query => onChange({ ...value, query })} returnKeyType="search" autoCorrect={false} />}
-    <FilterOptions label="Availability" options={availability} selected={value.availability} onSelect={choice => onChange({ ...value, availability: choice })} />
-    <FilterOptions label="Sort by" options={sort} selected={value.sort} onSelect={choice => onChange({ ...value, sort: choice })} />
-    {onRefresh && <Button label="Refresh nearby shops" variant="secondary" onPress={onRefresh} />}
-    <Button label="Clear filters" variant="ghost" onPress={() => onChange(showSearch ? defaultShopFilters : { ...defaultShopFilters, query: value.query })} />
+  const [draft, setDraft] = useState(value);
+  const close = () => { Keyboard.dismiss(); onClose(); };
+  return <ShopperSheet title="Filters" closeIcon onClose={close} footer={
+    <View style={styles.filterActions}>
+      <Button label="Clear filters" variant="secondary" onPress={() =>
+        setDraft(showSearch ? defaultShopFilters : { ...defaultShopFilters, query: draft.query })} />
+      <Button label="Apply filters" variant="basket" onPress={() => { onChange(draft); close(); }} />
+    </View>
+  }>
+    {showSearch && <TextField label="Shop name" placeholder="Search shops by name" value={draft.query}
+      onChangeText={query => setDraft(previous => ({ ...previous, query }))} returnKeyType="search" autoCorrect={false} />}
+    <FilterOptions label="Availability" options={availability} selected={draft.availability}
+      onSelect={choice => setDraft(previous => ({ ...previous, availability: choice }))} />
+    <FilterOptions label="Sort by" options={sort} selected={draft.sort}
+      onSelect={choice => setDraft(previous => ({ ...previous, sort: choice }))} />
+    {onRefresh && <Button label="Refresh nearby shops" variant="ghost" onPress={onRefresh} />}
   </ShopperSheet>;
 }
 
@@ -117,7 +126,7 @@ function FilterOptions<T extends string>({ label, options, selected, onSelect }:
     <Text variant="bodySm" weight="bold">{label}</Text>
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.options}>
       {options.map(option => <Pressable key={option.value} accessibilityRole="radio"
-        accessibilityState={{ checked: selected === option.value }} onPress={() => onSelect(option.value)}
+        accessibilityState={{ checked: selected === option.value }} aria-checked={selected === option.value} onPress={() => onSelect(option.value)}
         style={[styles.toggle, selected === option.value && styles.selected]}>
         <Text variant="bodySm" weight="semibold">{option.label}</Text>
       </Pressable>)}
@@ -141,6 +150,7 @@ const styles = StyleSheet.create({
   sheetBody: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.md },
   sheetFooter: { flexShrink: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.xxs, paddingBottom: spacing.md },
   scroll: { flexGrow: 0, flexShrink: 1 },
+  filterActions: { gap: spacing.xs },
   group: { gap: spacing.xs },
   options: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
 });

@@ -1,6 +1,8 @@
-import React, { useId, useState } from "react";
-import { Platform, StyleSheet, TextInput, TextInputProps, View } from "react-native";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Animated, Platform, StyleSheet, TextInput, TextInputProps, View } from "react-native";
 import { color, font, radius, spacing } from "../theme/tokens";
+import { motionTokens, useMotionEnabled } from "../theme/motion";
+import { FadeIn } from "./Motion";
 import { Text } from "./Text";
 
 type Props = TextInputProps & {
@@ -12,6 +14,15 @@ type Props = TextInputProps & {
 export function TextField({ label, error, style, onFocus, onBlur, ref, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
   const errorId = useId();
+  const motion = useMotionEnabled();
+  const focus = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!motion) { focus.setValue(focused ? 1 : 0); return; }
+    const animation = Animated.timing(focus, { toValue: focused ? 1 : 0, duration: 180,
+      useNativeDriver: motionTokens.native, isInteraction: false });
+    animation.start();
+    return () => animation.stop();
+  }, [focus, focused, motion]);
   const webError = error && Platform.OS === "web"
     ? { "aria-invalid": true as const, "aria-describedby": errorId }
     : undefined;
@@ -23,6 +34,7 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, ...rest }
           {label}
         </Text>
       ) : null}
+      <View>
       <TextInput
         ref={ref}
         accessibilityLabel={label}
@@ -30,7 +42,6 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, ...rest }
         selectionColor={color.brand[500]}
         style={[
           styles.input,
-          focused && styles.inputFocused,
           error && styles.inputError,
           style,
         ]}
@@ -45,11 +56,13 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, ...rest }
         {...webError}
         {...rest}
       />
+      {!error && <Animated.View pointerEvents="none" style={[styles.focusRing, { opacity: focus }]} />}
+      </View>
       {error ? (
-        <Text nativeID={errorId} variant="bodySm" color={color.status.urgent.strong}
+        <FadeIn from={3} duration={180}><Text nativeID={errorId} variant="bodySm" color={color.status.urgent.strong}
           accessibilityLiveRegion="polite" role={Platform.OS === "web" ? "alert" : undefined}>
           {error}
-        </Text>
+        </Text></FadeIn>
       ) : null}
     </View>
   );
@@ -71,9 +84,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: color.neutral.ink,
   },
-  inputFocused: {
-    borderColor: color.brand[500],
-  },
+  focusRing: { ...StyleSheet.absoluteFill, borderWidth: 2, borderRadius: radius.md, borderColor: color.brand[300] },
   inputError: {
     borderColor: color.status.urgent.base,
   },

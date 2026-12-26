@@ -12,6 +12,7 @@ backend/.mvn/*
 admin/*
 !admin/index.html
 !admin/console.js
+!admin/stockup.png
 **/.env
 **/.env.*
 **/.DS_Store

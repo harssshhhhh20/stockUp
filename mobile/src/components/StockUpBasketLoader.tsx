@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
-import { Logo } from "./Logo";
+import { BrandLogo } from "./BrandLogo";
 import { color, spacing } from "../theme/tokens";
 
 const groceries = [
@@ -13,7 +13,7 @@ const groceries = [
 
 const artworkWidth = { screen: 150, section: 96, inline: 42 };
 
-export function StockUpBasketLoader({ label = "Loading StockUp", size = "screen", tint, style }: {
+export function StockUpBasketLoader({ label = "Loading StockUp", size = "screen", style }: {
   label?: string;
   size?: keyof typeof artworkWidth;
   tint?: string;
@@ -44,9 +44,6 @@ export function StockUpBasketLoader({ label = "Loading StockUp", size = "screen"
           transform: [{ translateY: phase.interpolate({ inputRange: [0, 0.32, 0.39, 0.46, 0.52, 0.60, 0.68, 0.84, 1],
             outputRange: [0, scale, 0, scale, 0, scale, 0, 0, 0] }) }],
         }]}>
-          <Svg style={[styles.basket, { top: 29 * scale, left: 23 * scale }]} width={104 * scale} height={76 * scale} viewBox="0 0 104 76">
-            <Path d="M26 34 40 10Q52 1 64 10l14 24" stroke={tint ?? color.brand[600]} strokeWidth={4} fill="none" />
-          </Svg>
           {groceries.map(({ left, art }, index) => {
             const start = index * 0.13;
             const emerge = [start, start + 0.12, start + 0.33, 0.85, 1];
@@ -57,15 +54,14 @@ export function StockUpBasketLoader({ label = "Loading StockUp", size = "screen"
               <Svg width={46 * scale} height={52 * scale} viewBox="0 0 46 52" stroke={color.brand[700]} strokeWidth={1.6} strokeLinejoin="round">{art}</Svg>
             </Animated.View>;
           })}
-          <Svg style={[styles.basket, { top: 29 * scale, left: 23 * scale }]} width={104 * scale} height={76 * scale} viewBox="0 0 104 76">
-            <Path d="M8 36h88l-9 30a6 6 0 0 1-6 4H23a6 6 0 0 1-6-4z" fill={tint ?? color.brand[500]} />
-            <Path d="M7 36h90 M34 48l3 11 M52 48v11 M70 48l-3 11" stroke={tint ? color.brand[700] : "#E5F4EE"} strokeWidth={3} strokeLinecap="round" />
-          </Svg>
+          <View style={[styles.basket, { left: 33 * scale, top: 26 * scale }]}>
+            <BrandLogo size={84 * scale} />
+          </View>
         </Animated.View>
       </View>
       {size === "screen" && (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Logo variant="word" size={28} />
+          <BrandLogo variant="word" size={28} />
         </View>
       )}
     </View>

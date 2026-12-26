@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>StockUp Admin</title>
+<link rel="icon" type="image/png" href="/admin/stockup.png" />
 <style>
   :root {
     color-scheme:light dark;
@@ -32,7 +33,7 @@
   header{display:flex;align-items:center;justify-content:space-between;
          padding-bottom:18px;border-bottom:1px solid var(--rule);margin-bottom:24px;gap:16px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:9px}
-  .mark{width:32px;height:36px;display:grid;place-items:center;flex:none;color:var(--brand)}
+  .mark{width:36px;height:36px;object-fit:contain;flex:none}
   .who{font-size:.875rem;color:var(--ink-low);overflow-wrap:anywhere}
 
   .tabs{display:flex;gap:4px;margin-bottom:20px;flex-wrap:wrap;padding:0 0 12px;border-bottom:1px solid var(--rule)}
@@ -148,7 +149,7 @@
 <div class="wrap">
 
   <header>
-    <div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-4.8-6-10a6 6 0 1 1 12 0c0 5.2-6 10-6 10Zm-2.5-9h5m-4-2h3"/></svg></span><h1>StockUp Admin</h1></div>
+    <div class="brand"><img class="mark" src="/admin/stockup.png" alt="" /><h1>StockUp Admin</h1></div>
     <div class="row" style="align-items:center">
       <span class="who" id="who"></span>
       <button class="ghost hidden" id="signout">Sign out</button>
