@@ -10,9 +10,10 @@ import { Text } from "../../components/Text";
 import { color, radius, spacing } from "../../theme/tokens";
 import { motionTokens, useMotionEnabled } from "../../theme/motion";
 
-export function WelcomeScreen() {
+export function WelcomeScreen({ onPresented }: { onPresented: () => void }) {
   const nav = useNavigation<any>();
   const { active: launching } = useBrandLaunch();
+  useEffect(() => { if (!launching) onPresented(); }, [launching, onPresented]);
   const enabled = useMotionEnabled();
   const progress = useRef(new Animated.Value(1)).current;
   useEffect(() => {

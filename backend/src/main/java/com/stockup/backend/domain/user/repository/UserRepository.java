@@ -5,6 +5,7 @@ import com.stockup.backend.domain.user.entity.enums.Role;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 
 import jakarta.persistence.LockModeType;
@@ -50,6 +51,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     @EntityGraph(attributePaths = "roles")
     Optional<User> findByEmail(String email);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO users (id, email, account_status, created_at, updated_at)
+            VALUES (:id, :email, 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON CONFLICT DO NOTHING
+            """, nativeQuery = true)
+    int insertVerifiedAccount(@Param("id") UUID id, @Param("email") String email);
 
     Optional<User> findByEmailIgnoreCase(String email);
 

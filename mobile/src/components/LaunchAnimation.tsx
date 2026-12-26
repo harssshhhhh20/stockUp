@@ -10,6 +10,15 @@ const layers = {
   right: require("../../assets/brand/launch-right.png"),
   bag: require("../../assets/brand/launch-bag.png"),
 };
+const discDuration = 180;
+const handshakeDuration = 500;
+const bagDuration = 150;
+const settleDuration = 150;
+const introDuration = discDuration + handshakeDuration + bagDuration + settleDuration;
+const discEnd = discDuration / introDuration;
+const handshakeEnd = (discDuration + handshakeDuration) / introDuration;
+const bagEnd = (introDuration - settleDuration) / introDuration;
+const settlePeak = (introDuration - 65) / introDuration;
 type Bounds = { x: number; y: number; width: number; height: number };
 type Anchor = React.ComponentRef<typeof View>;
 const LaunchContext = createContext({
@@ -54,7 +63,7 @@ export function LaunchAnimation({ ready, children }: React.PropsWithChildren<{ r
     if (motion == null) return;
     if (!motion) { stage.setValue(1); setIntroDone(true); return; }
     const intro = Animated.timing(stage, {
-      toValue: 1, duration: 700, easing: Easing.linear, useNativeDriver: motionTokens.native, isInteraction: false,
+      toValue: 1, duration: introDuration, easing: Easing.linear, useNativeDriver: motionTokens.native, isInteraction: false,
     });
     intro.start(result => { if (result.finished) setIntroDone(true); });
     return () => intro.stop();
@@ -107,7 +116,7 @@ export function LaunchAnimation({ ready, children }: React.PropsWithChildren<{ r
   const cy = layout.height / 2;
   const x = destination ? destination.x + destination.width / 2 - cx : 0;
   const y = destination ? destination.y + destination.height / 2 - cy : 0;
-  const finishedLogo = stage.interpolate({ inputRange: [0, 0.77, 0.86, 1], outputRange: [0, 0, 1, 1] });
+  const finishedLogo = stage.interpolate({ inputRange: [0, bagEnd, settlePeak, 1], outputRange: [0, 0, 1, 1] });
   const revealLayer = (source: number, start: number, end: number, offset: number) => (
     <Animated.Image source={source} resizeMode="contain" fadeDuration={0}
       style={[styles.layer, {
@@ -136,12 +145,12 @@ export function LaunchAnimation({ ready, children }: React.PropsWithChildren<{ r
           ],
         }]}>
           {motion == null ? null : motion && !introDone ? <Animated.View style={[styles.layer, {
-            transform: [{ scale: stage.interpolate({ inputRange: [0, 0.26, 0.78, 0.91, 1], outputRange: [0.75, 1, 1, 1.025, 1] }) }],
+            transform: [{ scale: stage.interpolate({ inputRange: [0, discEnd, bagEnd, settlePeak, 1], outputRange: [0.75, 1, 1, 1.025, 1] }) }],
           }]}>
             <Image source={layers.disc} fadeDuration={0} style={styles.layer} />
-            {revealLayer(layers.left, 0.26, 0.57, -size * 0.14)}
-            {revealLayer(layers.right, 0.26, 0.57, size * 0.14)}
-            {revealLayer(layers.bag, 0.57, 0.78, 0)}
+            {revealLayer(layers.left, discEnd, handshakeEnd, -size * 0.14)}
+            {revealLayer(layers.right, discEnd, handshakeEnd, size * 0.14)}
+            {revealLayer(layers.bag, handshakeEnd, bagEnd, 0)}
             <Animated.Image source={brandMark} fadeDuration={0} style={[styles.layer, { opacity: finishedLogo }]} />
           </Animated.View> : <Image source={brandMark} fadeDuration={0} style={styles.layer} />}
         </Animated.View>

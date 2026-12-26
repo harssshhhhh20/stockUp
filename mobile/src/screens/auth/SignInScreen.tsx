@@ -21,7 +21,7 @@ import { ApiError } from "../../api/client";
 const RESEND_DELAY_MS = 60_000;
 
 export function SignInScreen() {
-  const nav = useNavigation();
+  const nav = useNavigation<any>();
   const { params } = useRoute();
   const { preferredRole } = (params ?? {}) as { preferredRole?: "customer" | "merchant" };
   const [step, setStep] = useState<"email" | "otp">("email");
@@ -41,7 +41,7 @@ export function SignInScreen() {
   const { width, height, fontScale } = useWindowDimensions();
   const { signIn } = useAuth();
 
-  const address = email.trim();
+  const address = email.trim().toLowerCase();
   const emailValid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address);
   const compact = width < 360 || height < 680 || fontScale > 1.2;
   const codeStep = step === "otp";
@@ -178,11 +178,11 @@ export function SignInScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
           <View style={[styles.column, styles.brandBar, compact && styles.narrowColumn]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={!!pending}
+            <BrandLogo launchTarget size={37} variant="lockup" />
+            {(codeStep || nav.canGoBack()) && <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={!!pending}
               onPress={() => codeStep ? changeEmail() : nav.goBack()} style={styles.back}>
               <CustomerIcon name="back" />
-            </Pressable>
-            <BrandLogo size={37} variant="lockup" />
+            </Pressable>}
           </View>
 
           <View style={styles.masthead}>
@@ -235,6 +235,7 @@ export function SignInScreen() {
                 />
                 <Button label="Send code" variant="basket" onPress={sendOtp}
                   compactLoading loading={pending === "send"} disabled={!emailValid} />
+                {!preferredRole && <Button label="Create account" variant="ghost" disabled={!!pending} onPress={() => nav.navigate("WelcomeRole")} />}
               </>
             ) : (
               <>

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useToast } from "../components/Toast";
 import { AuthApi, StoreApi } from "../api/endpoints";
 import {
   api,
@@ -60,6 +61,7 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const toast = useToast();
   const [booting, setBooting] = useState(true);
   const [startupFailed, setStartupFailed] = useState(false);
   const restoring = React.useRef(false);
@@ -128,10 +130,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       onVerified?.();
       await setTokens(res.accessToken, res.refreshToken);
       setNeedsPickupSetup(res.newUser);
-      await load(preferredRole);
+      await load(res.newUser ? preferredRole : undefined);
+      if (!res.newUser) toast("Welcome back to StockUp", "positive");
       return res.newUser;
     },
-    [load]
+    [load, toast]
   );
 
   const signOut = useCallback(async () => {

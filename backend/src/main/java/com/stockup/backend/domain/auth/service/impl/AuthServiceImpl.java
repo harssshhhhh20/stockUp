@@ -68,14 +68,8 @@ public class AuthServiceImpl implements AuthService {
         boolean newUser = false;
 
         if (user == null) {
-
-            user = new User(email);
-
-            user.verify();
-
-            userRepository.save(user);
-
-            newUser = true;
+            newUser = userRepository.insertVerifiedAccount(UUID.randomUUID(), email) == 1;
+            user = userRepository.findByEmailIgnoreCase(email).orElseThrow(InvalidTokenException::new);
         }
 
         if (user.getAccountStatus() != AccountStatus.ACTIVE) throw new InvalidTokenException();

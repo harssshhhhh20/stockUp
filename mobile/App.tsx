@@ -10,6 +10,7 @@ import { Manrope_800ExtraBold } from "@expo-google-fonts/manrope/800ExtraBold";
 import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Medium";
 import { JetBrainsMono_600SemiBold } from "@expo-google-fonts/jetbrains-mono/600SemiBold";
 import { JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono/700Bold";
+import { useWelcomeState } from "./src/state/WelcomeState";
 import { ShoppingAreaProvider } from "./src/state/ShoppingArea";
 import { AuthProvider, useAuth } from "./src/state/AuthContext";
 import { ToastProvider } from "./src/components/Toast";
@@ -55,8 +56,10 @@ export default function App() {
 }
 
 function AppLaunch({ fontsReady }: { fontsReady: boolean }) {
-  const { booting, startupFailed, retryStartup } = useAuth();
-  return <LaunchAnimation ready={fontsReady && !booting}>
+  const { booting, signedIn, startupFailed, retryStartup } = useAuth();
+  const { showWelcome, markPresented } = useWelcomeState(signedIn, booting);
+  const routingReady = fontsReady && showWelcome !== null;
+  return <LaunchAnimation ready={routingReady && !booting}>
     {startupFailed ? <Screen>
       <View style={styles.recovery}>
         <BrandLogo size={42} launchTarget variant="lockup" />
@@ -64,7 +67,7 @@ function AppLaunch({ fontsReady }: { fontsReady: boolean }) {
         <Text color={color.neutral.inkMuted}>Check your connection and try again.</Text>
         <Button label="Try again" variant="basket" compactLoading loading={booting} onPress={retryStartup} />
       </View>
-    </Screen> : <ShoppingAreaProvider><RootNavigator fontsReady={fontsReady} /></ShoppingAreaProvider>}
+    </Screen> : <ShoppingAreaProvider><RootNavigator fontsReady={routingReady} showWelcome={showWelcome === true} onWelcomePresented={markPresented} /></ShoppingAreaProvider>}
   </LaunchAnimation>;
 }
 

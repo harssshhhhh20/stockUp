@@ -1,6 +1,6 @@
 import React from "react";
 import { Platform, useWindowDimensions } from "react-native";
-import { NavigationContainer, DefaultTheme, useNavigationContainerRef, CommonActions } from "@react-navigation/native";
+import { type ParamListBase, NavigationContainer, DefaultTheme, useNavigationContainerRef, CommonActions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useAuth } from "../state/AuthContext";
@@ -93,11 +93,15 @@ function Tabs() {
   );
 }
 
-export function RootNavigator({ fontsReady = true }: { fontsReady?: boolean } = {}) {
+export function RootNavigator({ fontsReady, showWelcome, onWelcomePresented }: {
+  fontsReady: boolean; showWelcome: boolean; onWelcomePresented: () => void;
+}) {
   const { booting, signedIn, onboardingStep, mode, profile, needsPickupSetup } = useAuth();
   const motion = useMotionEnabled();
-  const navigation = useNavigationContainerRef();
+  const navigation = useNavigationContainerRef<ParamListBase>();
   const [ready,setReady] = React.useState(false);
+  const [welcomeCurrent, setWelcomeCurrent] = React.useState(false);
+  const syncWelcome = () => setWelcomeCurrent(navigation.getCurrentRoute()?.name === "Welcome");
   const rateReceipt = React.useCallback((order: OrderDetail) => {
     if (navigation.isReady()) navigation.dispatch(CommonActions.navigate("RateOrder", {
       reservationId: order.reservationId, storeName: order.storeName,
@@ -116,7 +120,7 @@ export function RootNavigator({ fontsReady = true }: { fontsReady?: boolean } = 
   if (booting || !fontsReady) return null;
 
   return (
-    <NavigationContainer ref={navigation} onReady={()=>setReady(true)} theme={navTheme}>
+    <NavigationContainer ref={navigation} onReady={() => { setReady(true); syncWelcome(); }} onStateChange={syncWelcome} theme={navTheme}>
       <ReceiptOverlayHost key={profile?.id ?? "signed-out"}>
       <PickupCompletionReceipts account={ready && signedIn && onboardingStep === "done" && !needsPickupSetup && mode !== "merchant" ? profile?.id : undefined}
         onRate={rateReceipt}>
@@ -130,11 +134,14 @@ export function RootNavigator({ fontsReady = true }: { fontsReady?: boolean } = 
       }}>
         {!signedIn ? (
           <>
-            <Stack.Screen name="Welcome" component={WelcomeScreen} />
-            <Stack.Screen name="WelcomeRole" component={WelcomeRoleScreen}
-              options={{ animation: motion ? "slide_from_right" : "none", animationDuration: 260 }} />
+            {(showWelcome || welcomeCurrent) && <Stack.Screen name="Welcome">
+              {() => <WelcomeScreen onPresented={onWelcomePresented} />}
+            </Stack.Screen>}
             <Stack.Screen name="SignIn" component={SignInScreen}
               options={{ animation: motion ? "slide_from_right" : "none", animationDuration: 260 }} />
+            <Stack.Screen name="WelcomeRole" component={WelcomeRoleScreen}
+              options={{ animation: motion ? "slide_from_right" : "none", animationDuration: 260 }} />
+
           </>
         ) : onboardingStep === "choose-role" ? (
           <Stack.Screen name="ChooseRole" component={ChooseRoleScreen} />
