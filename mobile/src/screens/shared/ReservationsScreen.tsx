@@ -195,24 +195,9 @@ export function ReservationsScreen() {
                       nav.navigate("OrderDetail", { reservationId: r.id });
                       return;
                     }
-                    const completed = rows.filter(item => item.status === "COMPLETED");
-                    let next = page + 1;
-                    let more = hasMore;
-                    const nextCompletedPage = async () => {
-                      while (more) {
-                        const result = await ReservationApi.list(filter, next, PAGE_SIZE);
-                        next++;
-                        more = next < result.totalPages;
-                        const matches = result.content.filter(item => item.status === "COMPLETED");
-                        if (matches.length) return matches;
-                      }
-                      return [];
-                    };
                     const open = (origin?: { x: number; y: number; width: number; height: number }) =>
                       receipt.open({
-                        rows: completed, index: completed.findIndex(item => item.id === r.id), origin,
-                        total: filter === "COMPLETED" ? total : undefined,
-                        nextPage: hasMore ? nextCompletedPage : undefined,
+                        reservation: r, origin,
                         onRate: (order) => nav.navigate("RateOrder", { reservationId: order.reservationId, storeName: order.storeName }),
                       });
                     const anchor = orderRows.current.get(r.id);
@@ -261,7 +246,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   filters: {
     flexDirection: "row",
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     gap: spacing.xxs,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
@@ -282,7 +267,7 @@ const styles = StyleSheet.create({
     borderColor: color.brand[500],
   },
   content: {
-    padding: spacing.lg,
+    padding: spacing.md,
     paddingTop: spacing.xs,
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,

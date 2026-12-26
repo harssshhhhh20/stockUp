@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { color, radius, spacing } from "../theme/tokens";
@@ -48,9 +48,9 @@ function NearbyShopCount({ count, loading }: { count?: number; loading: boolean 
     <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
       style={[styles.countLine, { opacity: progress }]}>
       {number ? <>
-        <AnimatedQuantity value={number} size="bodySm" />
-        <Text variant="bodySm" color={color.neutral.inkFaint}>{suffix}</Text>
-      </> : <Text variant="bodySm" color={color.neutral.inkFaint}>{number === 0 ? "No shops found" : "Finding nearby shops"}</Text>}
+        <AnimatedQuantity value={number} size="caption" />
+        <Text variant="caption" color={color.neutral.inkFaint}>{suffix}</Text>
+      </> : <Text variant="caption" color={color.neutral.inkFaint}>{number === 0 ? "No shops found" : "Finding nearby shops"}</Text>}
     </Animated.View>
     <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
       style={[styles.skeletonLayer, { opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
@@ -60,8 +60,7 @@ function NearbyShopCount({ count, loading }: { count?: number; loading: boolean 
 }
 
 const styles = StyleSheet.create({
-  sheet: { backgroundColor: color.neutral.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
-    borderTopWidth: 1, borderColor: color.neutral.border, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, gap: spacing.xxs },
+  sheet: { gap: spacing.xxs },
   heading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xxs },
   count: { minHeight: 22, justifyContent: "center", alignItems: "flex-end" },
   countLine: { flexDirection: "row", alignItems: "center", gap: spacing.xxs },

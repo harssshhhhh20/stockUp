@@ -1,4 +1,3 @@
-import React from "react";
 import { StyleSheet, View } from "react-native";
 import { color, font, radius } from "../theme/tokens";
 import { BharosaTag, BharosaTone } from "../api/types";

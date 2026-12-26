@@ -1,7 +1,7 @@
 import { ContentSkeleton } from "../../components/ContentSkeleton";
 import { FadeIn } from "../../components/Motion";
 import { TabIcon } from "../../components/TabIcon";
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useAuth } from "../../state/AuthContext";
 import { notificationTarget } from "../../navigation/notificationTarget";
@@ -14,7 +14,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { NotificationApi } from "../../api/endpoints";
 import { AppNotification } from "../../api/types";
 import { notificationTone } from "../../theme/statusMap";
-import { color, radius, spacing } from "../../theme/tokens";
+import { color, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
 import { relativeTime } from "../../lib/relativeTime";
@@ -146,7 +146,7 @@ export function NotificationsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: {
-    padding: spacing.lg,
+    padding: spacing.md,
     paddingTop: spacing.md,
     gap: spacing.xs,
     paddingBottom: spacing.xxxl,

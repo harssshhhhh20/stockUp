@@ -176,19 +176,7 @@ export function BasketDetailScreen() {
   const selectedOffer = offers?.find(offer => offer.merchantOfferId === reservation?.merchantOfferId);
 
   function viewReceipt(pickup: Reservation) {
-    let page = 0;
-    let hasMore = true;
-    const nextPage = async () => {
-      while (hasMore) {
-        const result = await ReservationApi.list("COMPLETED", page);
-        page++;
-        hasMore = page < result.totalPages;
-        const rows = result.content.filter(row => row.id !== pickup.id);
-        if (rows.length) return rows;
-      }
-      return [];
-    };
-    open({ rows: [pickup], index: 0, detail: order ?? undefined, nextPage,
+    open({ reservation: pickup, detail: order ?? undefined,
       onRate: detail => nav.navigate("RateOrder", { reservationId: detail.reservationId, storeName: detail.storeName }),
     });
   }

@@ -1,4 +1,3 @@
-import React from "react";
 import { StyleSheet, Text } from "react-native";
 import { useCountdown } from "../lib/useCountdown";
 import { color, font } from "../theme/tokens";

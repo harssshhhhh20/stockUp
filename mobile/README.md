@@ -18,7 +18,7 @@ cd ../backend && ./mvnw spring-boot:run
 Then start the app:
 
 ```bash
-npm install
+npm ci
 npm start
 ```
 
@@ -58,14 +58,12 @@ src/
 └── navigation/  tab + stack structure, switches on merchant vs shopper mode
 ```
 
-### The design system in one paragraph
+### Design and production builds
 
-One brand color (teal) means "StockUp / do this" and is never used for status.
-Five semantic colors carry meaning everywhere, consistently: **green** available
-/ healthy / done, **amber** pending / needs attention, **red** unavailable /
-problem / expired, **blue** neutral info, **purple** special / featured. Every
-backend enum is translated to those colors in a single file — `theme/statusMap.ts`
-— so no screen invents its own meaning. Two recurring motifs carry the brand:
-the **Bharosa Ring** (a merchant's trust score, same three-color banding) and
-the **live timer** (a pulsing dot + countdown that escalates teal → amber → red
-as a window closes).
+The app uses StockUp’s Fresh Market palette and shares typography, spacing and
+motion tokens across shopper and merchant screens. See the root [design guide](../DESIGN.md).
+Status colors are mapped in `src/theme/statusMap.ts`.
+
+Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS backend. Run
+`npx tsc --noEmit` for type checking and `npx expo export --platform web`
+to build the PWA. Serve the exported `dist/` directory over HTTPS.

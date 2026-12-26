@@ -106,7 +106,7 @@ export function PickupCompletionReceipts({ account, onRate, children }: React.Pr
               || !detail.timeline.some(event => event.eventType === "HANDOVER_COMPLETED")) continue;
 
             let persisted: Promise<void> | undefined;
-            const opened = open({ rows: [reservation], index: 0, detail, confirmed: true, onRate }, () => {
+            const opened = open({ reservation, detail, confirmed: true, onRate }, () => {
               persisted = save({ cursor, pending: [...pending].filter(candidate => candidate !== id),
                 presented: [...checkpoint.presented, id] });
               return persisted.then(() => {

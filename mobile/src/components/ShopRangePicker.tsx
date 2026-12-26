@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Animated, Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { selectionFeedback } from "../lib/interactionFeedback";
@@ -24,7 +24,7 @@ export function ShopRangePicker({ meters, onChange, showCustomValue = true, cust
   const custom = !presets.includes(meters);
   const activeIndex = custom || editing ? presets.length : presets.indexOf(meters);
   const motion = useMotionEnabled();
-  const innerWidth = Math.max(0, available - indicatorInset * 2);
+  const innerWidth = Math.max(0, available - indicatorInset * 2 - 2);
   const minimumChoiceWidth = Math.max(44, Math.ceil(44 * fontScale));
   const columns = available ? Math.max(1, Math.min(choiceCount, Math.floor(innerWidth / minimumChoiceWidth))) : choiceCount;
   const choiceWidth = Math.floor(innerWidth / columns);
@@ -119,7 +119,7 @@ function RangeChoice({ label, accessibilityLabel, accessibilityHint, checked, on
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.xs },
-  choices: { flexDirection: "row", flexWrap: "wrap", padding: indicatorInset, borderRadius: radius.md, backgroundColor: color.brand[100] },
+  choices: { flexDirection: "row", flexWrap: "wrap", padding: indicatorInset, borderRadius: radius.md, backgroundColor: color.neutral.surface, borderWidth: 1, borderColor: color.neutral.border },
   choice: { minHeight: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 2 },
   unmeasured: { flex: 1, minWidth: 0 },
   label: { textTransform: "none", letterSpacing: 0 },

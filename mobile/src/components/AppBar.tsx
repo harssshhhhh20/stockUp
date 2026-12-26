@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: color.neutral.border,
   },
-  plain: { borderBottomWidth: 0, paddingHorizontal: spacing.lg },
+  plain: { borderBottomWidth: 0, paddingHorizontal: spacing.md },
   row: {
     flexDirection: "row",
     minHeight: 48,

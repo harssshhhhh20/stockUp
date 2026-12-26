@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   pageHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  pageTitle: { fontSize: 29, lineHeight: 36, letterSpacing: -0.7, flex: 1 },
+  pageTitle: { fontSize: 26, lineHeight: 32, letterSpacing: -0.7, flex: 1 },
   location: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center",
     backgroundColor: color.brand[100] },
   updated: { flexDirection: "row", alignItems: "center", gap: spacing.xs },

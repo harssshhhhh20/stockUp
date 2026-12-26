@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { ReservationApi } from "../api/endpoints";
 import type { PickupReport, Reservation } from "../api/types";

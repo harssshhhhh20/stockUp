@@ -1,5 +1,5 @@
 import { StockUpBasketLoader } from "./StockUpBasketLoader";
-import React, { useState } from "react";
+import { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./Text";
 import { useToast } from "./Toast";

@@ -13,7 +13,7 @@ export function ShoppingAreaHeader({ onUpdates, shortcut }: {
   return (
     <View style={[styles.shell, { paddingTop: insets.top }]}>
       <View style={styles.row}>
-        <View style={styles.brand}><BrandLogo launchTarget size={39} variant="lockup" /></View>
+        <View style={styles.brand}><BrandLogo launchTarget size={36} variant="lockup" /></View>
         <View style={styles.actions}>
           {shortcut && <Pressable accessibilityRole="button" accessibilityLabel={shortcut.label}
             onPress={shortcut.onPress} style={({ pressed }) => [styles.action, styles.shortcut, pressed && styles.pressed]}>
@@ -30,11 +30,11 @@ export function ShoppingAreaHeader({ onUpdates, shortcut }: {
 }
 
 const styles = StyleSheet.create({
-  shell: { flexShrink: 0, backgroundColor: color.neutral.background, paddingHorizontal: spacing.lg },
-  row: { width: "100%", maxWidth: 1020, alignSelf: "center", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  shell: { flexShrink: 0, backgroundColor: color.neutral.background, paddingHorizontal: spacing.md },
+  row: { width: "100%", maxWidth: 1028, alignSelf: "center", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   brand: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   actions: { flexDirection: "row", alignItems: "center", gap: spacing.xxs },
   action: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-  shortcut: { backgroundColor: color.brand[100] },
+  shortcut: { borderWidth: 1, borderColor: color.neutral.border },
   pressed: { opacity: 0.72, backgroundColor: color.brand[100] },
 });

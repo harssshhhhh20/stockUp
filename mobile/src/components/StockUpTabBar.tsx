@@ -1,15 +1,17 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { NotificationApi } from "../api/endpoints";
 import { useLaunchReveal } from "./LaunchAnimation";
 import { TabIcon } from "./TabIcon";
-import { color, font, frost, radius, spacing } from "../theme/tokens";
+import { color, font, frost, radius, spacing, type } from "../theme/tokens";
 import { selectionFeedback } from "../lib/interactionFeedback";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { useOpaqueMaterials } from "../theme/materials";
 
 const markerInset = 4;
+const markerWidth = 40;
+const markerHeight = 32;
 
 export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar }: BottomTabBarProps & { sidebar: boolean }) {
   const launchReveal = useLaunchReveal(0.55, 0.98);
@@ -81,9 +83,7 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
           { backgroundColor: opaque || sidebar ? color.neutral.surface : frost.chrome }]}>
         {activeIndex >= 0 && slotWidth > 0 && (
           <Animated.View pointerEvents="none" testID="stockup-tab-indicator"
-            style={[styles.marker, styles.merchantSelected, { width: slotWidth - markerInset * 2, transform: [{ translateX: markerOffset }] }]}>
-            <View style={styles.tick} />
-          </Animated.View>
+            style={[styles.marker, { left: (slotWidth - markerWidth) / 2, transform: [{ translateX: markerOffset }] }]} />
         )}
         {routes.map(route => {
           const { options } = descriptors[route.key];
@@ -107,13 +107,9 @@ export function StockUpTabBar({ state, descriptors, navigation, insets, sidebar 
               }}
               onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
               style={({ pressed }) => [styles.item, sidebar && styles.sidebarItem,
-                sidebar && selected && styles.selectedSidebarItem, sidebar && selected && styles.merchantSelected, pressed && styles.pressed]}>
-              {selected && slotWidth === 0 && !sidebar && (
-                <View pointerEvents="none" style={[styles.marker, styles.initialMarker, styles.merchantSelected]}>
-                  <View style={styles.tick} />
-                </View>
-              )}
-              <View>
+                pressed && styles.pressed]}>
+              <View style={styles.iconSlot}>
+                {selected && slotWidth === 0 && <View pointerEvents="none" style={[styles.marker, styles.initialMarker]} />}
                 <DockIcon route={route.name} selected={selected} motion={motion} />
                 {hasUnread && <View style={styles.badge} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   <Text style={styles.badgeLabel}>{unread > 99 ? "99+" : unread}</Text>
@@ -152,27 +148,22 @@ const styles = StyleSheet.create({
     paddingVertical: markerInset,
   },
   sidebar: { flexDirection: "column", gap: spacing.xxs, borderWidth: 0 },
-  marker: {
-    position: "absolute", left: markerInset, top: 6, bottom: 6,
-    borderRadius: radius.md, backgroundColor: frost.selection,
-    alignItems: "center", justifyContent: "flex-end", paddingBottom: 2,
-  },
-  merchantSelected: { backgroundColor: color.brand[300] },
-  badge: { position: "absolute", top: -4, left: 16, minWidth: 16, minHeight: 16,
+  marker: { position: "absolute", top: markerInset + 4, width: markerWidth, height: markerHeight,
+    borderRadius: radius.md, backgroundColor: color.brand[300] },
+  iconSlot: { width: markerWidth, height: markerHeight, alignItems: "center", justifyContent: "center" },
+  badge: { position: "absolute", top: -2, left: 27, minWidth: 16, minHeight: 16,
     paddingHorizontal: 3, borderRadius: radius.pill, backgroundColor: color.neutral.ink, alignItems: "center" },
   badgeLabel: { fontSize: 10, color: color.neutral.onBrand, fontFamily: font.body.bold },
-  initialMarker: { right: markerInset, top: 0, bottom: 0 },
-  tick: { width: 19, height: 2, borderRadius: 1, backgroundColor: color.brand[500] },
+  initialMarker: { left: 0, top: 0 },
   item: {
-    flex: 1, minWidth: 0, minHeight: 57, alignItems: "center",
-    justifyContent: "center", gap: 3, paddingTop: 5, paddingBottom: 9, paddingHorizontal: 2,
+    flex: 1, minWidth: 0, minHeight: 48, alignItems: "center",
+    justifyContent: "flex-start", gap: 2, paddingTop: 4, paddingBottom: 4, paddingHorizontal: 2,
     borderRadius: radius.md,
   },
   sidebarItem: { flex: 0, flexDirection: "row", justifyContent: "flex-start", minHeight: 52,
     gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  selectedSidebarItem: { backgroundColor: frost.selection },
   pressed: { opacity: 0.75 },
-  label: { fontFamily: font.body.semibold, color: color.neutral.inkMuted, fontSize: 11, textAlign: "center" },
+  label: { fontFamily: font.body.semibold, color: color.neutral.inkMuted, ...type.navigation, textAlign: "center" },
   sidebarLabel: { flexShrink: 1, fontSize: 14, textAlign: "left" },
   activeLabel: { fontFamily: font.body.bold, color: color.brand[700] },
 });

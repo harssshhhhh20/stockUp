@@ -3,11 +3,10 @@
 ## Direction contract
 
 - First viewport puts map search, range and nearby geography ahead of the basket action. A map/list switch keeps shop discovery usable without map gestures.
-- Fresh Market uses Lime Cream for primary actions and Coffee Bean to anchor the interface. Inter gives headings and controls a consistent rhythm. Receipts group requested quantities, shop replies and pickup details with dashed rules.
+- Fresh Market uses Lime Cream for primary actions and Coffee Bean to anchor the interface. Manrope is used for branded text and controls, with system typography for page headings. Receipts group requested quantities, shop replies and pickup details with dashed rules.
 - Selecting a pin highlights the shop and opens a sheet. A dedicated drag handle and a visible close button share the same dismissal path. The map stays mounted underneath.
 - Merchant queues lead with expiring requests and active pickups. Admin uses the same type hierarchy and colour roles across operational tables.
 - Preserve route arguments, forms, authentication, service calls and existing polling cadence. Illustrative concept values are excluded from the application.
-- The user approved direction B with palette freedom. Code-led implementation. Seed reference `seed:ac1ede53eb6516be`.
 
 ## Interaction references
 

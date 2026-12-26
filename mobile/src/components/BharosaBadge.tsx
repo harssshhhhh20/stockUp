@@ -1,8 +1,8 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
-import { color, font, radius, spacing } from "../theme/tokens";
+import { color, font, radius } from "../theme/tokens";
 import { Text } from "./Text";
 import { CustomerIcon } from "./CustomerUI";
 

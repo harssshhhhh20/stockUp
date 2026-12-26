@@ -1,5 +1,5 @@
 import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Image,
   Modal,

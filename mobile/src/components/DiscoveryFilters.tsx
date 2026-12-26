@@ -136,7 +136,7 @@ function FilterOptions<T extends string>({ label, options, selected, onSelect }:
 const styles = StyleSheet.create({
   toggle: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xxs, paddingHorizontal: spacing.sm,
     borderRadius: radius.md, borderWidth: 1, borderColor: color.neutral.border, backgroundColor: color.neutral.surface },
-  iconOnly: { minWidth: 44, paddingHorizontal: spacing.xs, justifyContent: "center" },
+  iconOnly: { minWidth: 46, minHeight: 46, paddingHorizontal: spacing.xs, justifyContent: "center" },
   selected: { backgroundColor: color.brand[100] },
   overlay: { flex: 1, alignItems: "center", justifyContent: "flex-end", paddingHorizontal: spacing.xs },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: frost.scrim },

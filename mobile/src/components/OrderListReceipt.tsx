@@ -1,4 +1,3 @@
-import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { Reservation } from "../api/types";
 import { freshMarket } from "../theme/customerHome";

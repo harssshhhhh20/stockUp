@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Animated, Keyboard, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NearbyMap } from "../../components/NearbyMap";
 import type { ShopPinOrigin } from "../../components/NearbyMap.shared";
@@ -11,7 +11,7 @@ import { BasketApi, ReservationApi } from "../../api/endpoints";
 import type { NearbyStore } from "../../api/types";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { homeColor as color, homeFont as font } from "../../theme/customerHome";
-import { color as tokens, radius, spacing } from "../../theme/tokens";
+import { color as tokens, radius, spacing, type } from "../../theme/tokens";
 import { CustomerIcon, PickupSelector, DiscoverySkeleton } from "../../components/CustomerUI";
 import { defaultShopFilters, filterShops, FilterButton, ShopFilterSheet } from "../../components/DiscoveryFilters";
 import { NearbyShopRow } from "../../components/NearbyShopRow";
@@ -32,7 +32,21 @@ export function HomeScreen() {
   const mapReveal = useLaunchReveal(0.31, 0.78);
   const radiusReveal = useLaunchReveal(0.48, 0.93);
   const { width, height, fontScale } = useWindowDimensions();
-  const accessibleLayout = fontScale > 1.2 || height < 540;
+  const [usableHeight, setUsableHeight] = useState(height);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () => setKeyboardOpen(true));
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setKeyboardOpen(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
+  useEffect(() => {
+    const viewport = Platform.OS === "web" ? window.visualViewport : undefined;
+    if (!viewport) return;
+    const resize = () => setKeyboardOpen(viewport.height < window.innerHeight - 120);
+    viewport.addEventListener("resize", resize);
+    return () => viewport.removeEventListener("resize", resize);
+  }, []);
+  const accessibleLayout = fontScale > 1.2 || height < 540 || usableHeight < 440 || keyboardOpen;
   const wide = !accessibleLayout && (width >= 960 || (width >= 640 && width > height));
   const compact = !wide && height < 720;
   const [listView, setListView] = useState(false);
@@ -118,7 +132,7 @@ export function HomeScreen() {
   const workspace = (
       <View style={[styles.content, accessibleLayout && styles.scrollContent]} testID="home-workspace">
         <View style={styles.top}>
-          <Animated.View style={pickupReveal}><PickupSelector prominent compact={compact} /></Animated.View>
+          <Animated.View style={pickupReveal}><PickupSelector /></Animated.View>
           <Animated.View style={basketReveal}>
             <FadeIn duration={250} from={8}>
               <PressableScale accessibilityLabel="Build a basket" accessibilityHint="Check availability at nearby shops"
@@ -138,7 +152,7 @@ export function HomeScreen() {
             <Pressable accessibilityRole="button" accessibilityLabel={listView ? "Map view" : "List view"}
               onPress={toggleList} style={styles.textButton}>
               <CustomerIcon name={listView ? "map" : "list"} />
-              <Text style={styles.link}>{listView ? "Map" : "List"}</Text>
+              <Text style={styles.link}>{listView ? "View map" : "View list"}</Text>
             </Pressable>
           </Animated.View>
           <Animated.View style={[styles.searchRow, searchReveal]}>
@@ -205,13 +219,16 @@ export function HomeScreen() {
       </View>
   );
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} onLayout={event => setUsableHeight(event.nativeEvent.layout.height)}>
       <ShoppingAreaHeader onUpdates={() => nav.navigate("Updates")} shortcut={action ? {
         label: action.label,
         icon: <CustomerIcon name={action.screen === "ReservationDetail" ? "receipt" : "list"} />,
         onPress: () => nav.navigate(action.screen, action.params),
       } : undefined} />
-      {accessibleLayout ? <ScrollView keyboardShouldPersistTaps="handled">{workspace}</ScrollView> : workspace}
+      <ScrollView style={styles.mapContent} contentContainerStyle={!accessibleLayout && styles.fixedContent}
+        scrollEnabled={accessibleLayout} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {workspace}
+      </ScrollView>
       {filtersOpen && <ShopFilterSheet value={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} showSearch={false}
         onRefresh={() => { setFiltersOpen(false); void refresh(); }} />}
       {selectedShop && <MapShopDetails key={selectedShop.storeId} shop={selectedShop} origin={selection?.origin} onClose={() => setSelection(null)}
@@ -227,23 +244,24 @@ export function HomeScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { flex: 1, minHeight: 0, width: "100%", maxWidth: 1060, alignSelf: "center" },
+  fixedContent: { flex: 1 },
   scrollContent: { flexGrow: 0, flexShrink: 0, flexBasis: "auto" },
   readableMap: { flexGrow: 0, flexShrink: 0, flexBasis: 220, minHeight: 220 },
-  top: { paddingHorizontal: spacing.lg, paddingTop: spacing.xxs, paddingBottom: spacing.xs, gap: spacing.xxs, flexShrink: 0 },
+  top: { paddingHorizontal: spacing.md, paddingTop: spacing.xxs, paddingBottom: spacing.xs, gap: spacing.xxs, flexShrink: 0 },
   intro: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
-  heading: { flex: 1, color: color.ink, fontFamily: font.display, fontSize: 27, letterSpacing: -0.7 },
-  workspace: { flex: 1, minHeight: 0 },
-  workspaceWide: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  heading: { flex: 1, color: color.ink, fontFamily: font.emphasis, ...type.h2, letterSpacing: -0.4 },
+  workspace: { flex: 1, minHeight: 0, paddingHorizontal: spacing.md, paddingBottom: spacing.xs, gap: spacing.xs },
+  workspaceWide: { flexDirection: "row", gap: spacing.sm, paddingBottom: spacing.sm },
   tools: { flexShrink: 0, zIndex: 3, alignSelf: "stretch" },
   toolsWide: { width: "40%", maxWidth: 340, alignSelf: "flex-end" },
-  mapCanvas: { flex: 1, position: "relative", minWidth: 0, minHeight: 0, backgroundColor: color.sage },
+  mapCanvas: { flex: 1, position: "relative", minWidth: 0, minHeight: 0, borderRadius: radius.lg, overflow: "hidden", backgroundColor: color.canvas },
   mapContent: { flex: 1, minHeight: 0 },
   mapNotice: { position: "absolute", top: spacing.xs, left: spacing.xs, right: spacing.xs, zIndex: 2,
     padding: spacing.xs, borderRadius: radius.md, backgroundColor: color.white },
   searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   mapSearch: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.xs,
-    paddingHorizontal: spacing.sm, borderRadius: radius.md, backgroundColor: color.sage },
-  mapSearchInput: { flex: 1, minWidth: 0, minHeight: 46, paddingVertical: spacing.xs, color: color.ink, fontFamily: font.body, fontSize: 16 },
+    paddingHorizontal: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider, backgroundColor: color.white },
+  mapSearchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: spacing.xs, color: color.ink, fontFamily: font.body, fontSize: type.body.fontSize },
   clearSearch: { minHeight: 44, justifyContent: "center" },
   suggestions: { position: "absolute", top: spacing.xxs, left: spacing.lg, right: spacing.lg, maxHeight: "85%",
     zIndex: 4, backgroundColor: color.white, borderRadius: radius.md, borderWidth: 1, borderColor: color.divider },
@@ -259,8 +277,8 @@ const styles = StyleSheet.create({
   listEmpty: { color: color.muted, fontFamily: font.body, fontSize: 14, padding: spacing.lg },
   error: { color: color.error, fontFamily: font.body, fontSize: 13 },
   basketAction: { width: 32, height: 32, backgroundColor: color.ink, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
-  basketButton: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: spacing.xs,
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.lg, backgroundColor: color.gold },
+  basketButton: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: spacing.xs,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xxs, borderRadius: radius.lg, backgroundColor: color.gold },
   basketCopy: { flex: 1, minWidth: 0 },
   basketSubtitle: { textTransform: "none", letterSpacing: 0 },
 });

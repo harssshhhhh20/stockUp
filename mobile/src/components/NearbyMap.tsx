@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { View } from "react-native";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import * as L from "leaflet";

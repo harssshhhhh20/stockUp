@@ -1,5 +1,5 @@
 import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
 import { EmptyState } from "../../components/EmptyState";
@@ -88,7 +88,7 @@ export function ReservationDetailScreen() {
   const terminal = Boolean(status && !pending && !active);
   const viewReceipt = useCallback((pickup: Reservation) => {
     open({
-      rows: [pickup], index: 0,
+      reservation: pickup,
       detail: order?.status === "COMPLETED" ? order : undefined,
       onRate: (result) => nav.navigate("RateOrder", { reservationId: result.reservationId, storeName: result.storeName }),
     });

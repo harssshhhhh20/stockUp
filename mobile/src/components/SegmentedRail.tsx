@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { selectionFeedback } from "../lib/interactionFeedback";
 import { motionTokens, useMotionEnabled } from "../theme/motion";

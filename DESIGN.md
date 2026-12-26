@@ -92,8 +92,8 @@ Use receipt paper and dashed rules for order receipts. Use bordered surfaces for
 
 ## Motion and accessibility
 
-Motion uses React Native Animated springs for selection and sheet entrances, short easing for content arrivals and the platform's map camera. Animations avoid changing API timing or delaying actions. A shared storefront pin travels from the selected marker or shop row into the sheet header and reverses on close. Drag dismissal follows the gesture. Basket quantities roll when changed. Receipt swipes follow input and settle without closing the overlay. The underlying list remains mounted and frozen. The web media query and native Reduce Motion settings suppress decorative movement. Supported mobile platforms give selection feedback and reserve success feedback.
+Motion uses React Native Animated springs for selection and sheet entrances, short easing for content arrivals and the platform's map camera. Animations avoid changing API timing or delaying actions. A shared storefront pin travels from the selected marker or shop row into the sheet header and reverses on close. Drag dismissal follows the gesture. Basket quantities roll when changed. Each receipt opens by itself with vertical scrolling for long orders. The underlying list remains mounted and frozen. The web media query and native Reduce Motion settings suppress decorative movement. Supported mobile platforms give selection feedback and reserve success feedback.
 
 Keep safe areas, platform navigation and large text. Pressable elements carry names and selected states. Test keyboard focus, touch targets and text wrapping at compact widths. See the [direction and interaction references](docs/design/frontend-v2.md).
 
-The application launch builds the approved mark at the centre of the Porcelain viewport, then hands it off to the measured destination header. The master artwork lives in `mobile/assets/brand/master.png`.
+The application launch reveals the complete approved mark and tagline at the centre of the Porcelain viewport, then hands it off to the measured destination header. The master artwork lives in `mobile/assets/brand/master.png`.

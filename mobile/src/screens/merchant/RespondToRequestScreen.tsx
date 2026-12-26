@@ -3,7 +3,7 @@ import { FadeIn } from "../../components/Motion";
 import { QuantityStepper } from "../../components/QuantityStepper";
 import { animateLayout, useMotionEnabled } from "../../theme/motion";
 import { selectionFeedback } from "../../lib/interactionFeedback";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

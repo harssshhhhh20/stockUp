@@ -1,5 +1,5 @@
 import { selectionFeedback } from "../../lib/interactionFeedback";
-import React, { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import { CustomerIcon } from "../../components/CustomerUI";
 import { FadeIn } from "../../components/Motion";

@@ -1,35 +1,28 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Easing, Image, Platform, StyleSheet, View } from "react-native";
-import { color } from "../theme/tokens";
+import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
+import { color, spacing } from "../theme/tokens";
 import { motionTokens, useMotionPreference } from "../theme/motion";
 
 export const brandMark = require("../../assets/brand/mark.png");
-const layers = {
-  disc: require("../../assets/brand/launch-disc.png"),
-  left: require("../../assets/brand/launch-left.png"),
-  right: require("../../assets/brand/launch-right.png"),
-  bag: require("../../assets/brand/launch-bag.png"),
-};
-const discDuration = 180;
-const handshakeDuration = 500;
-const bagDuration = 150;
-const settleDuration = 150;
-const introDuration = discDuration + handshakeDuration + bagDuration + settleDuration;
-const discEnd = discDuration / introDuration;
-const handshakeEnd = (discDuration + handshakeDuration) / introDuration;
-const bagEnd = (introDuration - settleDuration) / introDuration;
-const settlePeak = (introDuration - 65) / introDuration;
+const brandHoldEnd = 850;
+const dockEnd = 550;
+const revealStart = 250;
+const destinationEnd = 750;
 type Bounds = { x: number; y: number; width: number; height: number };
 type Anchor = React.ComponentRef<typeof View>;
 const LaunchContext = createContext({
-  active: false, register: (_anchor: Anchor | null) => {}, reveal: null as Animated.Value | null,
+  active: false, docked: null as Animated.AnimatedInterpolation<number> | null, register: (_anchor: Anchor | null) => {}, reveal: null as Animated.Value | null,
 });
 export const useBrandLaunch = () => useContext(LaunchContext);
-export function useLaunchReveal(start: number, end: number) {
+export function useLaunchReveal(start: number, end: number, offset = 4) {
   const { reveal } = useBrandLaunch();
   return useMemo(() => reveal ? {
-    opacity: reveal.interpolate({ inputRange: [start, end], outputRange: [0, 1], extrapolate: "clamp" }),
-  } : undefined, [end, reveal, start]);
+    opacity: reveal.interpolate({ inputRange: [revealStart + start * 500, revealStart + end * 500], outputRange: [0, 1], extrapolate: "clamp" }),
+    transform: [{ translateY: reveal.interpolate({
+      inputRange: [revealStart + start * 500, revealStart + end * 500], outputRange: [offset, 0], extrapolate: "clamp",
+    }) }],
+  } : undefined, [end, offset, reveal, start]);
 }
 
 function measure(view: Anchor | null): Promise<Bounds | null> {
@@ -57,13 +50,16 @@ export function LaunchAnimation({ ready, children }: React.PropsWithChildren<{ r
   const size = Math.max(110, Math.min(140, Math.min(layout.width, layout.height) * 0.34));
   const register = useCallback((node: Anchor | null) => { anchor.current = node; }, []);
   const reveal = active && motion ? travel : null;
-  const context = useMemo(() => ({ active, register, reveal }), [active, register, reveal]);
+  const docked = useMemo(() => active && destination ? travel.interpolate({
+    inputRange: [destinationEnd - 1, destinationEnd], outputRange: [0, 1], extrapolate: "clamp",
+  }) : null, [active, destination, travel]);
+  const context = useMemo(() => ({ active, register, reveal, docked }), [active, docked, register, reveal]);
 
   useEffect(() => {
     if (motion == null) return;
-    if (!motion) { stage.setValue(1); setIntroDone(true); return; }
+    if (!motion) { stage.setValue(brandHoldEnd); setIntroDone(true); return; }
     const intro = Animated.timing(stage, {
-      toValue: 1, duration: introDuration, easing: Easing.linear, useNativeDriver: motionTokens.native, isInteraction: false,
+      toValue: brandHoldEnd, duration: brandHoldEnd, easing: Easing.linear, useNativeDriver: motionTokens.native, isInteraction: false,
     });
     intro.start(result => { if (result.finished) setIntroDone(true); });
     return () => intro.stop();
@@ -90,8 +86,8 @@ export function LaunchAnimation({ ready, children }: React.PropsWithChildren<{ r
       frame = requestAnimationFrame(() => {
         if (cancelled) return;
         animation = Animated.timing(travel, {
-          toValue: 1, duration: measured ? 550 : 180,
-          easing: motionTokens.ease, useNativeDriver: motionTokens.native, isInteraction: false,
+          toValue: destinationEnd, duration: measured ? destinationEnd : 180,
+          easing: Easing.linear, useNativeDriver: motionTokens.native, isInteraction: false,
         });
         animation.start(result => { if (result.finished && !cancelled) setActive(false); });
       });
@@ -116,14 +112,14 @@ export function LaunchAnimation({ ready, children }: React.PropsWithChildren<{ r
   const cy = layout.height / 2;
   const x = destination ? destination.x + destination.width / 2 - cx : 0;
   const y = destination ? destination.y + destination.height / 2 - cy : 0;
-  const finishedLogo = stage.interpolate({ inputRange: [0, bagEnd, settlePeak, 1], outputRange: [0, 0, 1, 1] });
-  const revealLayer = (source: number, start: number, end: number, offset: number) => (
-    <Animated.Image source={source} resizeMode="contain" fadeDuration={0}
-      style={[styles.layer, {
-        opacity: stage.interpolate({ inputRange: [0, start, end, 1], outputRange: [0, 0, 1, 1] }),
-        transform: [{ translateX: stage.interpolate({ inputRange: [0, start, end, 1], outputRange: [offset, offset, 0, 0] }) }],
-      }]} />
-  );
+  const fly = (value: number, end: number) => travel.interpolate({
+    inputRange: [0, dockEnd], outputRange: [value, end], easing: motionTokens.ease, extrapolate: "clamp",
+  });
+  const brandOpacity = travel.interpolate({ inputRange: [0, 320], outputRange: [1, 0], extrapolate: "clamp" });
+  const brandLine = (start: number, end: number) => ({
+    opacity: stage.interpolate({ inputRange: [start, end], outputRange: [0, 1], extrapolate: "clamp" }),
+    transform: [{ translateY: stage.interpolate({ inputRange: [start, end], outputRange: [6, 0], extrapolate: "clamp" }) }],
+  });
 
   return <LaunchContext.Provider value={context}>
     <View style={styles.root} ref={viewport} collapsable={false}
@@ -135,27 +131,28 @@ export function LaunchAnimation({ ready, children }: React.PropsWithChildren<{ r
       </View>
       {active && <View style={styles.overlay} testID="stockup-launch" accessibilityViewIsModal
         accessibilityRole="progressbar" accessibilityLabel="Opening StockUp">
-        <Animated.View style={[styles.paper, { opacity: travel.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]} />
+        <Animated.View style={[styles.paper, { opacity: travel.interpolate({
+          inputRange: [destination ? revealStart : 0, destinationEnd], outputRange: [1, 0], extrapolate: "clamp",
+        }) }]} />
         <Animated.View style={[styles.mark, { width: size, height: size, left: cx - size / 2, top: cy - size / 2,
-          opacity: destination ? 1 : travel.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-          transform: [
-            { translateX: travel.interpolate({ inputRange: [0, 1], outputRange: [0, x] }) },
-            { translateY: travel.interpolate({ inputRange: [0, 1], outputRange: [0, y] }) },
-            { scale: travel.interpolate({ inputRange: [0, 1], outputRange: [1, destination ? destination.width / size : 1] }) },
-          ],
+          opacity: destination
+            ? travel.interpolate({ inputRange: [destinationEnd - 1, destinationEnd], outputRange: [1, 0], extrapolate: "clamp" })
+            : travel.interpolate({ inputRange: [0, destinationEnd], outputRange: [1, 0] }),
+          transform: [{ translateX: fly(0, x) }, { translateY: fly(0, y) }, { scale: fly(1, destination ? destination.width / size : 1) }],
         }]}>
-          {motion == null ? null : motion && !introDone ? <Animated.View style={[styles.layer, {
-            transform: [{ scale: stage.interpolate({ inputRange: [0, discEnd, bagEnd, settlePeak, 1], outputRange: [0.75, 1, 1, 1.025, 1] }) }],
-          }]}>
-            <Image source={layers.disc} fadeDuration={0} style={styles.layer} />
-            {revealLayer(layers.left, discEnd, handshakeEnd, -size * 0.14)}
-            {revealLayer(layers.right, discEnd, handshakeEnd, size * 0.14)}
-            {revealLayer(layers.bag, handshakeEnd, bagEnd, 0)}
-            <Animated.Image source={brandMark} fadeDuration={0} style={[styles.layer, { opacity: finishedLogo }]} />
-          </Animated.View> : <Image source={brandMark} fadeDuration={0} style={styles.layer} />}
+          {motion != null && <Animated.Image source={brandMark} fadeDuration={0} resizeMode="contain"
+            style={[styles.logo, motion && {
+              opacity: stage.interpolate({ inputRange: [0, 300], outputRange: [0, 1], extrapolate: "clamp" }),
+              transform: [{ scale: stage.interpolate({ inputRange: [0, 300], outputRange: [0.85, 1], extrapolate: "clamp" }) }],
+            }]} />}
         </Animated.View>
-        {introDone && !ready && <ActivityIndicator color={color.neutral.inkMuted}
-          style={{ position: "absolute", top: cy + size / 2 + 16, left: cx - 10, width: 20 }} />}
+        {motion != null && <Animated.View style={[styles.brandCopy, { top: cy + size / 2 + spacing.xs, opacity: brandOpacity }]}>
+          <Animated.View style={brandLine(200, 390)}><Text variant="h1" style={styles.centerText}>StockUp</Text></Animated.View>
+          <Animated.View style={brandLine(285, 500)}>
+            <Text variant="bodySm" style={styles.centerText}>Shop local. Pick up with confidence.</Text>
+          </Animated.View>
+          {introDone && !ready && <ActivityIndicator color={color.neutral.inkMuted} />}
+        </Animated.View>}
       </View>}
     </View>
   </LaunchContext.Provider>;
@@ -166,5 +163,7 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, zIndex: 100, elevation: 100 },
   paper: { ...StyleSheet.absoluteFill, backgroundColor: color.neutral.background },
   mark: { position: "absolute" },
-  layer: { position: "absolute", width: "100%", height: "100%" },
+  logo: { width: "100%", height: "100%" },
+  brandCopy: { position: "absolute", left: spacing.lg, right: spacing.lg, alignItems: "center", gap: spacing.xxs },
+  centerText: { textAlign: "center" },
 });

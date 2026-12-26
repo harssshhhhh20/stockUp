@@ -1,6 +1,6 @@
 import { FadeIn } from "../../components/Motion";
 import { BrandLogo } from "../../components/BrandLogo";
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Animated, Keyboard, KeyboardAvoidingView,
   Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
@@ -14,7 +14,7 @@ import { TextField } from "../../components/TextField";
 import { OtpInput } from "../../components/OtpInput";
 import { AuthApi } from "../../api/endpoints";
 import { useAuth } from "../../state/AuthContext";
-import { color, frost, font, spacing } from "../../theme/tokens";
+import { color, frost, spacing, type } from "../../theme/tokens";
 import { motionTokens, useMotionEnabled } from "../../theme/motion";
 import { ApiError } from "../../api/client";
 
@@ -306,8 +306,8 @@ const styles = StyleSheet.create({
   masthead: { backgroundColor: color.brand[100], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: frost.edge },
   mastheadInner: { paddingTop: spacing.xxl, paddingBottom: spacing.lg, gap: spacing.xs },
   mastheadKeyboard: { paddingTop: spacing.md, paddingBottom: spacing.sm },
-  title: { fontSize: 38, lineHeight: 44, letterSpacing: -1.2 },
-  titleCompact: { fontSize: 30, lineHeight: 36, letterSpacing: -0.8 },
+  title: { ...type.hero, letterSpacing: -0.6 },
+  titleCompact: { ...type.h1, letterSpacing: -0.4 },
   steps: { flexDirection: "row", marginTop: spacing.md, gap: spacing.sm },
   step: { flex: 1, minWidth: 0, gap: spacing.xs },
   track: { height: 3, overflow: "hidden", backgroundColor: color.neutral.borderStrong },

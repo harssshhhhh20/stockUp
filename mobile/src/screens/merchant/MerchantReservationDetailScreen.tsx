@@ -3,7 +3,7 @@ import { CustomerIcon } from "../../components/CustomerUI";
 import { FadeIn } from "../../components/Motion";
 import { Receipt } from "../../components/Receipt";
 import { confirmationFeedback } from "../../lib/interactionFeedback";
-import React, { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { EmptyState } from "../../components/EmptyState";

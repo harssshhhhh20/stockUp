@@ -1,4 +1,3 @@
-import React from "react";
 import { StyleSheet, View } from "react-native";
 import type { NearbyStore } from "../api/types";
 import { formatShopDistance } from "../lib/placeAddress";

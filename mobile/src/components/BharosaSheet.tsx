@@ -1,8 +1,7 @@
-import React from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BharosaResponse } from "../api/types";
-import { color, font, frost, radius, spacing } from "../theme/tokens";
+import { color, font, frost, spacing } from "../theme/tokens";
 import { useMotionEnabled } from "../theme/motion";
 import { Button } from "./Button";
 import { Text } from "./Text";

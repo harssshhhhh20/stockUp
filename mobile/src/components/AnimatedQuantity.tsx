@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, View, useWindowDimensions } from "react-native";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { color, font, type } from "../theme/tokens";

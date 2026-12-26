@@ -1,6 +1,6 @@
 import { ContentSkeleton } from "../../components/ContentSkeleton";
 import { FadeIn, PressableScale } from "../../components/Motion";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,7 +35,7 @@ export function MerchantHomeScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const motion = useMotionEnabled();
-  const headerReveal = useLaunchReveal(0.02, 0.48);
+  const headerReveal = useLaunchReveal(0.02, 0.48, 0);
   const metricReveal = useLaunchReveal(0.25, 0.83);
   const savingAvailability = useRef(false);
   const loading = useRef(false);
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand[300] },
   paused: { backgroundColor: color.status.attention.soft },
   pauseOptions: { gap: spacing.xs, marginTop: spacing.xs },
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md },
   wideContent: { maxWidth: 940 },
   queues: { gap: spacing.lg },
   queueColumns: { flexDirection: "row", alignItems: "flex-start" },

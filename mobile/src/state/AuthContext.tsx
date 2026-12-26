@@ -3,7 +3,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useToast } from "../components/Toast";
 import { AuthApi, StoreApi } from "../api/endpoints";
 import {
-  api,
   ApiError,
   clearTokens,
   getAccessToken,

@@ -1,6 +1,6 @@
 import { ContentSkeleton } from "../../components/ContentSkeleton";
 import { FadeIn } from "../../components/Motion";
-import React, { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";

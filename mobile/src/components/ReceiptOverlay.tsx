@@ -2,19 +2,17 @@ import { StockUpBasketLoader } from "./StockUpBasketLoader";
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, BackHandler, findNodeHandle, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { BlurTargetView, BlurView } from "expo-blur";
-import Svg, { Path, Pattern, Defs, Rect, Circle } from "react-native-svg";
+import Svg, { Pattern, Defs, Rect, Circle } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { OrderDetail, Reservation } from "../api/types";
 import { OrderApi } from "../api/endpoints";
 import { color, radius, spacing } from "../theme/tokens";
 import { useOpaqueMaterials } from "../theme/materials";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
-import { selectionFeedback } from "../lib/interactionFeedback";
 import { reservationStatus } from "../theme/statusMap";
 import { Button } from "./Button";
 import { Text } from "./Text";
 import { ReceiptField, ReceiptItems } from "./OrderReceipt";
-import { ReceiptPager } from "./ReceiptPager";
 import { StatusPill } from "./StatusPill";
 import { ReceiptEdge } from "./ReceiptEdge";
 import { BrandLogo } from "./BrandLogo";
@@ -24,11 +22,8 @@ import { MissedPickupCard } from "./MissedPickupCard";
 
 type Bounds = { x: number; y: number; width: number; height: number };
 type ReceiptRequest = {
-  rows: Reservation[];
-  index: number;
+  reservation: Reservation;
   origin?: Bounds;
-  total?: number;
-  nextPage?: () => Promise<Reservation[]>;
   detail?: OrderDetail;
   confirmed?: boolean;
   onRate?: (order: OrderDetail) => void;
@@ -107,64 +102,28 @@ function ReceiptOverlay({ request, target, close, motion }: {
   const hasOpened = useRef(false);
   const reveal = useRef(new Animated.Value(1)).current;
   const [bounds, setBounds] = useState<Bounds>();
-  const [rows, setRows] = useState(request.rows);
-  const [index, setIndex] = useState(request.index);
-  const [entries, setEntries] = useState<Record<string, Entry>>(() =>
-    request.detail ? { [request.detail.reservationId]: { order: request.detail } } : {});
-  const [heights, setHeights] = useState<Record<string, number>>({});
-  const [scrolledToEnd, setScrolledToEnd] = useState<Record<string, boolean>>({});
-  const [controlsHeight, setControlsHeight] = useState(116);
-  const inFlight = useRef(new Set<string>());
-  const paging = useRef(false);
-  const [canLoadMore, setCanLoadMore] = useState(!!request.nextPage);
-  const [pageFailed, setPageFailed] = useState(false);
-  const row = rows[index];
-  const order = entries[row.id]?.order;
-  const total = request.total ?? (canLoadMore ? undefined : rows.length);
+  const row = request.reservation;
+  const [entry, setEntry] = useState<Entry>(() => ({ order: request.detail }));
+  const [paperHeight, setPaperHeight] = useState(320);
+  const [controlsHeight, setControlsHeight] = useState(50);
+  const order = entry.order;
   const pageWidth = Math.min(448, (bounds?.width ?? 320) - 32);
   const safeTop = Math.max(insets.top, 16);
   const safeBottom = Math.max(insets.bottom, 16);
-  const maxPaper = Math.max(80, (bounds?.height ?? 600) - safeTop - safeBottom - controlsHeight - 16);
-  const paperHeight = heights[row.id] ?? 320;
-  const longReceipt = paperHeight > maxPaper - 6;
-  const visiblePaper = Math.min(maxPaper - (longReceipt ? 36 : 6), paperHeight);
+  const visiblePaper = Math.min(paperHeight, Math.max(1,
+    (bounds?.height ?? 600) - safeTop - safeBottom - controlsHeight - actionGap - edgeHeight));
   const measured = Boolean(bounds);
 
-  const load = useCallback((id: string) => {
-    if (inFlight.current.has(id)) return;
-    inFlight.current.add(id);
-    setEntries((old) => ({ ...old, [id]: {} }));
-    OrderApi.detail(id).then(
-      (result) => setEntries((old) => ({ ...old, [id]: { order: result } })),
-      () => setEntries((old) => ({ ...old, [id]: { failed: true } })),
-    ).finally(() => inFlight.current.delete(id));
-  }, []);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    rows.slice(Math.max(0, index - 1), index + 2).forEach(({ id }) => {
-      if (!entries[id]) load(id);
-    });
-  }, [entries, index, load, rows]);
-  const loadMore = useCallback(async () => {
-    if (!request.nextPage || !canLoadMore || paging.current) return;
-    paging.current = true;
-    setPageFailed(false);
-    try {
-      const result = await request.nextPage();
-      setRows((old) => {
-        const known = new Set(old.map((item) => item.id));
-        return [...old, ...result.filter((item) => !known.has(item.id))];
-      });
-      if (result.length === 0) setCanLoadMore(false);
-    } catch {
-      setPageFailed(true);
-    } finally {
-      paging.current = false;
-    }
-  }, [canLoadMore, request]);
-  const hasMorePages = canLoadMore && (total === undefined || rows.length < total);
-  useEffect(() => {
-    if (index >= rows.length - 2 && hasMorePages && !pageFailed) void loadMore();
-  }, [index, rows.length, hasMorePages, pageFailed, loadMore]);
+    if (request.detail) return;
+    let current = true;
+    OrderApi.detail(row.id).then(
+      result => { if (current) setEntry({ order: result }); },
+      () => { if (current) setEntry({ failed: true }); },
+    );
+    return () => { current = false; };
+  }, [attempt, request.detail, row.id]);
 
   useLayoutEffect(() => {
     if (!motion || !measured || hasOpened.current || closing.current) return;
@@ -196,16 +155,10 @@ function ReceiptOverlay({ request, target, close, motion }: {
     return () => listener.remove();
   }, [dismiss]);
 
-  const change = (next: number) => {
-    if (closing.current || next < 0 || next >= rows.length) return;
-    setIndex(next);
-  };
   useEffect(() => {
     if (Platform.OS !== "web") return;
     const keys = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); dismiss(); }
-      if (event.key === "ArrowLeft" && index > 0) { event.preventDefault(); change(index - 1); }
-      if (event.key === "ArrowRight" && index + 1 < rows.length) { event.preventDefault(); change(index + 1); }
       if (event.key === "Tab") {
         const node = dialog.current as unknown as HTMLElement | null;
         const controls = node?.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], [tabindex='0']");
@@ -219,9 +172,9 @@ function ReceiptOverlay({ request, target, close, motion }: {
     };
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [index, rows.length, dismiss]);
+  }, [dismiss]);
 
-  const origin = index === request.index ? request.origin : undefined;
+  const origin = request.origin;
   const dx = origin && bounds ? origin.x + origin.width / 2 - (bounds.x + bounds.width / 2) : 0;
   const dy = origin && bounds ? origin.y + origin.height / 2 - (bounds.y + bounds.height / 2) : 5;
   const scale = origin ? Math.max(0.9, Math.min(0.99, origin.width / pageWidth)) : 0.99;
@@ -230,7 +183,6 @@ function ReceiptOverlay({ request, target, close, motion }: {
     inputRange: [0, 0.12], outputRange: [0, 1], extrapolate: "clamp",
   });
   const paperTravel = visiblePaper * 0.92;
-  const showPaging = rows.length > 1 || hasMorePages;
   const directRate = order?.canRate && request.onRate ? () => dismiss(() => request.onRate?.(order)) : undefined;
 
   return (
@@ -256,43 +208,19 @@ function ReceiptOverlay({ request, target, close, motion }: {
             <Animated.View style={{ transform: [{
               translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [-paperTravel, 0] }),
             }] }} pointerEvents="box-none">
-              <ReceiptPager rows={rows} index={index} onChange={change} height={visiblePaper} motion={motion}>
-                {(item, active) => (
-                  <ScrollView showsVerticalScrollIndicator nestedScrollEnabled style={styles.scroll}
-                    scrollEventThrottle={100}
-                    onScroll={active && longReceipt ? ({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
-                      const atEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 8;
-                      setScrolledToEnd((old) => Boolean(old[item.id]) === atEnd ? old : { ...old, [item.id]: atEnd });
-                    } : undefined}
-                    keyboardShouldPersistTaps="handled">
-                    <View onLayout={({ nativeEvent: { layout: { height } } }) => setHeights((old) =>
-                      old[item.id] === height ? old : { ...old, [item.id]: height })}>
-                      <ReceiptPaper confirmed={request.confirmed && item.id === request.rows[request.index].id} reservation={item} entry={entries[item.id]} retry={() => load(item.id)} />
-                    </View>
-                  </ScrollView>
-                )}
-              </ReceiptPager>
-              {longReceipt && <View style={styles.scrollCue}>
-                {!scrolledToEnd[row.id] && <>
-                  <Text variant="bodySm" color={color.neutral.inkFaint}>Scroll for more</Text>
-                  <CustomerIcon name="down" size={14} />
-                </>}
-              </View>}
+              <ScrollView testID="receipt-scroll" showsVerticalScrollIndicator nestedScrollEnabled
+                style={{ height: visiblePaper }} keyboardShouldPersistTaps="handled">
+                <View onLayout={({ nativeEvent: { layout: { height } } }) => setPaperHeight(height)}>
+                  <ReceiptPaper confirmed={request.confirmed} reservation={row} entry={entry}
+                    retry={() => { setEntry({}); setAttempt(value => value + 1); }} />
+                </View>
+              </ScrollView>
               <ReceiptEdge fill={paper} />
             </Animated.View>
           </View>
           <Animated.View onLayout={({ nativeEvent }) => setControlsHeight(nativeEvent.layout.height)}
             style={{ opacity: overlayProgress }}>
             <ReceiptModalActions onDone={() => dismiss()} onRate={directRate} rated={Boolean(order?.feedback)} opaque={opaque} />
-            {showPaging && <View style={styles.paging}>
-              <PageButton previous disabled={index === 0} onPress={() => { selectionFeedback(); change(index - 1); }} />
-              <Text variant="caption" color="#FFFFFF" accessibilityLiveRegion="polite">{total == null ? index + 1 : `${index + 1} of ${total}`}</Text>
-              <PageButton disabled={index + 1 >= rows.length && !hasMorePages}
-                onPress={() => {
-                  if (index + 1 < rows.length) { selectionFeedback(); change(index + 1); }
-                  else void loadMore();
-                }} />
-            </View>}
           </Animated.View>
         </Animated.View>
       </View>
@@ -364,17 +292,6 @@ function ReceiptSuccess() {
   }]}><CustomerIcon name="check" tint={color.status.positive.strong} /></Animated.View>;
 }
 
-function PageButton({ previous = false, disabled, onPress }: {
-  previous?: boolean; disabled: boolean; onPress: () => void;
-}) {
-  return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
-    accessibilityLabel={previous ? "Previous order" : "Next order"}
-    accessibilityState={{ disabled }} style={[styles.arrow, disabled && styles.disabled]}>
-    <Svg width={20} height={20} viewBox="0 0 20 20"><Path d={previous ? "m12 4-6 6 6 6" : "m8 4 6 6-6 6"}
-      stroke="#FFFFFF" strokeWidth={1.7} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
-  </Pressable>;
-}
-
 function ReceiptModalActions({ onDone, onRate, rated, opaque }: { onDone: () => void; onRate?: () => void; rated: boolean; opaque: boolean }) {
   return (
     <View style={styles.actions}>
@@ -403,18 +320,16 @@ function ReceiptAction({ label, onPress, opaque }: { label: string; onPress?: ()
 }
 
 const paper = freshMarket.paper;
+const actionGap = 20;
+const edgeHeight = 6;
 const styles = StyleSheet.create({
   host: { flex: 1 },
   overlay: { ...StyleSheet.absoluteFill, zIndex: 25 },
   dimmer: { backgroundColor: "rgba(7, 32, 33, 0.64)" },
   opaque: { backgroundColor: "#294746" },
   stage: { flex: 1, paddingHorizontal: 16, justifyContent: "center", alignItems: "center" },
-  dialog: { width: "100%", maxWidth: 448 },
+  dialog: { width: "100%", maxWidth: 448, gap: actionGap },
   printWindow: { overflow: "hidden" },
-  scroll: { flex: 1 },
-  scrollCue: { height: 30, backgroundColor: paper, borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: color.neutral.border, flexDirection: "row", alignItems: "center",
-    justifyContent: "center", gap: spacing.xxs },
   paper: { backgroundColor: paper, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
   masthead: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: spacing.xs, marginBottom: spacing.xs },
   confirmed: { width: 38, height: 38, borderRadius: radius.pill, alignItems: "center", justifyContent: "center",
@@ -422,10 +337,7 @@ const styles = StyleSheet.create({
   shop: { alignItems: "center", gap: spacing.xs, marginBottom: spacing.xs },
   rule: { borderBottomWidth: 1, borderStyle: "dashed", borderColor: color.neutral.borderStrong, marginVertical: spacing.xs },
   centerText: { textAlign: "center" },
-  paging: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md },
-  arrow: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
-  disabled: { opacity: 0.45 },
-  actions: { flexDirection: "row", marginTop: spacing.sm, gap: spacing.xs },
+  actions: { flexDirection: "row", gap: spacing.xs },
   actionWidth: { flex: 1, minWidth: 0 },
   action: { minHeight: 50, alignItems: "center", justifyContent: "center", padding: spacing.xs,
     borderRadius: radius.md, borderWidth: 1, borderColor: "rgba(255,255,255,0.78)", backgroundColor: "rgba(244,251,247,0.86)" },

@@ -70,8 +70,8 @@ export const radius = {
 
 export const font = {
   display: {
-    regular: homeFont.display,
-    semibold: homeFont.display,
+    regular: homeFont.body,
+    semibold: homeFont.semibold,
     bold: homeFont.display,
     extrabold: homeFont.display,
   },
@@ -89,13 +89,15 @@ export const font = {
 } as const;
 
 export const type = {
-  hero: { fontSize: 34, lineHeight: 41 },
-  h1: { fontSize: 29, lineHeight: 36 },
-  h2: { fontSize: 19, lineHeight: 25 },
+  hero: { fontSize: 28, lineHeight: 34 },
+  h1: { fontSize: 26, lineHeight: 32 },
+  h2: { fontSize: 21, lineHeight: 27 },
   h3: { fontSize: 16, lineHeight: 22 },
-  body: { fontSize: 16, lineHeight: 24 },
+  body: { fontSize: 15, lineHeight: 22 },
   bodySm: { fontSize: 14, lineHeight: 20 },
   caption: { fontSize: 12, lineHeight: 16 },
+  wordmark: { fontSize: 25, lineHeight: 31 },
+  navigation: { fontSize: 11, lineHeight: 15 },
 } as const;
 
 /**

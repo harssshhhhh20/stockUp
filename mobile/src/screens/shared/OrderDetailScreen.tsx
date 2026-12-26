@@ -1,5 +1,5 @@
 import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
@@ -12,7 +12,7 @@ import { OrderReceipt, OrderReceiptActions, ReceiptField, ReceiptItems } from ".
 import { OrderApi } from "../../api/endpoints";
 import { OrderDetail } from "../../api/types";
 import { reservationStatus } from "../../theme/statusMap";
-import { color, spacing } from "../../theme/tokens";
+import { spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { useAuth } from "../../state/AuthContext";
 import { useReceiptOverlay } from "../../components/ReceiptOverlay";

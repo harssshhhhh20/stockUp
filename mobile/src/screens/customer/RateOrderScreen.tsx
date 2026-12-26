@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
@@ -9,7 +9,7 @@ import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toast";
 import { FeedbackApi } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
-import { color, frost, font, radius, spacing } from "../../theme/tokens";
+import { color, frost, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
 type Chip = { key: "repliedFast" | "readyOnTime" | "stockAccurate"; icon: string; label: string };

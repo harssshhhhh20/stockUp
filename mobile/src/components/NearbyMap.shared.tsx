@@ -3,7 +3,7 @@ import { Animated, StyleSheet, View, type ViewStyle } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import type { NearbyStore } from "../api/types";
 import type { Coords } from "../state/useLocation";
-import { color, radius } from "../theme/tokens";
+import { color } from "../theme/tokens";
 import { motionTokens } from "../theme/motion";
 import { Text } from "./Text";
 
@@ -38,13 +38,13 @@ export const hasShopCoordinates = (store: NearbyStore): store is NearbyStore & C
 
 export const deviceTint = color.status.info.strong;
 export const areaTint = color.brand[700];
-const rangeFillOpacity = 0.16;
+const rangeFillOpacity = 0.12;
 export const rangeCircle = {
   stroke: color.neutral.borderStrong,
-  fill: `${color.brand[300]}29`,
+  fill: `${color.brand[300]}1F`,
   fillColor: color.brand[300],
   fillOpacity: rangeFillOpacity,
-  strokeWidth: 2,
+  strokeWidth: 1,
 };
 
 export function usePickupRadiusMotion(meters: number, motion: boolean, onUpdate: (meters: number) => void) {

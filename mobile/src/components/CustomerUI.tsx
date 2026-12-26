@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useShoppingArea } from "../state/ShoppingArea";
@@ -38,22 +38,27 @@ export function CustomerIcon({ name, size = 20, tint = color.brand[500] }: {
   </Svg>;
 }
 
-export function PickupSelector({ prominent = false, compact = false }: { prominent?: boolean; compact?: boolean }) {
+export function PickupSelector() {
   const { coords, loading, open } = useShoppingArea();
   const address = coords?.address?.trim();
-  const locality = coords?.label?.trim() || address?.split(",")[0] || (coords ? "Saved pickup area" : "Choose pickup area");
+  const parts = address?.split(",").map(part => part.trim()).filter(Boolean) ?? [];
+  const label = coords?.label?.trim();
+  const locality = parts.find(part => /[\p{L}]{2}/u.test(part)) ?? parts[0];
+  const primary = label || locality || (coords ? "Saved pickup area" : "Choose pickup area");
+  const primaryKey = primary.toLowerCase();
+  const secondary = parts.find(part => {
+    const candidate = part.toLowerCase();
+    return /[\p{L}]{2}/u.test(part) && !primaryKey.includes(candidate) && !candidate.includes(primaryKey)
+      && !["india", "भारत"].includes(candidate);
+  });
+  const status = loading && !coords ? "Finding your area…" : secondary;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Pickup area. ${locality}${address ? `. ${address}` : ""}`}
-      onPress={open} style={({ pressed }) => [styles.location, prominent && styles.prominent, compact && styles.compact,
-        pressed && styles.pressed]}>
-      <View style={styles.pin}><CustomerIcon name="pin" /></View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Pickup area. ${primary}${status ? `. ${status}` : ""}`}
+      onPress={open} style={({ pressed }) => [styles.location, pressed && styles.pressed]}>
+      <CustomerIcon name="pin" size={20} />
       <View style={styles.grow}>
-        {prominent && !compact && <Text variant="caption" color={color.neutral.inkFaint}>Pickup area</Text>}
-        <Text variant="bodySm" weight="bold" numberOfLines={1}>{locality}</Text>
-        {(loading && !coords || address && address !== locality) &&
-          <Text variant="bodySm" color={prominent ? color.neutral.inkFaint : color.neutral.inkMuted} numberOfLines={1}>
-            {loading && !coords ? "Finding your area…" : address}
-          </Text>}
+        <Text variant="bodySm" weight="semibold" numberOfLines={1}>{primary}</Text>
+        {status && <Text variant="caption" color={color.neutral.inkMuted} numberOfLines={1}>{status}</Text>}
       </View>
       <CustomerIcon name="down" size={16} />
     </Pressable>
@@ -84,17 +89,8 @@ export function DiscoverySkeleton({ label, count = 3 }: { label: string; count?:
 }
 
 const styles = StyleSheet.create({
-  location: {
-    minHeight: 54, borderWidth: 1, borderColor: color.neutral.border, borderRadius: radius.md,
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, flexDirection: "row",
-    alignItems: "center", gap: spacing.xs, backgroundColor: color.neutral.surface,
-  },
-  prominent: { backgroundColor: color.brand[100], borderColor: color.brand[100], paddingVertical: spacing.xs },
-  compact: { minHeight: 48, paddingVertical: spacing.xxs },
-  pin: {
-    width: 34, height: 34, borderRadius: radius.sm, backgroundColor: color.brand[100],
-    alignItems: "center", justifyContent: "center",
-  },
+  location: { minHeight: 44, borderRadius: radius.md, paddingVertical: spacing.xxs, paddingHorizontal: spacing.xxs,
+    flexDirection: "row", alignItems: "center", gap: spacing.xs },
   grow: { flex: 1, minWidth: 0 },
   pressed: { backgroundColor: color.brand[100] },
   placeholders: { gap: spacing.xs },

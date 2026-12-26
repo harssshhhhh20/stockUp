@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Keyboard, RefreshControl, TextInput, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
@@ -120,7 +120,7 @@ export function ShopsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
+  content: { padding: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
   search: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.xs,
     paddingHorizontal: spacing.sm, backgroundColor: color.brand[100], borderRadius: 12 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, color: color.neutral.ink },

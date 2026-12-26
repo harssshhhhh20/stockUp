@@ -9,7 +9,7 @@ handover is confirmed with a 6-digit code.
 ## Repository layout
 
 ```
-backend/          Spring Boot 3.5 API (Java 23, Postgres, Redis, Flyway)
+backend/          Spring Boot 3.5 API (Java 23 target, PostgreSQL, Redis, RabbitMQ, Flyway)
 mobile/           React Native (Expo) app — both shopper and shopkeeper
 infrastructure/   docker compose for Postgres, Redis, RabbitMQ
 docs/             changelog and notes
@@ -34,7 +34,7 @@ cd backend && ./mvnw spring-boot:run
 Start the app:
 
 ```bash
-cd mobile && npm install && npm start
+cd mobile && npm ci && npm start
 ```
 
 Press `w` for the browser, or scan the QR code with Expo Go. See
@@ -55,32 +55,21 @@ Nothing is required for local development.
 | `ADMIN_TOTP_SECRET` | Private Base32 authenticator key for the account named by `ADMIN_EMAIL` |
 | `STOCKUP_DB_POOL_SIZE` | Maximum PostgreSQL connections per API instance (default 12) |
 
-## Backend hosting on an Oracle Cloud VM
+## Backend hosting on Render
 
-The [Oracle Compose stack](infrastructure/compose/docker-compose.oracle.yml)
-runs the API, PostgreSQL, Redis, RabbitMQ and Caddy on one VM. Caddy publishes
-HTTP and HTTPS. The API and datastores stay on the Compose network, and named
-volumes preserve database, broker, cache and certificate data.
+Deploy the backend as a Render Docker web service. Use the repository root
+as the build context and `backend/Dockerfile` as the Dockerfile path.
+The image builds with Maven 3.9.16 and Java 25 and runs on a Java 25 JRE.
 
-1. Point an API hostname at the VM and allow inbound TCP 80 and 443. Copy
-   [the environment template](infrastructure/compose/.env.oracle.example) to
-   `.env.oracle` at the repository root and set its permissions to `600`.
-   Set `STOCKUP_SITE` to that hostname, fill in the admin email and verified
-   Brevo sender, then generate a different random value for each password and
-   JWT signing secret using `openssl rand -hex 32`.
-2. Build and start from the repository root.
-
-   ```bash
-   docker compose -p stockup --env-file .env.oracle \
-     -f infrastructure/compose/docker-compose.oracle.yml up -d --build --wait
-   ```
-
-3. Check `/actuator/health` on the deployed HTTPS URL. Set
-   `EXPO_PUBLIC_API_URL` in `mobile/.env` to that URL and restart Expo. For
-   independent phone access to the JavaScript bundle, use an installed build.
-4. Sign in to StockUp with the admin email to create the account in the hosted
-   database. Restart the API once, then sign in again at `/admin/index.html` on
-   the deployed URL to use the admin console.
+1. Configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_URL`,
+   `RABBITMQ_URL` and `JWT_SECRET` in the service environment.
+2. Set `STOCKUP_EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` and a verified
+   `EMAIL_SENDER`. Set `CORS_ALLOWED_ORIGINS` to the deployed web app origin.
+3. Set the Render health check path to `/api/health`. It returns `UP`
+   without authentication and checks process liveness.
+4. Set `EXPO_PUBLIC_API_URL` to the Render HTTPS URL before exporting the
+   web build or building the native app. The admin console is available
+   at `/admin/index.html` on the API origin.
 
 The admin console and its API use the same HTTPS origin. After the session
 security upgrade, existing sessions expire and users must sign in again. Ship
@@ -107,14 +96,6 @@ The console asks for the email code first, then the authenticator code. Only
 the configured account can complete this flow. Existing admin sessions require
 a new sign-in after upgrading.
 
-The stack initializes a nonsuperuser database owner for the API on a fresh
-PostgreSQL volume. Back up PostgreSQL off the VM. Keep the named volumes when
-restarting or replacing containers. For a disposable local test, use a separate
-Compose project, `STOCKUP_SITE=https://localhost`, `STOCKUP_BIND_ADDRESS=127.0.0.1`,
-alternate port mappings and `STOCKUP_EMAIL_PROVIDER=console`. Console mode
-prints OTPs to the backend log and is for local tests. Leave the production
-provider set to `brevo`.
-
 ## How the domain fits together
 
 1. **Basket** — a shopper's list. Broadcasts to nearby shops shortly after
@@ -125,25 +106,13 @@ provider set to `brevo`.
 4. **Reservation** — the shopper commits to one offer.
    `PENDING_NOTIFICATION → ACTIVE` (an OTP is issued) `→ COMPLETED`, or a
    cancellation/expiry.
-5. **Notification** — every step above writes to an in-app feed and mirrors to
-   email.
+5. **Notifications** — shoppers and merchants receive in-app updates and
+   eligible devices can receive push alerts.
 
 ### Bharosa Score
 
-A 0–100 trust score per merchant, starting at 100, adjusted automatically:
-
-| Event | Delta |
-|---|---|
-| Completed a pickup | +5 |
-| Replied to a request | +2 |
-| Never opened a request before it expired | −2 |
-| Opened a request, then let it expire unanswered | −8 |
-| Cancelled a confirmed reservation | −10 |
-| Let a confirmed reservation expire unfulfilled | −25 |
-
-Ignoring a request you've seen costs more than never seeing it — that's
-deliberate. Merchants also can't cancel within 3 minutes of a reservation
-expiring, so a shopper isn't stranded with no time to react.
+Merchant trust scores reflect pickup outcomes, responsiveness and customer
+ratings. Shop discovery and profiles show the score and relevant trust signals.
 
 ## Tests
 

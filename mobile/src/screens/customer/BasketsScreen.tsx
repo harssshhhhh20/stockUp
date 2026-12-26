@@ -1,5 +1,5 @@
 import { CustomerIcon, DiscoverySkeleton } from "../../components/CustomerUI";
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
@@ -76,7 +76,7 @@ export function BasketsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.xl, paddingBottom: spacing.xxl },
+  content: { padding: spacing.md, paddingTop: spacing.sm, gap: spacing.xl, paddingBottom: spacing.xxl },
   group: { gap: spacing.xxs },
   summary: { flex: 1, minWidth: 0, gap: spacing.xxs },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },

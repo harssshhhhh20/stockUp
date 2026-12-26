@@ -1,6 +1,6 @@
 import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
 import React, { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
 import { Card } from "../../components/Card";
@@ -13,7 +13,7 @@ import { DiscoveryApi } from "../../api/endpoints";
 import { BasketCategory, NearbyStore } from "../../api/types";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { formatShopDistance } from "../../lib/placeAddress";
-import { color, radius, spacing } from "../../theme/tokens";
+import { color, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 import { DEFAULT_SHOP_RANGE_METERS } from "../../lib/shopRange";
 
