@@ -1,5 +1,5 @@
 import { StockUpBasketLoader } from "../../components/StockUpBasketLoader";
-import React, { useCallback, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppBar } from "../../components/AppBar";
@@ -9,13 +9,13 @@ import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
 import { BharosaBadge } from "../../components/BharosaBadge";
 import { ReputationBanner } from "../../components/ReputationBanner";
-import { DiscoveryApi } from "../../api/endpoints";
-import { BasketCategory, NearbyStore } from "../../api/types";
+import { BasketCategory } from "../../api/types";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { formatShopDistance } from "../../lib/placeAddress";
 import { color, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
-import { DEFAULT_SHOP_RANGE_METERS } from "../../lib/shopRange";
+import { isShopRangeMeters } from "../../lib/shopRange";
+import { useNearbyShops } from "../../lib/shopDiscovery";
 
 /**
  * Choose specific shops instead of broadcasting to everyone nearby.
@@ -27,36 +27,24 @@ import { DEFAULT_SHOP_RANGE_METERS } from "../../lib/shopRange";
 export function PickShopsScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
-  const { selected: initial = [], editingBasket = false, rangeMeters = DEFAULT_SHOP_RANGE_METERS } = (route.params ?? {}) as {
+  const { selected: initial = [], editingBasket = false, rangeMeters: override } = (route.params ?? {}) as {
     editingBasket?: boolean;
     rangeMeters?: number;
     selected?: string[];
   };
   const category: BasketCategory = "GROCERY";
 
-  const { coords, open } = useShoppingArea();
-  const [stores, setStores] = useState<NearbyStore[] | null>(null);
+  const { coords, open, rangeMeters: preference } = useShoppingArea();
+  const basketRange = isShopRangeMeters(override) ? override : undefined;
+  const rangeMeters = basketRange ?? preference;
+  const { shops, loading, failed: loadFailed, reload: load } = useNearbyShops(coords ? rangeMeters : null);
+  const stores = useMemo(() => shops.filter(shop => shop.acceptingRequests !== false), [shops]);
   const [selected, setSelected] = useState<string[]>(initial);
+  const ready = !!coords && rangeMeters != null && !loading && !loadFailed;
 
-  const [loadFailed, setLoadFailed] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!coords) return;
-    setLoadFailed(false);
-    try {
-      const nearby = await DiscoveryApi.nearby(coords.latitude, coords.longitude, rangeMeters);
-      // Only shops that can answer this kind of request; the server enforces it too.
-      const eligible = nearby.filter((s) => s.acceptingRequests !== false && s.businessType !== "RESTAURANT");
-      setStores(eligible);
-      setSelected(previous => previous.filter(id => eligible.some(store => store.storeId === id)));
-    } catch {
-      setLoadFailed(true);
-    }
-  }, [coords, rangeMeters]);
-
-  React.useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => {
+    if (ready) setSelected(previous => previous.filter(id => stores.some(store => store.storeId === id)));
+  }, [ready, stores]);
 
   function toggle(storeId: string) {
     setSelected((prev) =>
@@ -85,7 +73,7 @@ export function PickShopsScreen() {
           </Card>
         ) : loadFailed ? (
           <EmptyState title="Couldn’t load nearby shops" action={<Button label="Retry" onPress={load} />} />
-        ) : stores === null ? (
+        ) : !ready ? (
           <StockUpBasketLoader size="section" label="Finding shops" style={styles.loader} />
         ) : stores.length === 0 ? (
           <EmptyState
@@ -124,14 +112,14 @@ export function PickShopsScreen() {
         )}
       </ScrollView>
 
-      {stores && stores.length > 0 ? (
+      {ready && stores.length > 0 ? (
         <View style={styles.footer}>
           <Button
             variant="basket"
             label={selected.length === 0 ? "Pick at least one shop" : `Ask ${selected.length} ${selected.length === 1 ? "shop" : "shops"}`}
             disabled={selected.length === 0}
             onPress={() => {
-              const params = { storeIds: selected, category, rangeMeters };
+              const params = { storeIds: selected, category, rangeMeters: basketRange };
               if (editingBasket) nav.popTo("CreateBasket", params);
               else nav.navigate("CreateBasket", params);
             }}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import MapView from "react-native-maps";
+import MapView, { Marker } from "react-native-maps";
 import type { Coords } from "../state/useLocation";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { FixedMapPin } from "./FixedMapPin";
@@ -8,6 +8,7 @@ import { FixedMapPin } from "./FixedMapPin";
 export type PinProps = {
   target: Coords | null;
   moving: boolean;
+  preview?: boolean;
   onMove: () => void;
   onSettled: (point: Coords) => void;
   onReady: () => void;
@@ -15,7 +16,7 @@ export type PinProps = {
 
 const overview: Coords = { latitude: 22, longitude: 79 };
 
-export function PinMap({ target, moving, onMove, onSettled, onReady }: PinProps) {
+export function PinMap({ target, moving, preview, onMove, onSettled, onReady }: PinProps) {
   const motion = useMotionEnabled();
   const map = useRef<MapView>(null);
   const initial = useRef(target);
@@ -36,15 +37,17 @@ export function PinMap({ target, moving, onMove, onSettled, onReady }: PinProps)
   return <View style={styles.fill}>
     <MapView ref={map} style={StyleSheet.absoluteFill}
       initialRegion={{ ...(initial.current ?? overview), latitudeDelta: delta, longitudeDelta: delta }}
-      accessibilityLabel="Pickup map. Move the map to position the center pin."
+      accessibilityLabel={preview ? "Registered shop location" : "Pickup map. Move the map to position the center pin."}
       rotateEnabled={false}
       pitchEnabled={false}
       toolbarEnabled={false}
       onMapReady={() => { setReady(true); onReady(); }}
       onRegionChange={onMove}
       onRegionChangeComplete={({ latitude, longitude }) => onSettled({ latitude, longitude })}
-    />
-    <FixedMapPin moving={moving} />
+    >
+      {preview && target && <Marker coordinate={target} title="Registered shop location" />}
+    </MapView>
+    {!preview && <FixedMapPin moving={moving} />}
   </View>;
 }
 

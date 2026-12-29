@@ -1,8 +1,6 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BharosaRing } from "../../components/BharosaRing";
 import { Button } from "../../components/Button";
 import { CustomerIcon } from "../../components/CustomerUI";
 import { ShopperSheet } from "../../components/DiscoveryFilters";
@@ -14,26 +12,22 @@ import { Text } from "../../components/Text";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toast";
 import { ApiError } from "../../api/client";
-import { OrderApi } from "../../api/endpoints";
-import { MerchantStats } from "../../api/types";
 import { useAuth } from "../../state/AuthContext";
 import { color, frost, font, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
 
 export function ProfileScreen() {
-  const { email, profile, merchantProfile, store, signOut, updateProfile, deleteProfile } = useAuth();
+  const { email, profile, signOut, updateProfile, deleteProfile } = useAuth();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { open: openArea } = useShoppingArea();
   const motion = useMotionEnabled();
   const [updated, setUpdated] = useState(false);
-  const [panel, setPanel] = useState<"about" | "shop" | "logout" | "delete" | null>(null);
+  const [panel, setPanel] = useState<"about" | "logout" | "delete" | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [showShareText, setShowShareText] = useState(false);
-  const isMerchant = !!merchantProfile && !!store;
-  const [stats, setStats] = useState<MerchantStats | null>(null);
   const [draft, setDraft] = useState<{ firstName: string; lastName: string; phone: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -91,16 +85,7 @@ export function ProfileScreen() {
   }
 
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!isMerchant) return;
-      OrderApi.merchantStats(30)
-        .then(setStats)
-        .catch(() => setStats(null));
-    }, [isMerchant])
-  );
-
-  function toggle(next: "about" | "shop" | "logout" | "delete") {
+  function toggle(next: "about" | "logout" | "delete") {
     if (saving || loggingOut || deleting) return;
     animateLayout(motion);
     setDeleteError("");
@@ -210,33 +195,7 @@ export function ProfileScreen() {
               <Button label="Cancel" variant="ghost" onPress={() => setDraft(null)} disabled={saving} />
             </View>
           )}
-          {isMerchant && store && merchantProfile && <>
-            <MenuRow label="Your shop" icon="Shop" onPress={() => toggle("shop")} expanded={panel === "shop"} />
-            {panel === "shop" && (
-              <View style={styles.detail}>
-                <Text variant="h3">{store.name}</Text>
-                <Text variant="bodySm" color={color.neutral.inkMuted}>
-                  {[store.addressLine1, store.city, store.state, store.postalCode].filter(Boolean).join(", ")}
-                </Text>
-                <View style={styles.scoreRow}>
-                  <BharosaRing score={stats?.bharosaScore ?? merchantProfile.bharosaScore} />
-                  <View style={styles.identityCopy}>
-                    <Text variant="body" weight="bold">Bharosa Score</Text>
-                    <Text variant="bodySm" color={color.neutral.inkMuted}>Based on request replies and pickup reliability.</Text>
-                  </View>
-                </View>
-                {stats && <>
-                  <Text variant="caption" color={color.neutral.inkMuted}>Last 30 days</Text>
-                  <Info label="Orders completed" value={String(stats.ordersCompleted)} />
-                  <Info label="Average reply" value={replyTime(stats.averageResponseSeconds)} />
-                  <Info label="Requests answered" value={percent(stats.answeredRate)} />
-                  <Info label="Completion rate" value={percent(stats.completionRate)} />
-                  <Info label="Cancellations" value={percent(stats.cancellationRate)} />
-                  <Info label="Different shoppers" value={String(stats.distinctCustomers)} />
-                </>}
-              </View>
-            )}
-          </>}
+
         </View>
 
         <View style={styles.section}>
@@ -267,7 +226,6 @@ export function ProfileScreen() {
       </ShopperSheet>}
       {panel === "delete" && <ShopperSheet title="Delete profile" onClose={() => { if (!deleting) setPanel(null); }}>
         <Text variant="bodySm">This permanently removes your profile and sign-in access. Past transaction records are retained.</Text>
-        {isMerchant && <Text variant="bodySm">Your shop will stop receiving requests and disappear from nearby discovery.</Text>}
         {!!deleteError && <Text variant="bodySm" accessibilityLiveRegion="polite" color={color.status.urgent.strong}>{deleteError}</Text>}
         <Button label="Permanently delete profile" variant="danger" loading={deleting} onPress={removeAccount} />
         <Button label="Keep my profile" variant="secondary" disabled={deleting} onPress={() => setPanel(null)} />
@@ -299,23 +257,6 @@ function MenuRow({ label, icon, onPress, expanded, danger, disabled }: {
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
-  return <View style={styles.infoRow}>
-    <Text variant="bodySm" color={color.neutral.inkMuted} style={styles.menuLabel}>{label}</Text>
-    <Text variant="bodySm" weight="semibold">{value}</Text>
-  </View>;
-}
-
-function percent(value: number | null) {
-  return value == null ? "—" : `${Math.round(value * 100)}%`;
-}
-
-function replyTime(seconds: number | null) {
-  if (seconds == null) return "—";
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
@@ -341,6 +282,4 @@ const styles = StyleSheet.create({
   menuLabel: { flex: 1, minWidth: 0 },
   disabled: { opacity: .55 },
   detail: { paddingVertical: spacing.sm, gap: spacing.xs },
-  scoreRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginVertical: spacing.xs },
-  infoRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 });

@@ -6,7 +6,7 @@ import { motionTokens, useMotionEnabled } from "../theme/motion";
 import type { PinProps } from "./PinMap";
 import { FixedMapPin } from "./FixedMapPin";
 
-export function PinMap({ target, moving, onMove, onSettled, onReady }: PinProps) {
+export function PinMap({ target, moving, preview, onMove, onSettled, onReady }: PinProps) {
   const motion = useMotionEnabled();
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -21,6 +21,8 @@ export function PinMap({ target, moving, onMove, onSettled, onReady }: PinProps)
     const instance = L.map(node.current, { scrollWheelZoom: false, zoomControl: false })
       .setView(point ? [point.latitude, point.longitude] : [22, 79], point ? 16 : 4);
     map.current = instance;
+    if (preview && point) L.circleMarker([point.latitude, point.longitude], { radius: 8, weight: 3, color: "#FFFFFF",
+      fillColor: "#261C15", fillOpacity: 1 }).addTo(instance).bindTooltip("Registered shop location");
     L.control.zoom({ position: "topleft" }).addTo(instance);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -37,7 +39,7 @@ export function PinMap({ target, moving, onMove, onSettled, onReady }: PinProps)
     observer.observe(node.current);
     callbacks.current.onReady();
     return () => { observer.disconnect(); instance.remove(); map.current = null; };
-  }, []);
+  }, [preview]);
 
   useEffect(() => {
     if (!target || lastTarget.current === target || !map.current) return;
@@ -51,9 +53,9 @@ export function PinMap({ target, moving, onMove, onSettled, onReady }: PinProps)
   }, [motion, target]);
 
   return <View style={styles.fill}>
-    <div ref={node} aria-label="Pickup map. Pan to move the center pin. Use arrow keys when the map has focus."
+    <div ref={node} aria-label={preview ? "Registered shop location. Use arrow keys to pan." : "Pickup map. Pan to move the center pin. Use arrow keys when the map has focus."}
       style={{ position: "absolute", inset: 0, zIndex: 0 }} />
-    <FixedMapPin moving={moving} />
+    {!preview && <FixedMapPin moving={moving} />}
   </View>;
 }
 

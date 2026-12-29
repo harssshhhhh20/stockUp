@@ -1,10 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { type Coords, useLocation } from "./useLocation";
 import { useAuth } from "./AuthContext";
 import { AreaSheet } from "../components/AreaSheet";
 import { readableAddress, samePoint } from "../lib/placeAddress";
-import { DEFAULT_SHOP_RANGE_METERS } from "../lib/shopRange";
+import { DEFAULT_SHOP_RANGE_METERS, isShopRangeMeters } from "../lib/shopRange";
 
 export type Place = Coords & { address: string; label?: string; source?: "gps" | "map" | "search" };
 export type Places = { selected: Place | null; saved: Place[] };
@@ -19,7 +19,7 @@ const Context = createContext({
   open: () => {},
   openCurrent: () => {},
   loading: true,
-  rangeMeters: DEFAULT_SHOP_RANGE_METERS,
+  rangeMeters: null as number | null,
   setRangeMeters: (_meters: number) => {},
 });
 export const useShoppingArea = () => useContext(Context);
@@ -35,7 +35,24 @@ function AreaState({ account, children }: { account: string; children: React.Rea
   const [places, setPlaces] = useState<Places>(empty);
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState<"current" | "search" | null>(null);
-  const [rangeMeters, setRangeMeters] = useState(DEFAULT_SHOP_RANGE_METERS);
+  const [rangeMeters, setRange] = useState<number | null>(null);
+  const rangeWrites = useRef(Promise.resolve());
+  const rangeKey = "stockup.pickupRadius." + account;
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(rangeKey).then(raw => {
+      const saved = Number(raw);
+      if (active) setRange(isShopRangeMeters(saved) ? saved : DEFAULT_SHOP_RANGE_METERS);
+    }).catch(() => { if (active) setRange(DEFAULT_SHOP_RANGE_METERS); });
+    return () => { active = false; };
+  }, [rangeKey]);
+  const setRangeMeters = useCallback((meters: number) => {
+    if (!isShopRangeMeters(meters)) return;
+    setRange(meters);
+    rangeWrites.current = rangeWrites.current
+      .then(() => AsyncStorage.setItem(rangeKey, String(meters)))
+      .catch(() => {});
+  }, [rangeKey]);
   const key = "stockup.places." + account;
   useEffect(() => {
     let active = true;

@@ -118,7 +118,7 @@ export function HomeScreen() {
   }, []);
 
   function buildBasket() {
-    nav.navigate("CreateBasket", { category: "GROCERY", rangeMeters });
+    nav.navigate("CreateBasket", { category: "GROCERY" });
   }
 
   const changeRange = (meters: number) => { setRangeMeters(meters); setShowDevice(false); };
@@ -185,9 +185,9 @@ export function HomeScreen() {
                 </ScrollView>
               ) : (
                 <>
-                  <NearbyMap coords={searchArea} deviceCoords={currentDevice} center={showDevice ? currentDevice : null}
+                  {rangeMeters == null ? <DiscoverySkeleton label="Finding shops" /> : <NearbyMap coords={searchArea} deviceCoords={currentDevice} center={showDevice ? currentDevice : null}
                     stores={matchingShops} rangeMeters={rangeMeters} onShopPress={openShop}
-                    selectedStoreId={selectedShopId ?? undefined} height="100%" />
+                    selectedStoreId={selectedShopId ?? undefined} height="100%" />}
                   <Pressable accessibilityRole="button" accessibilityLabel={showDevice ? "Back to pickup area" : "Locate me"}
                     accessibilityState={{ busy: locating }} disabled={locating} onPress={locateOnMap}
                     style={({ pressed }) => [styles.locate, (pressed || showDevice) && styles.selected]}>
@@ -234,7 +234,7 @@ export function HomeScreen() {
       {selectedShop && <MapShopDetails key={selectedShop.storeId} shop={selectedShop} origin={selection?.origin} onClose={() => setSelection(null)}
         onBuildBasket={() => {
           setSelection(null);
-          nav.navigate("CreateBasket", { category: "GROCERY", rangeMeters, storeIds: [selectedShop.storeId],
+          nav.navigate("CreateBasket", { category: "GROCERY", storeIds: [selectedShop.storeId],
             targetShop: { id: selectedShop.storeId, name: selectedShop.name } });
         }} />}
     </View>

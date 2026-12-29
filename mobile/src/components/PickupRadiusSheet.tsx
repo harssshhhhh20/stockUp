@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { motionTokens, useMotionEnabled } from "../theme/motion";
 import { color, radius, spacing } from "../theme/tokens";
@@ -7,7 +7,7 @@ import { ShopRangePicker } from "./ShopRangePicker";
 import { Text } from "./Text";
 
 export function PickupRadiusSheet({ meters, onChange, count, loading }: {
-  meters: number;
+  meters: number | null;
   onChange: (value: number) => void;
   count?: number;
   loading: boolean;
@@ -23,11 +23,7 @@ export function PickupRadiusSheet({ meters, onChange, count, loading }: {
 
 function NearbyShopCount({ count, loading }: { count?: number; loading: boolean }) {
   const motion = useMotionEnabled();
-  const [lastCount, setLastCount] = useState(count);
   const progress = useRef(new Animated.Value(loading ? 0 : 1)).current;
-  useEffect(() => {
-    if (count !== undefined) setLastCount(count);
-  }, [count]);
   useEffect(() => {
     const toValue = loading ? 0 : 1;
     if (!motion) { progress.setValue(toValue); return; }
@@ -40,17 +36,16 @@ function NearbyShopCount({ count, loading }: { count?: number; loading: boolean 
   }, [loading, motion, progress]);
 
   if (!loading && count === undefined) return null;
-  const number = count ?? lastCount;
-  const suffix = number === 1 ? "shop nearby" : "shops nearby";
-  const announcement = loading ? "Finding nearby shops" : number ? `${number} ${suffix}` : "No shops found";
+  const suffix = count === 1 ? "shop nearby" : "shops nearby";
+  const announcement = loading ? "Finding nearby shops" : count ? `${count} ${suffix}` : "No shops found";
   return <View accessibilityRole="text" accessibilityLabel={announcement} accessibilityLiveRegion="polite"
     accessibilityState={{ busy: loading }} testID="nearby-shop-count" style={styles.count}>
     <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
       style={[styles.countLine, { opacity: progress }]}>
-      {number ? <>
-        <AnimatedQuantity value={number} size="caption" />
+      {count ? <>
+        <AnimatedQuantity value={count} size="caption" />
         <Text variant="caption" color={color.neutral.inkFaint}>{suffix}</Text>
-      </> : <Text variant="caption" color={color.neutral.inkFaint}>{number === 0 ? "No shops found" : "Finding nearby shops"}</Text>}
+      </> : <Text variant="caption" color={color.neutral.inkFaint}>{count === 0 ? "No shops found" : "Finding nearby shops"}</Text>}
     </Animated.View>
     <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
       style={[styles.skeletonLayer, { opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>

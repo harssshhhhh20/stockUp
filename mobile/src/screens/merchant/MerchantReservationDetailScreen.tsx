@@ -7,7 +7,7 @@ import { useCallback, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { EmptyState } from "../../components/EmptyState";
-import { AppBar } from "../../components/AppBar";
+import { MerchantSurface } from "../../components/MerchantSurface";
 import { Card } from "../../components/Card";
 import { Text } from "../../components/Text";
 import { Button } from "../../components/Button";
@@ -16,7 +16,7 @@ import { OtpInput } from "../../components/OtpInput";
 import { TextField } from "../../components/TextField";
 import { useToast } from "../../components/Toast";
 import { OrderApi, ReservationApi } from "../../api/endpoints";
-import { Reservation } from "../../api/types";
+import { OrderDetail, Reservation } from "../../api/types";
 import { reservationStatus } from "../../theme/statusMap";
 import { useAuth } from "../../state/AuthContext";
 import { color, spacing } from "../../theme/tokens";
@@ -32,8 +32,9 @@ export function MerchantReservationDetailScreen() {
 
   const [loadFailed, setLoadFailed] = useState(false);
   const [reservation, setReservation] = useState<Reservation | null>(null);
-  const [confirmedCount, setConfirmedCount] = useState<number | null>(null);
-  const verification = useRef(false);
+  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [itemsFailed, setItemsFailed] = useState(false);
+  const operation = useRef(false);
   const [otp, setOtp] = useState("");
   const [minutes,setMinutes] = useState("20");
   const [busy, setBusy] = useState(false);
@@ -45,7 +46,8 @@ export function MerchantReservationDetailScreen() {
     try {
       setReservation(await ReservationApi.detail(reservationId));
       setLoadFailed(false);
-      void OrderApi.detail(reservationId).then(order => setConfirmedCount(order.receiptLines?.length ?? null)).catch(() => {});
+      setItemsFailed(false);
+      void OrderApi.detail(reservationId).then(setOrder).catch(() => setItemsFailed(true));
     } catch {
       setLoadFailed(true);
     }
@@ -58,14 +60,16 @@ export function MerchantReservationDetailScreen() {
   );
 
   async function preparation(value: number) {
+    if (operation.current) return;
+    operation.current = true;
     setBusy(true);
     try { await ReservationApi.preparation(reservationId,value); await load(); }
     catch(e) { toast(e instanceof ApiError ? e.message : "Couldn’t update preparation.", "urgent"); }
-    finally { setBusy(false); }
+    finally { operation.current = false; setBusy(false); }
   }
   async function complete() {
-    if (verification.current || busy || otp.length !== 6 || reservation?.status !== "ACTIVE") return;
-    verification.current = true;
+    if (operation.current || busy || otp.length !== 6 || reservation?.status !== "ACTIVE") return;
+    operation.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -84,12 +88,14 @@ export function MerchantReservationDetailScreen() {
       const message = e instanceof ApiError ? e.fieldErrors[0]?.message ?? e.message : "Couldn’t verify this pickup.";
       setError(/^invalid otp\.?$/i.test(message) ? "That code doesn't match. Ask the customer to check again." : message);
     } finally {
-      verification.current = false;
+      operation.current = false;
       setBusy(false);
     }
   }
 
   async function cancel() {
+    if (operation.current) return;
+    operation.current = true;
     setBusy(true);
     try {
       await ReservationApi.cancel(reservationId, reason.trim());
@@ -100,6 +106,7 @@ export function MerchantReservationDetailScreen() {
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't cancel", "urgent");
     } finally {
+      operation.current = false;
       setBusy(false);
     }
   }
@@ -108,8 +115,8 @@ export function MerchantReservationDetailScreen() {
   const isActive = reservation?.status === "ACTIVE";
 
   return (
+    <MerchantSurface title="Pickup" subtitle={`Reservation #${reservationId.slice(0, 8).toUpperCase()}`} onBack={() => nav.goBack()}>
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
-      <AppBar dark title="Pickup" subtitle={`Reservation ${reservationId.slice(0, 8)}`} onBack={() => nav.goBack()} />
       <ScrollView contentContainerStyle={[styles.content, contentWidth.column]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {loadFailed && <EmptyState title="Couldn’t refresh pickup" action={<Button label="Retry" onPress={load} variant="secondary" />} />}
         {!reservation ? (
@@ -117,8 +124,10 @@ export function MerchantReservationDetailScreen() {
         ) : (
           <>
             <Receipt title="Pickup details">
-              {s ? <StatusPill status={s.status} label={s.label} /> : null}
-              {confirmedCount != null && <Text variant="bodySm">{confirmedCount} confirmed {confirmedCount === 1 ? "item" : "items"}</Text>}
+              {s ? <StatusPill status={s.status} label={reservation.status === "CUSTOMER_CANCELLED" ? "Customer cancelled" : s.label} /> : null}
+              <Text variant="bodySm">Reserved {new Date(reservation.reservedAt).toLocaleString()}</Text>
+              {!!reservation.storeAddress && <Text variant="bodySm">{reservation.storeAddress}</Text>}
+              {!!order?.cancellationReason && <Text variant="bodySm">{order.cancellationReason}</Text>}
               {isActive && !!reservation.expiresAt && <Text variant="bodySm">Collect by {new Date(reservation.expiresAt).toLocaleString()}</Text>}
               {reservation.status === "COMPLETED" && <FadeIn duration={350} fromScale={0.85}>
                 <CustomerIcon name="check" size={28} tint={color.status.positive.strong} />
@@ -135,6 +144,17 @@ export function MerchantReservationDetailScreen() {
                   : "This reservation was cancelled."}
               </Text>
             </Receipt>
+            <Card>
+              <Text variant="h3" accessibilityRole="header">Reserved items</Text>
+              {!order && !itemsFailed && <ContentSkeleton label="Loading reserved items" height={50} lines={1} />}
+              {itemsFailed && <Button label="Retry loading items" variant="secondary" onPress={load} />}
+              {order && (order.receiptLines?.length ? order.receiptLines.map((line, index) =>
+                <View key={index} style={styles.line}>
+                  <Text variant="bodySm" style={styles.itemName}>{line.itemName}</Text>
+                  <Text variant="bodySm" weight="bold">{line.quantity} {line.unit}</Text>
+                </View>) : order.reservedItems?.length ? order.reservedItems.map((item, index) =>
+                  <Text key={index} variant="bodySm">{item}</Text>) : <Text variant="bodySm">No reserved item details available.</Text>)}
+            </Card>
 
             {isActive && <Card>
               <Text variant="h3">{reservation.readyAt ? "Ready for collection" : "Preparation"}</Text>
@@ -155,7 +175,7 @@ export function MerchantReservationDetailScreen() {
                   <OtpInput value={otp} editable={!busy} onChange={value => { setOtp(value); setError(null); }} invalid={!!error} onSubmit={complete} />
                 </View>
                 {error ? (
-                  <Text variant="bodySm" color={color.status.urgent.strong}>
+                  <Text accessibilityRole="alert" variant="bodySm" color={color.status.urgent.strong}>
                     {error}
                   </Text>
                 ) : null}
@@ -204,6 +224,7 @@ export function MerchantReservationDetailScreen() {
         )}
       </ScrollView>
     </KeyboardAvoidingView>
+    </MerchantSurface>
   );
 }
 
@@ -215,6 +236,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
+  line: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, justifyContent: "space-between" },
+  itemName: { flexShrink: 1 },
   explain: { marginTop: spacing.xxs },
   otpWrap: { marginVertical: spacing.sm },
   reasonInput: {

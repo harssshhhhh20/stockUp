@@ -16,7 +16,7 @@ import { Text } from "../../components/Text";
 import { useToast } from "../../components/Toast";
 import { BasketApi } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
-import { MAX_SHOP_RANGE_METERS } from "../../lib/shopRange";
+import { isShopRangeMeters } from "../../lib/shopRange";
 import { useAuth } from "../../state/AuthContext";
 import { useShoppingArea } from "../../state/ShoppingArea";
 import { freshMarket } from "../../theme/customerHome";
@@ -69,7 +69,10 @@ export function CreateBasketScreen() {
   const [editor, setEditor] = useState<ItemEditor | null>(null);
   const [unitId, setUnitId] = useState<number | null>(null);
   const [itemInvalid, setItemInvalid] = useState(false);
-  const [rangeMeters, setRangeMeters] = useState<number>(route.params?.rangeMeters ?? shoppingRange);
+  const [basketRange, setBasketRange] = useState<number | null>(
+    isShopRangeMeters(route.params?.rangeMeters) ? route.params.rangeMeters : null,
+  );
+  const rangeMeters = basketRange ?? shoppingRange;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -109,8 +112,8 @@ export function CreateBasketScreen() {
         const incomplete = draft.pendingItem ?? items.find(item => !item.productName.trim());
         if (incomplete) setFirstItem(normalize(incomplete));
         const savedRange = draft.rangeMeters ?? Math.round(draft.radiusKm * 1000);
-        if (Number.isInteger(savedRange) && savedRange > 0 && savedRange <= MAX_SHOP_RANGE_METERS) {
-          setRangeMeters(params?.rangeMeters ?? savedRange);
+        if (!isShopRangeMeters(params?.rangeMeters) && isShopRangeMeters(savedRange)) {
+          setBasketRange(savedRange);
         }
         setRestoredStores(draft.storeIds ?? []);
         if (!currentDraft) {
@@ -127,10 +130,10 @@ export function CreateBasketScreen() {
 
   useEffect(() => {
     if (!loaded || sent.current) return;
-    const snapshot = JSON.stringify({ items: lines.map(line => line.item), pendingItem: firstItem, category, rangeMeters, storeIds });
+    const snapshot = JSON.stringify({ items: lines.map(line => line.item), pendingItem: firstItem, category, rangeMeters: basketRange, storeIds });
     writes.current = writes.current.then(() => AsyncStorage.setItem(storageKey, snapshot))
       .catch(() => setError("Couldn’t save the draft on this device."));
-  }, [firstItem, lines, rangeMeters, storeIds, loaded, storageKey]);
+  }, [firstItem, lines, basketRange, storeIds, loaded, storageKey]);
 
   function updateItem(id: number, patch: Partial<Draft>) {
     setLines(previous => previous.map(line => line.id === id ? { ...line, item: { ...line.item, ...patch } } : line));
@@ -173,12 +176,13 @@ export function CreateBasketScreen() {
   }
 
   function pickShops() {
+    if (!loaded || rangeMeters == null) return;
     Keyboard.dismiss();
-    nav.navigate("PickShops", { selected: storeIds, category, editingBasket: true, rangeMeters });
+    nav.navigate("PickShops", { selected: storeIds, category, editingBasket: true, rangeMeters: basketRange ?? undefined });
   }
 
   async function submit() {
-    if (!coords || !loaded || !lines.length || requestInProgress.current) return;
+    if (!coords || !loaded || rangeMeters == null || !lines.length || requestInProgress.current) return;
     const invalid = lines.findIndex(({ item }) => !isValid(item));
     if (invalid !== -1) {
       setError(`Enter a name and a positive quantity for item ${invalid + 1}, or remove it.`);
@@ -272,7 +276,7 @@ export function CreateBasketScreen() {
               <Text variant="bodySm" weight={!targeted ? "bold" : "semibold"} style={styles.methodText}>Nearby shops</Text>
             </Pressable>
             <Pressable accessibilityRole="radio" accessibilityState={{ checked: targeted, disabled: submitting }} aria-checked={targeted}
-              disabled={submitting} onPress={pickShops} style={({ pressed }) => [styles.method, targeted && styles.methodActive, pressed && styles.pressed]}>
+              disabled={submitting || !loaded || rangeMeters == null} onPress={pickShops} style={({ pressed }) => [styles.method, targeted && styles.methodActive, pressed && styles.pressed]}>
               <TabIcon route="Shops" focused={false} color={freshMarket.ink} />
               <Text variant="bodySm" weight={targeted ? "bold" : "semibold"} style={styles.methodText}>Pick shops</Text>
             </Pressable>
@@ -287,7 +291,7 @@ export function CreateBasketScreen() {
           </Pressable>
           {targeted ? <Text variant="bodySm" color={color.neutral.inkMuted}>{audience}</Text> : <>
             <Text variant="bodySm" weight="semibold">Pickup radius</Text>
-            <ShopRangePicker meters={rangeMeters} onChange={setRangeMeters} customInSheet />
+            <ShopRangePicker meters={loaded ? rangeMeters : null} onChange={setBasketRange} customInSheet />
           </>}
         </View>
       </ScrollView>
@@ -302,7 +306,7 @@ export function CreateBasketScreen() {
           </View>
           <Button fullWidth={false} style={{ ...(fontScale > 1.3 ? styles.sendStacked : styles.send),
             ...(valid ? undefined : styles.sendDisabled) }}
-            label={count ? `Send to ${audience}` : "Send request"} onPress={submit} loading={submitting} disabled={!valid} />
+            label={count ? `Send to ${audience}` : "Send request"} onPress={submit} loading={submitting} disabled={!valid || rangeMeters == null} />
         </View>
       </View>
 

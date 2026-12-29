@@ -71,7 +71,7 @@ export function ShopsScreen() {
         <View style={styles.range}>
           <View style={styles.resultsHeader}>
             <Text variant="bodySm" weight="bold" style={styles.resultsTitle}>Pickup radius</Text>
-            <Text variant="bodySm" weight="semibold" color={color.brand[600]}>{shopRangeLabel(rangeMeters)}</Text>
+            <Text variant="bodySm" weight="semibold" color={color.brand[600]}>{rangeMeters == null ? null : shopRangeLabel(rangeMeters)}</Text>
           </View>
           <ShopRangePicker meters={rangeMeters} onChange={setRangeMeters} showCustomValue={false} />
         </View>
@@ -110,7 +110,7 @@ export function ShopsScreen() {
       {selectedShop && <MapShopDetails key={selectedShop.storeId} shop={selectedShop} origin={selection?.origin} onClose={() => setSelection(undefined)}
         onBuildBasket={() => {
           setSelection(undefined);
-          nav.navigate("CreateBasket", { category: "GROCERY", rangeMeters, storeIds: [selectedShop.storeId],
+          nav.navigate("CreateBasket", { category: "GROCERY", storeIds: [selectedShop.storeId],
             targetShop: { id: selectedShop.storeId, name: selectedShop.name } });
         }} />}
       <BharosaSheet visible={!!scoreDetails} data={scoreDetails} onClose={() => setScoreDetails(null)} />

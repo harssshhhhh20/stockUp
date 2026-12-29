@@ -7,7 +7,7 @@ export function notificationTarget(type: NotificationType, id: string, merchant:
     case "OFFER_SUBMITTED": return merchant ? null : {name:"BasketDetail",params:{basketId:id}};
     case "RESERVATION_COMPLETED":
     case "RESERVATION_CANCELLED":
-    case "RESERVATION_EXPIRED": return {name:"OrderDetail",params:{reservationId:id}};
+    case "RESERVATION_EXPIRED": return {name:merchant ? "MerchantReservationDetail" : "OrderDetail",params:{reservationId:id}};
     case "PICKUP_UPDATE":
     case "RESERVATION_CREATED":
     case "RESERVATION_ACTIVATED": return {name:merchant ? "MerchantReservationDetail" : "ReservationDetail",params:{reservationId:id}};

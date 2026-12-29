@@ -26,7 +26,7 @@ export function matchShopNames(shops: NearbyStore[], input: string) {
 const noShops: NearbyStore[] = [];
 type Discovery = { key: string; shops: NearbyStore[] | null; failed: boolean };
 
-export function useNearbyShops(rangeMeters: number) {
+export function useNearbyShops(rangeMeters: number | null) {
   const { coords, deviceCoords, loading: loadingArea } = useShoppingArea();
   const [knownDevice, setKnownDevice] = useState<Coords | null>(null);
   const [discovery, setDiscovery] = useState<Discovery | null>(null);
@@ -47,7 +47,7 @@ export function useNearbyShops(rangeMeters: number) {
   }, []));
 
   const reload = useCallback(async () => {
-    if (latitude == null || longitude == null) return;
+    if (latitude == null || longitude == null || rangeMeters == null) return;
     const id = ++latest.current;
     setDiscovery(previous => ({ key, shops: previous?.key === key ? previous.shops : null, failed: false }));
     try {
@@ -70,7 +70,7 @@ export function useNearbyShops(rangeMeters: number) {
   return {
     currentDevice, searchArea, reload,
     shops: result?.shops ?? noShops,
-    loading: loadingArea || (!!searchArea && !result?.shops && !result?.failed),
+    loading: rangeMeters == null || loadingArea || (!!searchArea && !result?.shops && !result?.failed),
     failed: result?.failed ?? false,
   };
 }

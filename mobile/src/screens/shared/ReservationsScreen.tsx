@@ -12,8 +12,8 @@ import { Reservation, ReservationStatus } from "../../api/types";
 import { useAuth } from "../../state/AuthContext";
 import { color, frost, radius, spacing } from "../../theme/tokens";
 import { contentWidth } from "../../theme/layoutStyles";
-import { ContentSkeleton } from "../../components/ContentSkeleton";
-import { SegmentedRail } from "../../components/SegmentedRail";
+import { MerchantEmpty, MerchantFilters, MerchantSurface } from "../../components/MerchantSurface";
+import { MerchantCardSkeleton, MerchantPickupCard } from "../../components/MerchantFeedCards";
 import { FadeIn } from "../../components/Motion";
 import { DiscoverySkeleton } from "../../components/CustomerUI";
 import { OrderListReceipt } from "../../components/OrderListReceipt";
@@ -32,6 +32,16 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "EXPIRED", label: "Expired" },
 ];
 
+const pickupFilters: { key: Filter; label: string }[] = [
+  { key: "ACTIVE", label: "Active" }, { key: "COMPLETED", label: "Completed" },
+  { key: null, label: "All" }, { key: "PENDING_NOTIFICATION", label: "Confirmed" },
+];
+const pickupEmpty = {
+  ACTIVE: ["No active pickups", "Customer reservations awaiting collection will appear here."],
+  COMPLETED: ["No completed pickups", "Collected reservations will appear here."],
+  PENDING_NOTIFICATION: ["No confirmed pickups", "Confirmed reservations will appear here."],
+  all: ["No pickups yet", "Customer reservations at your shop will appear here."],
+};
 export function ReservationsScreen() {
   const nav = useNavigation<any>();
   const receipt = useReceiptOverlay();
@@ -47,9 +57,11 @@ export function ReservationsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
 
   const generation = React.useRef(0);
+  const pendingPage = React.useRef(false);
   const [loadError, setLoadError] = useState(false);
   const load = useCallback(async (status: Filter) => {
     const id = ++generation.current;
+    pendingPage.current = false;
     setLoadError(false);
     setHasMore(false);
     setLoadingMore(false);
@@ -68,7 +80,8 @@ export function ReservationsScreen() {
   }, []);
 
   const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
+    if (pendingPage.current || !hasMore || loadError) return;
+    pendingPage.current = true;
     const id = generation.current;
     setLoadingMore(true);
     try {
@@ -81,9 +94,9 @@ export function ReservationsScreen() {
     } catch {
       if (generation.current === id) setLoadError(true);
     } finally {
-      if (generation.current === id) setLoadingMore(false);
+      if (generation.current === id) { pendingPage.current = false; setLoadingMore(false); }
     }
-  }, [loadingMore, hasMore, page, filter]);
+  }, [hasMore, loadError, page, filter]);
 
   useFocusEffect(
     useCallback(() => {
@@ -99,18 +112,10 @@ export function ReservationsScreen() {
     setRows(null);
   };
 
-  return (
-    <View style={styles.flex}>
-      <AppBar
-        dark={isMerchant}
-        title={isMerchant ? "Pickups" : "Your orders"}
-        plain={!isMerchant}
-        subtitle={isMerchant ? "Verify and manage collections" : "Things you've reserved"}
-      />
-
+  const [emptyTitle, emptyDetail] = pickupEmpty[filter === "ACTIVE" || filter === "COMPLETED" || filter === "PENDING_NOTIFICATION" ? filter : "all"];
+  const content = <>
       <View style={contentWidth.column}>
-      {isMerchant ? <SegmentedRail<Filter> label="Pickup status" selected={filter} onChange={changeFilter}
-        options={[FILTERS[1], { key: "COMPLETED", label: "Completed" }, FILTERS[0], FILTERS[2], FILTERS[4]]} />
+      {isMerchant ? <View style={styles.pickupFilters}><MerchantFilters<Filter> label="Pickup status" selected={filter} onChange={changeFilter} options={pickupFilters} /></View>
       : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {FILTERS.map((f) => {
           const active = filter === f.key;
@@ -158,23 +163,20 @@ export function ReservationsScreen() {
         }}
         scrollEventThrottle={200}
       >
-        {isMerchant && rows && <Text variant="h2" accessibilityRole="header">
+        {isMerchant && rows && rows.length > 0 && <Text variant="h2" accessibilityRole="header">
           {total} {total === 1 ? "pickup" : "pickups"}
         </Text>}
-        {loadError && <Card><Text>Couldn’t load orders.</Text><Button label="Retry" onPress={() => load(filter)} /></Card>}
+        {loadError && <Card><Text>{isMerchant ? "Couldn’t load pickups." : "Couldn’t load orders."}</Text><Button label="Retry" onPress={() => load(filter)} /></Card>}
         {rows === null ? (loadError ? null :
-          isMerchant ? <ContentSkeleton label="Loading pickups" height={104} lines={3} /> : <DiscoverySkeleton label="Loading orders" />
+          isMerchant ? <MerchantCardSkeleton label="Loading pickups" /> : <DiscoverySkeleton label="Loading orders" />
         ) : rows.length === 0 && !loadError ? (
-          <EmptyState
-            title={isMerchant ? "No pickups in this view" : "No orders in this view"}
-            body={
-              isMerchant
-                ? "Orders customers reserve at your shop will show up here."
-                : "When you reserve something from a shop, it'll appear here."
-            }
-          />
+          isMerchant ? <MerchantEmpty icon="Requests" title={emptyTitle} detail={emptyDetail} /> :
+            <EmptyState title="No orders in this view" body="When you reserve something from a shop, it'll appear here." />
         ) : (
-          rows.map((r) => {
+          rows.map((r, index) => {
+            if (isMerchant) return <FadeIn key={r.id} index={index} duration={220}>
+              <MerchantPickupCard pickup={r} onPress={() => nav.navigate("MerchantReservationDetail", { reservationId: r.id })} />
+            </FadeIn>;
             return (
               <View
                 key={r.id}
@@ -184,9 +186,8 @@ export function ReservationsScreen() {
                   else orderRows.current.delete(r.id);
                 }}
               >
-              <FadeIn duration={220}><OrderListReceipt order={r} merchant={isMerchant}
+              <FadeIn duration={220}><OrderListReceipt order={r} merchant={false}
                 onPress={() => {
-                  if (!isMerchant) {
                     if (r.status === "ACTIVE" || r.status === "PENDING_NOTIFICATION") {
                       nav.navigate("ReservationDetail", { reservationId: r.id, initialReservation: r });
                       return;
@@ -213,21 +214,6 @@ export function ReservationsScreen() {
                       clearTimeout(fallback);
                       openOnce(width > 0 && height > 0 ? { x, y, width, height } : undefined);
                     });
-                    return;
-                  }
-                  const settled =
-                    r.status === "COMPLETED" ||
-                    r.status === "EXPIRED" ||
-                    r.status === "CUSTOMER_CANCELLED" ||
-                    r.status === "MERCHANT_CANCELLED";
-                  if (settled) {
-                    nav.navigate("OrderDetail", { reservationId: r.id });
-                  } else {
-                    nav.navigate(
-                      "MerchantReservationDetail",
-                      { reservationId: r.id }
-                    );
-                  }
                 }} />
               </FadeIn></View>
             );
@@ -238,12 +224,14 @@ export function ReservationsScreen() {
           <StockUpBasketLoader size="inline" label="Loading more orders" style={styles.moreLoader} />
         ) : null}
       </ScrollView>
-    </View>
-  );
+    </>;
+  return isMerchant ? <MerchantSurface title="Pickups" subtitle="Verify and manage order collections" icon="Requests">{content}</MerchantSurface> :
+    <View style={styles.flex}><AppBar title="Your orders" plain subtitle="Things you've reserved" />{content}</View>;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  pickupFilters: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   filters: {
     flexDirection: "row",
     paddingHorizontal: spacing.md,

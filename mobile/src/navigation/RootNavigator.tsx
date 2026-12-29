@@ -18,6 +18,7 @@ import { RespondToRequestScreen } from "../screens/merchant/RespondToRequestScre
 import { MerchantReservationDetailScreen } from "../screens/merchant/MerchantReservationDetailScreen";
 import { ReservationsScreen } from "../screens/shared/ReservationsScreen";
 import { NotificationsScreen } from "../screens/shared/NotificationsScreen";
+import { MerchantAccountScreen, MerchantAccountDetailScreen } from "../screens/merchant/MerchantAccountScreen";
 import { ProfileScreen } from "../screens/shared/ProfileScreen";
 import { OrderDetailScreen } from "../screens/shared/OrderDetailScreen";
 import { RateOrderScreen } from "../screens/customer/RateOrderScreen";
@@ -88,7 +89,7 @@ function Tabs() {
         options={{ tabBarLabel: isMerchant ? "Pickups" : "Orders" }}
       />
       <Tab.Screen name="Updates" component={NotificationsScreen} />
-      <Tab.Screen name="You" component={ProfileScreen} />
+      <Tab.Screen name="You" component={isMerchant ? MerchantAccountScreen : ProfileScreen} />
     </Tab.Navigator>
   );
 }
@@ -154,6 +155,7 @@ export function RootNavigator({ fontsReady, showWelcome, onWelcomePresented }: {
         ) : (
           <>
             <Stack.Screen name="Tabs" component={Tabs} />
+            {mode === "merchant" && <Stack.Screen name="MerchantAccountDetail" component={MerchantAccountDetailScreen} />}
             <Stack.Screen name="CreateBasket" component={CreateBasketScreen} />
             <Stack.Screen name="BasketDetail" component={BasketDetailScreen} />
             <Stack.Screen name="ReservationDetail" component={ReservationDetailScreen} />
@@ -161,11 +163,10 @@ export function RootNavigator({ fontsReady, showWelcome, onWelcomePresented }: {
       <Stack.Screen name="RateOrder" component={RateOrderScreen} />
       <Stack.Screen name="PickShops" component={PickShopsScreen} />
             <Stack.Screen name="StoreMenu" component={StoreMenuScreen} />
-            <Stack.Screen name="RespondToRequest" component={RespondToRequestScreen} />
-            <Stack.Screen
-              name="MerchantReservationDetail"
-              component={MerchantReservationDetailScreen}
-            />
+            {mode === "merchant" && <>
+              <Stack.Screen name="RespondToRequest" component={RespondToRequestScreen} />
+              <Stack.Screen name="MerchantReservationDetail" component={MerchantReservationDetailScreen} />
+            </>}
           </>
         )}
       </Stack.Navigator>
